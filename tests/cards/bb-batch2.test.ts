@@ -77,7 +77,7 @@ describe('Beginner Box, batch 2', () => {
     let { s, ids } = board({ p1: ['Bumi, Eclectic Earthbender', 'Forest'] });
     s = structuredClone(s);
     // Earthbend 1 by hand, as if Bumi had entered: then attack.
-    s.effects.push({ effect: { affects: 'self', addTypes: ['Creature'], setBase: [0, 0], addKeywords: ['haste'], earthbent: true }, affected: [ids.p1[1]!], timestamp: s.nextTimestamp++, duration: 'permanent', controller: 'p1', source: ids.p1[0]! });
+    s.effects.push({ effect: { affects: 'self', addTypes: ['Creature'], setBase: [0, 0], addKeywords: ['haste'] }, affected: [ids.p1[1]!], timestamp: s.nextTimestamp++, duration: 'permanent', controller: 'p1', source: ids.p1[0]! });
     s.objects[ids.p1[1]!]!.counters['+1/+1'] = 1;
     s = settle(act(toAttack(s), { kind: 'attack', attackers: [ids.p1[0]!] }));
     expect(chars(s, ids.p1[1]!).power).toBe(3);

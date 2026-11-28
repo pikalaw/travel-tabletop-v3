@@ -22,6 +22,7 @@ import { COLORS, PLAYERS, STEPS, eventFacts, other } from './types';
 import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap, untap } from './zones';
 import { onStack, spellAbility } from './stack';
 import { permissionToPlay, usedPermission } from './permissions';
+import { entersChoosingColor, untapsEveryUntapStep } from './replacements';
 
 const HAND_SIZE = 7;
 const STARTING_LIFE = 20;
@@ -467,8 +468,8 @@ function applyPriority(s: GameState, p: PlayerId, c: Choice): string | null {
       const land = putOntoBattlefield(s, c.object, p);
       s.players[p].landsPlayed++;
       // "As it enters, choose a color": asked straight away, before anyone could use it.
-      const choose = s.setup.cards[obj(s, land).card]?.script?.replacements?.find((r) => 'entersChoosingColor' in r.replace)?.replace;
-      if (choose && 'entersChoosingColor' in choose) s.decision = { kind: 'chooseColor', player: p, object: land, options: COLORS.filter((x) => x !== choose.entersChoosingColor.except) };
+      const choose = entersChoosingColor(s, land);
+      if (choose) s.decision = { kind: 'chooseColor', player: p, object: land, options: COLORS.filter((x) => x !== choose.except) };
       s.passes = 0;
       return null;
     }
@@ -737,7 +738,7 @@ function turnBased(s: GameState): void {
   switch (s.step) {
     case 'untap':
       for (const o of battlefield(s)) {
-        const always = s.setup.cards[o.card]?.script?.replacements?.some((r) => 'untapsEachUntapStep' in r.replace);
+        const always = untapsEveryUntapStep(s, o);
         if (o.controller !== a && !always) continue;
         if (characteristics(s, o).keywords.includes("doesn't untap") && o.controller === a) continue; // 502.3
         if (!o.tapped) continue;

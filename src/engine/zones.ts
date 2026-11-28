@@ -13,7 +13,8 @@
 import { view } from './characteristics';
 import { matches, type Context } from './evaluate';
 import { createObject, event, move, zoneOf } from './state';
-import { EARTHBEND_RETURN, fire } from './triggers';
+import { destinationInstead, ownReplacements, replacementsInForce } from './replacements';
+import { fire } from './triggers';
 import type { GameObject, GameState, ObjectId, PlayerId } from './types';
 
 /** Puts an object (from any zone) onto the battlefield, as a new object (400.7). */
@@ -35,15 +36,15 @@ interface EnterOptions { tapped?: boolean; attachTo?: ObjectId; counters?: Recor
 
 /** What happens as a permanent enters: its own entering replacements (614.1c-d), then the event. */
 function entered(s: GameState, o: GameObject, opts: EnterOptions): ObjectId {
-  const reps = s.setup.cards[o.card]?.script?.replacements ?? [];
+  const reps = ownReplacements(s, o);
   if (opts.attachTo) o.attachedTo = opts.attachTo; // an Aura enters attached (303.4f)
   if (opts.castWith !== undefined) o.castWith = opts.castWith;
   if (opts.cast) o.wasCast = true;
-  o.tapped = !!opts.tapped || reps.some((r) => 'entersTapped' in r.replace);
+  o.tapped = !!opts.tapped || reps.some((r) => 'entersTapped' in r);
   o.controlledSince = s.turn;
   if (view(s)(o).types.includes('Land')) s.turnLog.landsEntered[o.controller]++;
   // Entering with counters is counters being put on it, so "that many plus one" applies too.
-  for (const r of reps) if ('entersWithCounters' in r.replace) addCounters(s, o.id, r.replace.entersWithCounters, r.replace.n);
+  for (const r of reps) if ('entersWithCounters' in r) addCounters(s, o.id, r.entersWithCounters, r.n);
   for (const [kind, n] of Object.entries(opts.counters ?? {})) addCounters(s, o.id, kind, n);
   // 714.3a: as a Saga enters, its controller puts a lore counter on it.
   if (view(s)(o).subtypes.includes('Saga')) addCounters(s, o.id, 'lore', 1, o.controller);
@@ -85,9 +86,10 @@ export function leaveBattlefield(s: GameState, ids: ObjectId[], to: 'graveyard' 
     const o = s.objects[id]!;
     const dies = to === 'graveyard' && (why.dies ?? v(o).types.includes('Creature'));
     if (v(o).types.includes('Creature')) s.turnLog.creaturesLeft[o.controller]++;
-    const exileInstead = dies && s.effects.some((e) => e.effect.exileIfWouldDie && e.affected.includes(id));
-    dest.set(id, exileInstead ? 'exile' : to);
-    fire(s, { kind: exileInstead || !dies ? 'leaves' : 'dies', object: id });
+    const goes = destinationInstead(s, o, to, dies);
+    const exileInstead = dies && goes === 'exile';
+    dest.set(id, goes);
+    fire(s, { kind: exileInstead || !dies ? 'leaves' : 'dies', object: id, to: goes });
     if (!exileInstead && to === 'graveyard') fire(s, { kind: 'toGraveyard', object: id });
   }
   const out: ObjectId[] = [];
@@ -95,18 +97,14 @@ export function leaveBattlefield(s: GameState, ids: ObjectId[], to: 'graveyard' 
     const o = s.objects[id]!;
     const d = dest.get(id)!;
     const token = isToken(s, id);
-    const earthbent = s.effects.find((e) => e.effect.earthbent && e.affected.includes(id));
-    const name = v(o).name;
     const power = v(o).power;
     const n = move(s, id, zoneOf(o.owner, d));
     s.lastKnown[id] = { counters: { ...o.counters }, movedTo: n.id, power, controller: o.controller };
     if (token) { s.zones[n.zone].splice(s.zones[n.zone].indexOf(n.id), 1); delete s.objects[n.id]; continue; }
-    // 701.65: an earthbent land that dies or is exiled comes back, by a triggered ability of its earthbending.
-    if (earthbent && (d === 'graveyard' || d === 'exile')) {
-      s.pendingTriggers.push({ controller: earthbent.controller, source: n.id, sourceName: name, card: n.card, ability: EARTHBEND_RETURN, key: 'earthbent', eventObject: n.id });
-    }
     out.push(n.id);
   }
+  // Delayed triggers about what left had their chance as it left (603.10a): they end.
+  s.delayed = s.delayed.filter((d) => !d.done && (!d.about || !!s.objects[d.about]));
   // Auras and Equipment attached to something that left: Auras go to the graveyard as a
   // state-based action; Equipment stays, unattached (704.5m, 704.5n).
   for (const id of s.zones.battlefield) {
@@ -122,15 +120,10 @@ export function addCounters(s: GameState, id: ObjectId, kind: string, n: number,
   if (!o || n <= 0) return;
   const v = view(s);
   let total = n;
-  for (const srcId of s.zones.battlefield) {
-    const src = s.objects[srcId]!;
-    if (v(src).abilitiesRemoved) continue;
-    for (const r of s.setup.cards[src.card]?.script?.replacements ?? []) {
-      const rep = r.replace;
-      if (!('moreCounters' in rep) || rep.moreCounters !== kind) continue;
-      const ctx: Context = { controller: src.controller, source: src.id };
-      if (matches(s, v, o, rep.on, ctx)) total += rep.extra;
-    }
+  for (const { replace: rep, source: src } of replacementsInForce(s)) {
+    if (!('moreCounters' in rep) || rep.moreCounters !== kind) continue;
+    const ctx: Context = { controller: src.controller, source: src.id };
+    if (matches(s, v, o, rep.on, ctx)) total += rep.extra;
   }
   o.counters[kind] = (o.counters[kind] ?? 0) + total;
   event(s, `${v(o).name} gets ${total} ${kind} counter${total > 1 ? 's' : ''}`);

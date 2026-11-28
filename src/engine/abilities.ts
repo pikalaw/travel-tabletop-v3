@@ -229,7 +229,8 @@ export interface ActivatedAbility {
 export type TriggerEvent =
   | { enters: Filter }                         // "When ~ enters" is { enters: {}, self }
   | { dies: Filter }
-  | { leaves: Filter }
+  /** Leaves the battlefield; `to`: only to these zones ("when it dies or is exiled"). */
+  | { leaves: Filter; to?: ('graveyard' | 'exile' | 'hand' | 'library')[] }
   | { attacks: Filter }
   | { cast: Filter; by: 'you' | 'opponent' | 'any' }
   | { step: Step; whose: 'yours' | 'any' }
@@ -323,8 +324,6 @@ export interface Continuous {
   castFromLibraryTop?: Filter;
   /** "You may cast the first creature spell you cast each turn as though it had flash". */
   firstCreatureFlash?: boolean;
-  /** Earthbent: when this land dies or is exiled, it returns to the battlefield tapped (701.65). */
-  earthbent?: boolean;
 }
 
 export interface StaticAbility { effect: Continuous; while?: Condition; text: string }

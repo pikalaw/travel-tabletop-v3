@@ -12,8 +12,8 @@ import { eventFacts, type EventFacts, type GameObject, type GameState, type Obje
 
 export type GameEventKind =
   | { kind: 'enters'; object: ObjectId }
-  | { kind: 'dies'; object: ObjectId }
-  | { kind: 'leaves'; object: ObjectId }
+  | { kind: 'dies'; object: ObjectId; to: string }
+  | { kind: 'leaves'; object: ObjectId; to: string }
   | { kind: 'attacks'; object: ObjectId }
   | { kind: 'cast'; object: ObjectId; player: PlayerId }
   | { kind: 'step'; step: Step }
@@ -50,7 +50,7 @@ export function triggeredAbilities(v: View, o: GameObject): Keyed<TriggeredAbili
 
 /** The return of an earthbent land (701.65): a delayed trigger of its earthbending. */
 export const EARTHBEND_RETURN: TriggeredAbility = {
-  when: { leaves: {} }, effects: [{ returnToBattlefield: 'triggerObject', tapped: true }],
+  when: { leaves: {}, to: ['graveyard', 'exile'] }, effects: [{ returnToBattlefield: 'triggerCard', tapped: true }],
   text: 'When it dies or is exiled, return it to the battlefield tapped under your control.',
 };
 
@@ -61,7 +61,7 @@ function eventMatches(s: GameState, v: View, w: TriggerEvent, self: boolean | un
     && matches(s, v, about, { ...f, zone: about.zone === 'stack' ? 'stack' : 'battlefield' }, ctx);
   if ('enters' in w) return ev.kind === 'enters' && filterOn(w.enters);
   if ('dies' in w) return ev.kind === 'dies' && filterOn(w.dies);
-  if ('leaves' in w) return (ev.kind === 'leaves' || ev.kind === 'dies') && filterOn(w.leaves);
+  if ('leaves' in w) return (ev.kind === 'leaves' || ev.kind === 'dies') && (!w.to || w.to.includes(ev.to as 'graveyard')) && filterOn(w.leaves);
   if ('attacks' in w) return ev.kind === 'attacks' && filterOn(w.attacks);
   if ('becomesTapped' in w) return ev.kind === 'becomesTapped' && filterOn(w.becomesTapped);
   if ('becomesUntapped' in w) return ev.kind === 'becomesUntapped' && filterOn(w.becomesUntapped);

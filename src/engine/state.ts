@@ -6,6 +6,7 @@ import type { ActivatedAbility, SpellAbility } from './abilities';
 import { nextInt, shuffle as shuffleWith } from './rng';
 import { characteristics } from './characteristics';
 import type { Keyed } from './evaluate';
+import { destinationInstead } from './replacements';
 import { fire } from './triggers';
 import type { CardId, GameObject, GameState, ObjectId, PlayerId, Printed, ZoneId } from './types';
 
@@ -58,8 +59,7 @@ export function move(s: GameState, id: ObjectId, to: ZoneId, opts: { tapped?: bo
   const from = s.zones[o.zone];
   from.splice(from.indexOf(id), 1);
   delete s.objects[id];
-  // A spell cast with flashback is exiled instead of going anywhere else as it leaves the stack (702.34).
-  const exiled = o.zone === 'stack' && o.exileFromStack && to !== 'stack';
+  const exiled = destinationInstead(s, o, to) === 'exile' && !to.endsWith('.exile');
   const dest: ZoneId = exiled ? zoneOf(o.owner, 'exile') : to === 'battlefield' || to === 'stack' ? to : zoneOf(o.owner, to.split('.')[1] as 'library');
   const n = createObject(s, o.card, o.owner, dest);
   if (opts.bottom) { s.zones[dest].pop(); s.zones[dest].unshift(n.id); }
