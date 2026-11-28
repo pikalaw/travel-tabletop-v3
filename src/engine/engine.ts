@@ -14,12 +14,12 @@ import { castableFromLibraryTop, castCost, costChoiceMissing, costChoiceProblem,
 import { costToPay, pay, riderCounters, spellPayment, waterbendOf } from './payment';
 import { seedRng } from './rng';
 import { stateBasedActions } from './sba';
-import { activatedOf, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
+import { activatedOf, activatedSource, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
 import { checkTargets, hasTargets, isLegalTarget, legalTargets, onlyChoice } from './targets';
 import { fire, triggeredAbility } from './triggers';
 import type { Choice, Decision, GameObject, GameSetup, GameState, ObjectId, PendingTrigger, PlayerId, Refusal, Step, Target, ZoneId } from './types';
 import { COLORS, PLAYERS, STEPS, other } from './types';
-import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap } from './zones';
+import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap, untap } from './zones';
 import { onStack, spellAbility } from './stack';
 
 const HAND_SIZE = 7;
@@ -559,13 +559,12 @@ function describeTargets(s: GameState, targets?: Target[][]): string {
   return ` targeting ${ts.map((t) => (t === 'p1' || t === 'p2' ? playerName(s, t) : nameOf(s, t))).join(', ')}`;
 }
 
-/** Activates an ability (602.2): pay its costs; a mana ability then resolves at once (605.3), any other goes on the stack. */
 /** Activates an ability whose legality was checked; refuses (the copy is dropped) if tapping a creature for the cost left too little mana. */
 function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, targets: Target[][], tapping: ObjectId[] = [], sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
   const a = activatedOf(s, id)[index]!;
   const o = obj(s, id);
   const chosen = costChoices(s, p, a.cost, id);
-  const card = obj(s, id).card;
+  const { card, index: scriptIndex } = activatedSource(s, id, index);
   const sourceName = nameOf(s, id);
   s.activatedThisTurn[`${id}:${index}`] = (s.activatedThisTurn[`${id}:${index}`] ?? 0) + 1;
   if (a.exhaust) s.exhausted[`${id}:${index}`] = true;
@@ -593,7 +592,7 @@ function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, target
   }
   const ab = createObject(s, card, p, 'stack');
   const attachedTo = obj(s, id).attachedTo;
-  ab.ability = { source: id, sourceName, kind: 'activated', index, ...(attachedTo ? { attachedTo } : {}) };
+  ab.ability = { source: id, sourceName, kind: 'activated', index: scriptIndex, ...(attachedTo ? { attachedTo } : {}) };
   ab.targets = targets;
   if (a.cost.sacrificeSelf) sacrifice(s, [id], p);
   if (a.cost.discardSelf) discardCard(s, p, id);
@@ -779,7 +778,7 @@ function turnBased(s: GameState): void {
         if (!o.tapped) continue;
         // 122.1d: a stunned permanent stays tapped, losing a stun counter instead of untapping.
         if ((o.counters.stun ?? 0) > 0) { o.counters.stun!--; continue; }
-        o.tapped = false;
+        untap(s, o.id);
       }
       break;
     case 'draw':

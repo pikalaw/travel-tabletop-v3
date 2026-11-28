@@ -154,8 +154,9 @@ const JUMPSTART_FOOD = ['js-cabbages', 'js-bumi', 'js-siege-engines', 'js-ozai',
 const JUMPSTART_HUNT = ['js-azula', 'js-bounty-hunter-1', 'js-hunting-1', 'js-alliance-1', 'js-hei-bai-2', 'js-bounty-hunter-2', 'js-alliance-2'];
 const JUMPSTART_AIR = ['js-airbending', 'js-swordmaster', 'js-warriors', 'js-freedom-fighters', 'js-insurgent-1', 'js-gliding-2', 'js-hei-bai-1'];
 const JUMPSTART_FIRE = ['js-powerful-1', 'js-iroh', 'js-roku', 'js-zuko', 'js-fire-nation', 'js-musicians'];
+const JUMPSTART_SHRINES = ['js-shrines', 'js-nightmares', 'js-underwater', 'js-roku', 'js-spirit', 'js-iroh', 'js-katara'];
 const JUMPSTART_REBELS = ['js-aang', 'js-rebelling-1', 'js-firebending-1', 'js-sparky-sparky-1', 'js-gliding-1', 'js-rebelling-2', 'js-firebending-2', 'js-sparky-sparky-2', 'js-powerful-2'];
-for (const [seed, packets] of [[11, BEGINNER_BOX], [12, BEGINNER_BOX], [13, JUMPSTART_EARTH], [14, JUMPSTART_WATER], [15, JUMPSTART_LESSONS], [16, JUMPSTART_FOOD], [17, JUMPSTART_HUNT], [18, JUMPSTART_AIR], [19, JUMPSTART_REBELS], [20, JUMPSTART_FIRE]] as const) {
+for (const [seed, packets] of [[11, BEGINNER_BOX], [12, BEGINNER_BOX], [13, JUMPSTART_EARTH], [14, JUMPSTART_WATER], [15, JUMPSTART_LESSONS], [16, JUMPSTART_FOOD], [17, JUMPSTART_HUNT], [18, JUMPSTART_AIR], [19, JUMPSTART_REBELS], [20, JUMPSTART_FIRE], [21, JUMPSTART_SHRINES]] as const) {
   test(`random play through the screen never shows a hand to the wrong player (seed ${seed})`, async ({ page }) => {
     test.setTimeout(240_000);
     const errors: string[] = [];

@@ -137,6 +137,14 @@ export function addCounters(s: GameState, id: ObjectId, kind: string, n: number,
   fire(s, { kind: 'countersPut', object: id, counter: kind, n: total, player: by ?? o.controller });
 }
 
+/** Untaps a permanent, reporting it for "becomes untapped" triggers. */
+export function untap(s: GameState, id: ObjectId): void {
+  const o = s.objects[id];
+  if (!o || !o.tapped) return;
+  o.tapped = false;
+  fire(s, { kind: 'becomesUntapped', object: id });
+}
+
 /** Taps a permanent, reporting it for "becomes tapped" triggers. */
 export function tap(s: GameState, id: ObjectId): void {
   const o = s.objects[id];

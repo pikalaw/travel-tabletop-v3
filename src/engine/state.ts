@@ -16,7 +16,20 @@ export function obj(s: GameState, id: ObjectId): GameObject {
 }
 
 /** A card's activated abilities and spell ability, from its script. */
-export const activatedOf = (s: GameState, id: ObjectId): ActivatedAbility[] => s.setup.cards[obj(s, id).card]?.script?.activated ?? [];
+const scriptActivated = (s: GameState, card: string): ActivatedAbility[] => s.setup.cards[card]?.script?.activated ?? [];
+
+/** An object's activated abilities: its card's, then those of the card it has the abilities of (Koh). */
+export function activatedOf(s: GameState, id: ObjectId): ActivatedAbility[] {
+  const o = obj(s, id);
+  return [...scriptActivated(s, o.card), ...(o.borrowedCard ? scriptActivated(s, o.borrowedCard) : [])];
+}
+
+/** Which card's script holds an object's n-th activated ability, and at which index. */
+export function activatedSource(s: GameState, id: ObjectId, index: number): { card: string; index: number } {
+  const o = obj(s, id);
+  const own = scriptActivated(s, o.card).length;
+  return index < own || !o.borrowedCard ? { card: o.card, index } : { card: o.borrowedCard, index: index - own };
+}
 export const spellOf = (s: GameState, id: ObjectId): SpellAbility | undefined => s.setup.cards[obj(s, id).card]?.script?.spell;
 
 export function printed(s: GameState, o: GameObject): Printed {

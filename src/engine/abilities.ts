@@ -70,6 +70,7 @@ export type ObjectRef =
   | 'affected'                       // in a static effect's amount: the object it's being applied to ("each of its creature types")
   | 'chosen'                         // the objects this resolution's last choice picked ("sacrifice a land")
   | 'thisCard'                       // the source card in its new zone after it left the battlefield ("return this card")
+  | 'triggerCard'                    // the trigger's object in its new zone after it left the battlefield ("you may exile it")
   | 'sacrificedForCost'              // what the resolving spell's cost sacrificed, as it last existed ("the sacrificed creature's power")
   | 'eventSource'                    // the spell or ability a trigger's event came from (ward: "that spell")
   | { ids: string[] }                // these objects, fixed when an effect made them ("return those cards")
@@ -234,6 +235,7 @@ export type TriggerEvent =
   | { cast: Filter; by: 'you' | 'opponent' | 'any' }
   | { step: Step; whose: 'yours' | 'any' }
   | { becomesTapped: Filter }
+  | { becomesUntapped: Filter }
   | { dealsCombatDamageToPlayer: Filter }
   /** "Whenever you draw your second card each turn". */
   | { drawsNth: number }
@@ -285,6 +287,8 @@ export interface Continuous {
   addTypes?: string[];
   addSubtypes?: string[];
   setTypes?: { types: string[]; subtypes: string[] };
+  /** Creature types set, card types kept ("is a Citizen"). */
+  setSubtypes?: string[];
   /** 3 (text): a new name. */
   setName?: string;
   /** 6: abilities added, or all removed. */

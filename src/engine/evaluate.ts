@@ -123,6 +123,10 @@ export function objects(s: GameState, view: View, ref: ObjectRef, ctx: Context):
     const id = s.objects[ctx.source] ? ctx.source : s.lastKnown[ctx.source]?.movedTo;
     return id && s.objects[id] ? [s.objects[id]!] : [];
   }
+  if (ref === 'triggerCard') {
+    const id = ctx.eventObject && (s.objects[ctx.eventObject] ? ctx.eventObject : s.lastKnown[ctx.eventObject]?.movedTo);
+    return id && s.objects[id] ? [s.objects[id]!] : [];
+  }
   if (ref === 'attachedTo') {
     const to = ctx.attachedTo ?? s.objects[ctx.source]?.attachedTo;
     return to && s.objects[to] ? [s.objects[to]!] : [];

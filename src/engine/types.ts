@@ -110,6 +110,8 @@ export interface GameObject {
   flashbackThisTurn?: number;
   /** This spell was the n-th cast this turn, counting every player's (storm, 702.40). */
   castNumber?: number;
+  /** "Koh has all activated and triggered abilities of the last chosen card": that card. */
+  borrowedCard?: string;
   /** This permanent was cast ("if you cast them"), not put onto the battlefield otherwise. */
   wasCast?: boolean;
   /**

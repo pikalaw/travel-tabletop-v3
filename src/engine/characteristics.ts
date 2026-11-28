@@ -116,9 +116,10 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
   // Layer 3: text (names).
   each((e) => !!e.setName, (c, a) => { c.name = a.effect.setName!; });
   // Layer 4: type-changing effects.
-  each((e) => !!(e.setTypes || e.addTypes || e.addSubtypes), (c, a) => {
+  each((e) => !!(e.setTypes || e.setSubtypes || e.addTypes || e.addSubtypes), (c, a) => {
     const e = a.effect;
     if (e.setTypes) { c.types = [...e.setTypes.types]; c.subtypes = [...e.setTypes.subtypes]; }
+    if (e.setSubtypes) c.subtypes = [...e.setSubtypes];
     for (const t of e.addTypes ?? []) if (!c.types.includes(t)) c.types.push(t);
     for (const t of e.addSubtypes ?? []) if (!c.subtypes.includes(t)) c.subtypes.push(t);
   });

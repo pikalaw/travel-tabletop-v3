@@ -75,6 +75,15 @@ describe('Jumpstart, batch 12', () => {
     expect(named(t, 'Fire Nation Attacks', 'p1.exile')).toHaveLength(1);
   });
 
+  cardTest('Soldier', () => {
+    const { s, ids } = board({ p1: lands(5), hand1: ['Fire Nation Attacks'] });
+    let t = settle(cast(s, ids.hand1[0]!));
+    t = passUntil(t, (x) => x.turn === 3 && x.decision?.kind === 'attackers');
+    const quiet = (x: GameState) => x.zones.stack.length === 0 && x.pendingTriggers.length === 0;
+    t = passUntil(ordered(passUntil(act(t, { kind: 'attack', attackers: named(t, 'Soldier') }), (x) => decisionIs('triggerOrder')(x) || quiet(x))), quiet);
+    expect(t.players.p1.combatPool.R).toBe(2); // firebending 1 each
+  });
+
   cardTest('Cunning Maneuver', () => {
     const { s, ids } = board({ p1: ['Capital Guard', ...lands(2)], hand1: ['Cunning Maneuver'] });
     const t = settle(cast(s, ids.hand1[0]!, { targets: [[ids.p1[0]!]] }));

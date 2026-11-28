@@ -18,6 +18,7 @@ export type GameEventKind =
   | { kind: 'cast'; object: ObjectId; player: PlayerId }
   | { kind: 'step'; step: Step }
   | { kind: 'becomesTapped'; object: ObjectId }
+  | { kind: 'becomesUntapped'; object: ObjectId }
   | { kind: 'dealsCombatDamageToPlayer'; object: ObjectId }
   | { kind: 'drew'; player: PlayerId; nth: number }
   | { kind: 'toGraveyard'; object: ObjectId }
@@ -41,13 +42,14 @@ const KEYWORD_TRIGGERS: Record<string, TriggeredAbility> = {
 };
 
 /** Triggered abilities of an object: its script's, then its keywords'. Index ≥ 1000 is a keyword's. */
-export function triggeredAbilities(s: GameState, o: GameObject, v: View): [number, TriggeredAbility][] {
+export function triggeredAbilities(s: GameState, o: GameObject, v: View): [number, TriggeredAbility, string][] {
   const c = v(o);
   if (c.abilitiesRemoved) return [];
-  const own = (s.setup.cards[o.card]?.script?.triggered ?? []).map((t, i): [number, TriggeredAbility] => [i, t]);
-  const kw = Object.keys(KEYWORD_TRIGGERS).flatMap((k, i): [number, TriggeredAbility][] =>
-    (c.keywords.includes(k) ? [[1000 + i, KEYWORD_TRIGGERS[k]!]] : []));
-  return [...own, ...kw];
+  const ofCard = (card: string) => (s.setup.cards[card]?.script?.triggered ?? []).map((t, i): [number, TriggeredAbility, string] => [i, t, card]);
+  const kw = Object.keys(KEYWORD_TRIGGERS).flatMap((k, i): [number, TriggeredAbility, string][] =>
+    (c.keywords.includes(k) ? [[1000 + i, KEYWORD_TRIGGERS[k]!, o.card]] : []));
+  // Koh: the last chosen card's triggered abilities too, found in that card's script.
+  return [...ofCard(o.card), ...(o.borrowedCard ? ofCard(o.borrowedCard) : []), ...kw];
 }
 
 /** Built-in delayed triggers, by index: the return of an earthbent land (701.65). */
@@ -80,6 +82,7 @@ function eventMatches(s: GameState, v: View, w: TriggerEvent, self: boolean | un
   if ('leaves' in w) return (ev.kind === 'leaves' || ev.kind === 'dies') && filterOn(w.leaves);
   if ('attacks' in w) return ev.kind === 'attacks' && filterOn(w.attacks);
   if ('becomesTapped' in w) return ev.kind === 'becomesTapped' && filterOn(w.becomesTapped);
+  if ('becomesUntapped' in w) return ev.kind === 'becomesUntapped' && filterOn(w.becomesUntapped);
   if ('dealsCombatDamageToPlayer' in w) return ev.kind === 'dealsCombatDamageToPlayer' && filterOn(w.dealsCombatDamageToPlayer);
   if ('cast' in w) {
     if (ev.kind !== 'cast') return false;
@@ -139,17 +142,17 @@ export function fire(s: GameState, ev: GameEventKind): void {
   }
   for (const id of s.zones.battlefield) {
     const o = s.objects[id]!;
-    for (const [index, t] of triggeredAbilities(s, o, v)) {
+    for (const [index, t, card] of triggeredAbilities(s, o, v)) {
       const ctx: Context = { controller: o.controller, source: o.id, ...about, ...amount };
       if (!consider(t, ctx, t.self)) continue;
       // "Whenever one or more …": the events that happen at once make one trigger.
-      if (t.oneOrMore && s.pendingTriggers.some((p) => p.source === o.id && p.index === index)) continue;
+      if (t.oneOrMore && s.pendingTriggers.some((p) => p.source === o.id && p.card === card && p.index === index)) continue;
       // "This ability triggers only once each turn."
-      const once = `trigger:${o.id}:${index}`;
+      const once = `trigger:${o.id}:${card}:${index}`;
       if (t.oncePerTurn) { if (s.activatedThisTurn[once]) continue; s.activatedThisTurn[once] = 1; }
-      s.pendingTriggers.push({ controller: o.controller, source: o.id, sourceName: v(o).name, card: o.card, index, ...about, ...amount });
+      s.pendingTriggers.push({ controller: o.controller, source: o.id, sourceName: v(o).name, card, index, ...about, ...amount });
       // Firebender Ascension: an attacking creature's own ability triggering as it attacks.
-      if (ev.kind === 'attacks' && ev.object === o.id) attackTriggered.push({ kind: 'attackTriggered', object: o.id, card: o.card, index });
+      if (ev.kind === 'attacks' && ev.object === o.id) attackTriggered.push({ kind: 'attackTriggered', object: o.id, card, index });
     }
   }
   for (const e of attackTriggered) fire(s, e);
