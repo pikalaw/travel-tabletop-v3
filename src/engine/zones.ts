@@ -16,6 +16,7 @@ import { createObject, event, move, zoneOf } from './state';
 import { destinationInstead, ownReplacements, replacementsInForce } from './replacements';
 import { fire } from './triggers';
 import type { GameObject, GameState, ObjectId, PlayerId } from './types';
+import { record } from './history';
 
 /** Puts an object (from any zone) onto the battlefield, as a new object (400.7). */
 export function putOntoBattlefield(s: GameState, id: ObjectId, controller: PlayerId, opts: EnterOptions = {}): ObjectId {
@@ -42,7 +43,7 @@ function entered(s: GameState, o: GameObject, opts: EnterOptions): ObjectId {
   if (opts.cast) o.wasCast = true;
   o.tapped = !!opts.tapped || reps.some((r) => 'entersTapped' in r);
   o.controlledSince = s.turn;
-  if (view(s)(o).types.includes('Land')) s.turnLog.landsEntered[o.controller]++;
+  if (view(s)(o).types.includes('Land')) record(s, { kind: 'landEntered', player: o.controller });
   // Entering with counters is counters being put on it, so "that many plus one" applies too.
   for (const r of reps) if ('entersWithCounters' in r) addCounters(s, o.id, r.entersWithCounters, r.n);
   for (const [kind, n] of Object.entries(opts.counters ?? {})) addCounters(s, o.id, kind, n);
@@ -58,7 +59,7 @@ const isToken = (s: GameState, id: ObjectId) => !!s.setup.cards[s.objects[id]!.c
 export function discardCard(s: GameState, p: PlayerId, id: ObjectId): ObjectId {
   event(s, `${s.setup.players[p].name} discards ${view(s)(s.objects[id]!).name}`);
   const n = move(s, id, zoneOf(p, 'graveyard'));
-  s.turnLog.discarded[p]++;
+  record(s, { kind: 'discarded', player: p });
   fire(s, { kind: 'discarded', object: n.id, player: p });
   return n.id;
 }
@@ -67,7 +68,7 @@ export function discardCard(s: GameState, p: PlayerId, id: ObjectId): ObjectId {
 export function sacrifice(s: GameState, ids: ObjectId[], by: PlayerId): ObjectId[] {
   for (const id of ids) {
     if (s.objects[id]?.zone !== 'battlefield') continue;
-    s.turnLog.sacrificed[by]++;
+    record(s, { kind: 'sacrificed', player: by });
     fire(s, { kind: 'sacrificed', object: id, player: by });
   }
   return leaveBattlefield(s, ids, 'graveyard');
@@ -85,7 +86,7 @@ export function leaveBattlefield(s: GameState, ids: ObjectId[], to: 'graveyard' 
   for (const id of live) {
     const o = s.objects[id]!;
     const dies = to === 'graveyard' && (why.dies ?? v(o).types.includes('Creature'));
-    if (v(o).types.includes('Creature')) s.turnLog.creaturesLeft[o.controller]++;
+    if (v(o).types.includes('Creature')) record(s, { kind: 'creatureLeft', player: o.controller });
     const goes = destinationInstead(s, o, to, dies);
     const exileInstead = dies && goes === 'exile';
     dest.set(id, goes);
@@ -97,9 +98,11 @@ export function leaveBattlefield(s: GameState, ids: ObjectId[], to: 'graveyard' 
     const o = s.objects[id]!;
     const d = dest.get(id)!;
     const token = isToken(s, id);
-    const power = v(o).power;
+    // 608.2h: as it last existed, before it moves.
+    const { triggered: _t, activated: _a, parts: _p, ...last } = v(o);
+    const characteristics = structuredClone(last);
     const n = move(s, id, zoneOf(o.owner, d));
-    s.lastKnown[id] = { counters: { ...o.counters }, movedTo: n.id, power, controller: o.controller };
+    s.lastKnown[id] = { characteristics, counters: { ...o.counters }, movedTo: n.id, controller: o.controller };
     if (token) { s.zones[n.zone].splice(s.zones[n.zone].indexOf(n.id), 1); delete s.objects[n.id]; continue; }
     out.push(n.id);
   }
@@ -143,6 +146,6 @@ export function tap(s: GameState, id: ObjectId): void {
   const o = s.objects[id];
   if (!o || o.tapped) return;
   o.tapped = true;
-  s.turnLog.tapped[id] = (s.turnLog.tapped[id] ?? 0) + 1;
+  record(s, { kind: 'tapped', object: id });
   fire(s, { kind: 'becomesTapped', object: id });
 }

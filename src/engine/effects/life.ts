@@ -1,5 +1,6 @@
 import type { Amount, PlayerRef } from '../abilities';
 import type { Handler } from './kit';
+import { record } from '../history';
 
 export interface GainLife { gainLife: PlayerRef; n: Amount }
 export interface LoseLife { loseLife: PlayerRef; n: Amount }
@@ -9,5 +10,5 @@ export const gainLife: Handler<GainLife> = (e, r) => {
 };
 
 export const loseLife: Handler<LoseLife> = (e, r) => {
-  for (const p of r.players(e.loseLife)) { const k = r.n(e.n); r.s.players[p].life -= k; r.s.turnLog.lifeLost[p] += k; r.log(`${r.playerName(p)} loses ${k} life`); }
+  for (const p of r.players(e.loseLife)) { const k = r.n(e.n); r.s.players[p].life -= k; record(r.s, { kind: 'lostLife', player: p, n: k }); r.log(`${r.playerName(p)} loses ${k} life`); }
 };

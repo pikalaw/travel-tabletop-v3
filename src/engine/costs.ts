@@ -9,6 +9,7 @@ import { amount, holds, matches, select } from './evaluate';
 import { controlledBy, event, obj, spellOf, zoneOf } from './state';
 import type { GameState, ObjectId, PlayerId } from './types';
 import { discardCard, sacrifice } from './zones';
+import { happened } from './history';
 
 /** What a cost asks the payer to choose: the objects it may take, and how many. */
 export interface CostChoices { sacrifice?: { options: ObjectId[]; count: number }; discard?: { options: ObjectId[]; count: number } }
@@ -54,7 +55,7 @@ export function libraryTopSeen(s: GameState, p: PlayerId): ObjectId | null {
 
 /** "You may cast the first creature spell you cast each turn as though it had flash" (The Blue Spirit). */
 export const firstCreatureFlash = (s: GameState, p: PlayerId) =>
-  s.turnLog.creatureSpells[p] === 0 && staticsInForce(s, p).some(({ effect }) => effect.firstCreatureFlash);
+  !happened(s, 'cast', (f) => f.player === p && f.creature).length && staticsInForce(s, p).some(({ effect }) => effect.firstCreatureFlash);
 
 /** A spell's extra cost: the additional-cost option chosen, or its fixed additional cost. */
 export function castCost(s: GameState, id: ObjectId, option?: number): Cost | undefined {

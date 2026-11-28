@@ -4,6 +4,7 @@
  * its seed and its list of choices.
  */
 import type { ActivatedAbility, CardScript, Continuous, Duration, Effect, TargetSpec, TriggeredAbility } from './abilities';
+import type { Characteristics } from './evaluate';
 import type { RngState } from './rng';
 
 export type PlayerId = 'p1' | 'p2';
@@ -332,6 +333,27 @@ export interface Refusal { refused: string }
 
 export type GameResult = { winner: PlayerId | null; reason: string };
 
+/** A permanent as it last existed on the battlefield (608.2h), and what it became. */
+export interface LastKnown {
+  characteristics: Omit<Characteristics, 'triggered' | 'activated' | 'parts'>;
+  counters: Record<string, number>;
+  controller: PlayerId;
+  /** The card in its new zone. */
+  movedTo: ObjectId;
+}
+
+/** Something that happened this turn ("if you attacked this turn", "your second card each turn"). */
+export type TurnFact =
+  | { kind: 'attacked'; player: PlayerId; creature: ObjectId }
+  | { kind: 'lostLife'; player: PlayerId; n: number }
+  | { kind: 'drew'; player: PlayerId }
+  | { kind: 'tapped'; object: ObjectId }
+  | { kind: 'landEntered'; player: PlayerId }
+  | { kind: 'cast'; player: PlayerId; creature: boolean }
+  | { kind: 'discarded'; player: PlayerId }
+  | { kind: 'sacrificed'; player: PlayerId }
+  | { kind: 'creatureLeft'; player: PlayerId };
+
 /** One line of the game's public story: what happened, in words both players may read. */
 export interface GameEvent { turn: number; text: string }
 
@@ -377,20 +399,10 @@ export interface GameState {
    * names one as index DELAYED + its position here. Entries stay (marked done) so indices hold.
    */
   delayed: DelayedTrigger[];
-  /** Counters on permanents that left the battlefield this turn, for "its counters" (608.2h). */
-  lastKnown: Record<ObjectId, { counters: Record<string, number>; movedTo?: ObjectId; power?: number; controller?: PlayerId }>;
-  /** What happened this turn, for "this turn" conditions and "second card" triggers. */
-  turnLog: {
-    attacked: Record<PlayerId, boolean>; lifeLost: Record<PlayerId, number>; drawn: Record<PlayerId, number>; tapped: Record<ObjectId, number>;
-    /** Lands that entered under each player's control, and creature spells each player cast. */
-    landsEntered: Record<PlayerId, number>; creatureSpells: Record<PlayerId, number>;
-    /** Spells cast this turn, by any player (storm). */
-    spells: number;
-    /** Cards each player discarded, permanents each sacrificed, and creatures that left the battlefield under each one's control. */
-    discarded: Record<PlayerId, number>; sacrificed: Record<PlayerId, number>; creaturesLeft: Record<PlayerId, number>;
-    /** Creatures that attacked this turn. */
-    attackers: ObjectId[];
-  };
+  /** Permanents that left the battlefield this turn as they last existed, for "its power", "its counters" (608.2h). */
+  lastKnown: Record<ObjectId, LastKnown>;
+  /** What happened this turn, in order, for "this turn" conditions and "second card" triggers. */
+  thisTurn: TurnFact[];
   result: GameResult | null;
   /** Public events, oldest first. */
   events: GameEvent[];

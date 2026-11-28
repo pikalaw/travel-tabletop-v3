@@ -84,9 +84,8 @@ function removedAbilities(s: GameState, base: View): Set<ObjectId> {
  */
 function fingerprint(s: GameState): string {
   // Everything a static ability's "as long as" may read: the turn, graveyards, hands, the stack, this turn's log.
-  const log = s.turnLog;
   let fp = `${s.turn}|${s.active}|${s.step}|${s.effects.length}|${s.nextTimestamp}|${s.zones['p1.graveyard'].join()}|${s.zones['p2.graveyard'].join()}|${s.zones['p1.hand'].length}|${s.zones['p2.hand'].length}|${s.zones.stack.join()}|`
-    + `${log.drawn.p1},${log.drawn.p2},${log.landsEntered.p1},${log.landsEntered.p2},${log.lifeLost.p1},${log.lifeLost.p2},${log.attacked.p1},${log.attacked.p2}|`;
+    + `${s.thisTurn.length}|`;
   for (const id of s.zones.battlefield) {
     const o = s.objects[id]!;
     fp += `${id}${o.controller}${o.tapped ? 't' : ''}${o.attacking ?? ''}${o.blocking ? 'b' : ''}${o.attachedTo ?? ''}`;

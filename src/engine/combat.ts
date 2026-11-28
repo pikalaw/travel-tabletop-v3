@@ -12,6 +12,7 @@ import { fire } from './triggers';
 import { tap } from './zones';
 import type { GameObject, GameState, ObjectId, PlayerId } from './types';
 import { other } from './types';
+import { record } from './history';
 
 const name = (s: GameState, o: GameObject) => characteristics(s, o).name;
 
@@ -58,8 +59,7 @@ export function declareAttackers(s: GameState, attackers: ObjectId[]): void {
   }
   const who = s.setup.players[s.active].name;
   event(s, attackers.length ? `${who} attacks with ${attackers.map((id) => name(s, obj(s, id))).join(', ')}` : `${who} doesn't attack`);
-  if (attackers.length) s.turnLog.attacked[s.active] = true;
-  s.turnLog.attackers.push(...attackers);
+  for (const id of attackers) record(s, { kind: 'attacked', player: s.active, creature: id });
   for (const id of attackers) fire(s, { kind: 'attacks', object: id }); // 508.3a
 }
 

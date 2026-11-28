@@ -8,6 +8,7 @@ import { characteristics } from './characteristics';
 import type { Keyed } from './evaluate';
 import { destinationInstead } from './replacements';
 import { fire } from './triggers';
+import { happened, record } from './history';
 import type { CardId, GameObject, GameState, ObjectId, PlayerId, Printed, ZoneId } from './types';
 
 export const zoneOf = (p: PlayerId, z: 'library' | 'hand' | 'graveyard' | 'exile'): ZoneId => `${p}.${z}`;
@@ -80,7 +81,7 @@ export function draw(s: GameState, p: PlayerId, n = 1): void {
     const id = top(s, p);
     if (id === undefined) { s.players[p].drewFromEmpty = true; continue; }
     move(s, id, zoneOf(p, 'hand'));
-    if (s.turn > 0) { s.turnLog.drawn[p]++; fire(s, { kind: 'drew', player: p, nth: s.turnLog.drawn[p] }); }
+    if (s.turn > 0) { record(s, { kind: 'drew', player: p }); fire(s, { kind: 'drew', player: p, nth: happened(s, 'drew', (f) => f.player === p).length }); }
   }
 }
 

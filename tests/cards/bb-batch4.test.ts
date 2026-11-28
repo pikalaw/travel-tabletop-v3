@@ -57,7 +57,7 @@ describe('Beginner Box, batch 4', () => {
     // Lawrence's second turn: the draw step is his first card, Explore draws his second.
     let { s, ids } = board({ p1: ['Otter-Penguin', ...lands(2, 'Forest')], hand1: ['Explore'] });
     s = passUntil(s, (x) => x.turn === 3 && x.step === 'main1' && x.decision?.kind === 'priority');
-    expect(s.turnLog.drawn.p1).toBe(1);
+    expect(s.thisTurn.filter((f) => f.kind === 'drew' && f.player === 'p1')).toHaveLength(1);
     s = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })));
     expect(chars(s, ids.p1[0]!)).toMatchObject({ power: 3, toughness: 3, restrictions: [{ cantBeBlockedBy: {} }] });
   });

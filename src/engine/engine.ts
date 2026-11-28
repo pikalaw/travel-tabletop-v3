@@ -23,13 +23,13 @@ import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifi
 import { onStack, spellAbility } from './stack';
 import { permissionToPlay, usedPermission } from './permissions';
 import { entersChoosingColor, untapsEveryUntapStep } from './replacements';
+import { happened, record } from './history';
 
 const HAND_SIZE = 7;
 const STARTING_LIFE = 20;
 const PERMANENT_TYPES = ['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle'];
 
 const playerName = (s: GameState, p: PlayerId) => s.setup.players[p].name;
-const freshTurnLog = (): GameState['turnLog'] => ({ attacked: { p1: false, p2: false }, lifeLost: { p1: 0, p2: 0 }, drawn: { p1: 0, p2: 0 }, tapped: {}, landsEntered: { p1: 0, p2: 0 }, creatureSpells: { p1: 0, p2: 0 }, spells: 0, discarded: { p1: 0, p2: 0 }, sacrificed: { p1: 0, p2: 0 }, creaturesLeft: { p1: 0, p2: 0 }, attackers: [] });
 const nameOf = (s: GameState, id: ObjectId) => characteristics(s, obj(s, id)).name;
 const ctxFor = (p: PlayerId, source: ObjectId): Context => ({ controller: p, source });
 const hand = (s: GameState, p: PlayerId) => s.zones[zoneOf(p, 'hand')];
@@ -47,7 +47,7 @@ export function start(setup: GameSetup, seed: number): GameState {
     }])) as GameState['players'],
     objects: {}, zones, nextId: 1, nextTimestamp: 1, rng: seedRng(seed), decision: null, assignments: {},
     result: null, events: [], pendingTurnBased: false, effects: [], pendingTriggers: [], resolving: null, delayed: [],
-    activatedThisTurn: {}, exhausted: {}, lastKnown: {}, turnLog: freshTurnLog(),
+    activatedThisTurn: {}, exhausted: {}, lastKnown: {}, thisTurn: [],
   };
   for (const p of PLAYERS) {
     for (const card of setup.players[p].deck) {
@@ -173,9 +173,9 @@ export function whyNotActivate(s: GameState, p: PlayerId, id: ObjectId, index: n
 
 /** A spell moves to the stack as it's cast (601.2a), counted for "creature spells you cast this turn" and storm. */
 function toStack(s: GameState, p: PlayerId, id: ObjectId): GameObject {
-  if (isType(s, obj(s, id), 'Creature')) s.turnLog.creatureSpells[p]++;
+  record(s, { kind: 'cast', player: p, creature: isType(s, obj(s, id), 'Creature') });
   const spell = move(s, id, 'stack', { controller: p });
-  spell.castNumber = ++s.turnLog.spells;
+  spell.castNumber = happened(s, 'cast').length;
   return spell;
 }
 
@@ -707,7 +707,7 @@ function advance(s: GameState): void {
     s.players[s.active].landsPlayed = 0;
     for (const q of PLAYERS) s.players[q].extraLands = 0;
     s.activatedThisTurn = {};
-    s.turnLog = freshTurnLog();
+    s.thisTurn = [];
     s.lastKnown = {}; // every leave trigger has resolved: the stack was empty to end the turn
     enterStep(s, 'untap');
     return;

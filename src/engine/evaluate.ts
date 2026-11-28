@@ -6,6 +6,7 @@
 import { manaValue } from './mana';
 import type { ActivatedAbility, Amount, Condition, Filter, ObjectRef, Restriction, TriggeredAbility } from './abilities';
 import type { Color, EventFacts, GameObject, GameState, ObjectId, PlayerId, Target } from './types';
+import { happened } from './history';
 
 export interface Characteristics {
   name: string;
@@ -160,16 +161,17 @@ export function amount(s: GameState, view: View, a: Amount, ctx: Context, x = ct
   if ('counters' in a) return countersOf(s, view, a.on, ctx).reduce((n, c) => n + (a.counters === '*' ? Object.values(c).reduce((x, y) => x + y, 0) : c[a.counters] ?? 0), 0);
   if ('powerOf' in a) {
     // An object that left uses its power as it last existed (608.2h): "the sacrificed creature's power".
-    if (a.powerOf === 'sacrificedForCost') return (s.objects[ctx.source]?.sacrificedForCost ?? []).reduce((n, id) => n + (s.lastKnown[id]?.power ?? 0), 0);
-    if (a.powerOf === 'chosen') return (ctx.chosen ?? []).reduce((n, id) => n + (s.objects[id] ? view(s.objects[id]!).power : s.lastKnown[id]?.power ?? 0), 0);
+    if (a.powerOf === 'sacrificedForCost') return (s.objects[ctx.source]?.sacrificedForCost ?? []).reduce((n, id) => n + (s.lastKnown[id]?.characteristics.power ?? 0), 0);
+    if (a.powerOf === 'chosen') return (ctx.chosen ?? []).reduce((n, id) => n + (s.objects[id] ? view(s.objects[id]!).power : s.lastKnown[id]?.characteristics.power ?? 0), 0);
     return objects(s, view, a.powerOf, ctx).reduce((n, o) => n + view(o).power, 0);
   }
   if ('manaValueOf' in a) return objects(s, view, a.manaValueOf, ctx).reduce((n, o) => n + manaValue(s.setup.cards[o.card]!.manaCost), 0);
   if ('times' in a) return amount(s, view, a.times, ctx, x) * a.by;
   if ('thisTurn' in a) {
-    if (a.thisTurn === 'youSacrificed') return s.turnLog.sacrificed[ctx.controller];
-    if (a.thisTurn === 'cardsYouDrew') return s.turnLog.drawn[ctx.controller];
-    return (['p1', 'p2'] as const).filter((p) => s.turnLog.discarded[p] > 0).length;
+    const you = (f: { player: PlayerId }) => f.player === ctx.controller;
+    if (a.thisTurn === 'youSacrificed') return happened(s, 'sacrificed', you).length;
+    if (a.thisTurn === 'cardsYouDrew') return happened(s, 'drew', you).length;
+    return new Set(happened(s, 'discarded').map((f) => f.player)).size;
   }
   if ('when' in a) return holds(s, view, a.when, ctx) ? a.n : 0;
   if ('half' in a) return Math.ceil(amount(s, view, a.half, ctx, x) / 2);
@@ -178,13 +180,13 @@ export function amount(s: GameState, view: View, a: Amount, ctx: Context, x = ct
 
 export function holds(s: GameState, view: View, c: Condition, ctx: Context): boolean {
   if (c === 'yourTurn') return s.active === ctx.controller;
-  if (c === 'firstTapThisTurn') return !!ctx.eventObject && s.turnLog.tapped[ctx.eventObject] === 1;
+  if (c === 'firstTapThisTurn') return !!ctx.eventObject && happened(s, 'tapped', (f) => f.object === ctx.eventObject).length === 1;
   if (c === 'sourceWasCast') return !!s.objects[ctx.source]?.wasCast;
-  if (c === 'sourceAttackedThisTurn') return s.turnLog.attackers.includes(ctx.source);
+  if (c === 'sourceAttackedThisTurn') return happened(s, 'attacked', (f) => f.creature === ctx.source).length > 0;
   if (c === 'duringCombat') return ['beginCombat', 'attackers', 'blockers', 'firstStrikeDamage', 'damage', 'endCombat'].includes(s.step);
   if ('not' in c) return !holds(s, view, c.not, ctx);
   if ('any' in c) return c.any.some((x) => holds(s, view, x, ctx));
-  if ('drawnThisTurn' in c) return s.turnLog.drawn[ctx.controller] >= c.drawnThisTurn;
+  if ('drawnThisTurn' in c) return happened(s, 'drew', (f) => f.player === ctx.controller).length >= c.drawnThisTurn;
   if ('targetsShareCreatureType' in c) {
     const [a, b] = (ctx.targets?.[c.targetsShareCreatureType] ?? []).map((id) => s.objects[id]).filter((o) => !!o);
     if (!a || !b) return false;
@@ -199,10 +201,11 @@ export function holds(s: GameState, view: View, c: Condition, ctx: Context): boo
   if ('exists' in c) return select(s, view, c.exists, ctx).length > 0;
   if ('xAtLeast' in c) return (ctx.x ?? 0) >= c.xAtLeast;
   if ('thisTurn' in c) {
-    if (c.thisTurn === 'youAttacked') return s.turnLog.attacked[ctx.controller];
-    if (c.thisTurn === 'aLandEnteredForYou') return s.turnLog.landsEntered[ctx.controller] > 0;
-    if (c.thisTurn === 'aCreatureLeftForYou') return s.turnLog.creaturesLeft[ctx.controller] > 0;
-    return Object.entries(s.turnLog.lifeLost).some(([p, n]) => p !== ctx.controller && n > 0);
+    const you = (f: { player: PlayerId }) => f.player === ctx.controller;
+    if (c.thisTurn === 'youAttacked') return happened(s, 'attacked', you).length > 0;
+    if (c.thisTurn === 'aLandEnteredForYou') return happened(s, 'landEntered', you).length > 0;
+    if (c.thisTurn === 'aCreatureLeftForYou') return happened(s, 'creatureLeft', you).length > 0;
+    return happened(s, 'lostLife', (f) => f.player !== ctx.controller && f.n > 0).length > 0;
   }
   if ('target' in c) {
     const t = ctx.targets?.[c.target]?.[0];

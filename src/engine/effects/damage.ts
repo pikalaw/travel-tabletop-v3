@@ -3,6 +3,7 @@ import { characteristics } from '../characteristics';
 import { event } from '../state';
 import type { GameState, Target } from '../types';
 import { isPlayer, type Handler } from './kit';
+import { record } from '../history';
 
 /** "Deals N damage to …". The excess damage (120.4a) is kept for the amount 'excessDamage'. */
 export interface Damage { damage: Amount; to: ObjectRef | PlayerRef; from?: ObjectRef }
@@ -15,7 +16,7 @@ export function dealDamage(s: GameState, sourceId: string, to: Target, n: number
   const srcName = src ? characteristics(s, src).name : 'A source';
   if (isPlayer(to)) {
     s.players[to].life -= n;
-    s.turnLog.lifeLost[to] += n;
+    record(s, { kind: 'lostLife', player: to, n });
     event(s, `${srcName} deals ${n} damage to ${s.setup.players[to].name}`);
   } else {
     const o = s.objects[to];
