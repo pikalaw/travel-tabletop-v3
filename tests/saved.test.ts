@@ -1,0 +1,60 @@
+/** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { act } from './engine-support';
+import { begin, canStartGame, FINISHED_KEEP, listGames, load, ONGOING_MAX, save, titleOf, type GameSpec } from '../src/ui/saved';
+import type { Session } from '../src/host/session';
+
+class MemoryStorage {
+  private m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+  clear() { this.m.clear(); }
+  keys() { return [...this.m.keys()]; }
+}
+const store = new MemoryStorage();
+(globalThis as unknown as { localStorage: MemoryStorage }).localStorage = store;
+
+const spec = (id: string, title?: string): GameSpec => ({
+  id, names: { p1: 'Lawrence', p2: 'Claire' }, packets: { p1: ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], p2: ['bb-waterbending', 'bb-allies', 'bb-spells'] },
+  first: 'p1', seed: 7, ...(title ? { title } : {}),
+});
+
+/** The session after Claire resigns: a finished game. */
+function finished(x: Session): Session {
+  const s = x.game.states[x.game.states.length - 1]!;
+  const over = act(s, { kind: 'concede', player: 'p2' });
+  return { ...x, game: { ...x.game, states: [...x.game.states, over] } };
+}
+
+describe('saved games', () => {
+  beforeEach(() => store.clear());
+
+  it('names a game by its title, or by its players', () => {
+    expect(titleOf(spec('a', 'Friday rematch'))).toBe('Friday rematch');
+    expect(titleOf(spec('a', '  '))).toBe('Lawrence vs Claire');
+  });
+
+  it('lists games in progress and allows at most five', () => {
+    for (let i = 0; i < ONGOING_MAX; i++) { expect(canStartGame()).toBe(true); save(spec(`g${i}`), begin(spec(`g${i}`))); }
+    expect(listGames()).toHaveLength(ONGOING_MAX);
+    expect(canStartGame()).toBe(false);
+    expect(load('g0')?.spec.id).toBe('g0');
+  });
+
+  it('keeps only the last twenty finished games', () => {
+    for (let i = 0; i < FINISHED_KEEP + 3; i++) save(spec(`f${i}`), finished(begin(spec(`f${i}`))));
+    const games = listGames();
+    expect(games).toHaveLength(FINISHED_KEEP);
+    expect(games.every((g) => g.result?.winner === 'p1')).toBe(true);
+    expect(store.keys().filter((k) => k.startsWith('tt3.game.'))).toHaveLength(FINISHED_KEEP);
+    expect(canStartGame()).toBe(true); // finished games don't count
+  });
+
+  it("moves an earlier build's single saved game into the list", () => {
+    store.setItem('tt3.game', JSON.stringify({ build: 'x', spec: spec('old'), choices: [], facing: 'p1', revealed: false }));
+    expect(listGames().map((g) => g.id)).toEqual(['old']);
+    expect(store.getItem('tt3.game')).toBeNull();
+    expect(load('old')).not.toBeNull();
+  });
+});

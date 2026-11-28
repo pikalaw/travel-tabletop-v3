@@ -2,7 +2,7 @@
  * Game setup (PRD, "Format" and "Picking packets"): each player names themselves and ticks exactly
  * three different packets; a seeded coin flip picks who chooses to play or draw.
  */
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { packetPlayable } from '../cards/coverage';
 import { pool } from '../cards/pool';
 import type { Packet } from '../cards/types';
@@ -10,7 +10,9 @@ import { nextInt, seedRng } from '../engine/rng';
 import type { PlayerId } from '../engine/types';
 import { other } from '../engine/types';
 import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';
-import { lastSetup, newGameId, rememberSetup, type GameSpec } from './saved';
+import { installLongPress } from './longpress';
+import { PacketView } from './PacketView';
+import { lastSetup, newGameId, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 
@@ -55,9 +57,11 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
             {packets.map((p) => {
               const ok = packetPlayable(p);
               const on = picked.includes(p.id);
+              // Not `disabled`: a packet that can't be picked can still be held to see its cards.
+              const off = !ok || (!on && picked.length >= 3);
               return (
                 <li key={p.id}>
-                  <button class={`packet ${on ? 'on' : ''}`} disabled={!ok || (!on && picked.length >= 3)} onClick={() => onToggle(p.id)} data-testid={`packet-${who}-${p.id}`}>
+                  <button class={`packet ${on ? 'on' : ''}`} aria-disabled={off} onClick={() => { if (!off) onToggle(p.id); }} data-card={p.id} data-testid={`packet-${who}-${p.id}`}>
                     <span class="packet-name">{p.name.replace(/^Avatar (BB|JS): /, '')}</span>
                     {ok ? <Pips colors={packetColors(p)} /> : <span class="dim">not yet playable</span>}
                   </button>
@@ -73,6 +77,10 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
 
 export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; onBack: () => void }) {
   const last = lastSetup();
+  // Long-press a packet to see its cards.
+  const root = useRef<HTMLElement>(null);
+  const [viewing, setViewing] = useState<Packet | null>(null);
+  useEffect(() => (root.current ? installLongPress(root.current, (id) => setViewing(pool.packets.find((p) => p.id === id) ?? null)) : undefined), [root.current]);
   const [names, setNames] = useState<Record<PlayerId, string>>(last.names ?? { p1: 'Player 1', p2: 'Player 2' });
   const [packets, setPackets] = useState<Record<PlayerId, string[]>>(() => {
     const keep = (ids?: string[]) => (ids ?? []).filter((id) => { const p = pool.packets.find((x) => x.id === id); return p && packetPlayable(p); });
@@ -80,6 +88,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   });
   const [colors, setColors] = useState<Record<PlayerId, string>>(() => colorsOf(last.colors));
   const [who, setWho] = useState<PlayerId>('p1');
+  const [title, setTitle] = useState('');
   const [flip, setFlip] = useState<{ seed: number; winner: PlayerId } | null>(null);
 
   const toggle = (p: PlayerId, id: string) => setPackets((x) => ({ ...x, [p]: x[p].includes(id) ? x[p].filter((y) => y !== id) : [...x[p], id] }));
@@ -95,7 +104,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   };
 
   if (flip) {
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed });
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed, ...(title.trim() ? { title: title.trim() } : {}) });
     return (
       <main class="setup flip" style={colorVars(colors)}>
         <h2><span class={`who ${flip.winner}`}>{names[flip.winner]}</span> wins the coin flip</h2>
@@ -110,7 +119,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   }
 
   return (
-    <main class="setup" style={colorVars(colors)}>
+    <main class="setup" style={colorVars(colors)} ref={root}>
       <header class="setup-head">
         <button class="btn" onClick={onBack}>Back</button>
         <div class="tabs">
@@ -123,7 +132,11 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
       </header>
       <Picker who={who} name={names[who]} picked={packets[who]} colors={colors} otherName={names[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
         onName={(n) => setNames((x) => ({ ...x, [who]: n }))} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />
+      {viewing && <PacketView packet={viewing} onClose={() => setViewing(null)} />}
       <footer class="setup-foot">
+        <label class="game-name">Game name <span class="dim small">(optional)</span>
+          <input value={title} maxLength={60} placeholder={titleOf({ names })} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} data-testid="game-title" />
+        </label>
         <button class="btn primary" disabled={!ready} onClick={flipCoin} data-testid="start">Start: flip a coin</button>
       </footer>
     </main>

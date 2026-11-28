@@ -124,10 +124,10 @@ test('a land is played; a reload returns to the game, blinded; Back goes home', 
   await page.reload();
   await expect(page.getByTestId('handoff')).toBeVisible();
   await expect(page.getByTestId('lands-p1')).toContainText('Mountain');
-  // Back goes home, where Resume returns to it; an address naming a game not saved here says so.
+  // Back goes home, where its line under games in progress returns to it; an address naming a game not saved here says so.
   await page.goBack();
-  await expect(page.getByTestId('resume')).toBeVisible();
-  await page.getByTestId('resume').click();
+  await expect(page.getByTestId('ongoing')).toContainText('Lawrence vs Claire');
+  await page.getByTestId('ongoing').getByRole('button', { name: /^Resume/ }).click();
   await expect(page.getByTestId('handoff')).toBeVisible();
   await page.goto('./#game=nosuchgame');
   await page.reload();
@@ -262,4 +262,41 @@ test('each player picks a colour the other has not, and the board uses it', asyn
   await page.reload();
   await expect(page.locator('.game')).toBeVisible();
   expect(await role('.game .p1')).toBe('#62d68f');
+});
+
+test('setup: a held packet shows its cards; a named game is listed by its name; five games in progress are the most', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  // Hold a packet: its cards in the full view, without picking it.
+  const packet = page.getByTestId('packet-p1-bb-firebending');
+  const box = (await packet.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 10);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByTestId('packet-view')).toBeVisible();
+  await expect(page.getByTestId('packet-view')).toContainText('card 1 of');
+  await page.getByTestId('close-view').click();
+  await expect(packet).not.toHaveClass(/\bon\b/);
+  // Name the game.
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
+  await page.getByTestId('tab-p2').click();
+  for (const id of ['bb-waterbending', 'bb-allies', 'bb-spells']) await page.getByTestId(`packet-p2-${id}`).click();
+  await expect(page.getByTestId('game-title')).toHaveAttribute('placeholder', / vs /);
+  await page.getByTestId('game-title').fill('Friday rematch');
+  await page.getByTestId('start').click();
+  await page.getByTestId('play-first').click();
+  await page.goBack();
+  await expect(page.getByTestId('ongoing')).toContainText('Friday rematch');
+  // With five in progress, a sixth can't start.
+  await page.evaluate(() => {
+    const games = JSON.parse(localStorage.getItem('tt3.games') ?? '[]');
+    for (let i = 0; i < 4; i++) games.push({ id: `x${i}`, title: `Game ${i}`, names: { p1: 'A', p2: 'B' }, updatedAt: i, turn: 1 });
+    localStorage.setItem('tt3.games', JSON.stringify(games));
+  });
+  await page.reload();
+  await expect(page.getByTestId('new-game')).toBeDisabled();
+  await expect(page.getByTestId('too-many')).toBeVisible();
 });

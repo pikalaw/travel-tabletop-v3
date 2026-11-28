@@ -1,9 +1,11 @@
 /**
- * The game in progress, saved after every decision and resumed after a reload (PRD, "Replay"). A
- * game is its packets, names, first player, seed and decisions; the states are rebuilt by replaying.
+ * Saved games, each saved after every decision and resumed after a reload (PRD, "Replay"). A game
+ * is its packets, names, first player, seed and decisions; the states are rebuilt by replaying.
+ * The device keeps at most ONGOING_MAX games in progress and the last FINISHED_KEEP finished ones,
+ * each under its own key, with an index of them for the home screen.
  */
 import { gameSetup } from '../cards/setup';
-import type { PlayerId } from '../engine/types';
+import type { GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { startSession, type Session } from '../host/session';
 import { BUILD_ID } from '../version';
@@ -17,12 +19,66 @@ export interface GameSpec {
   seed: number;
   /** Each player's colour, by palette id (colors.ts); games saved before colours were picked have none. */
   colors?: Record<PlayerId, string>;
+  /** The name the players gave the game; without one it's called by the players' names. */
+  title?: string;
 }
+
+/** What the home screen lists about a saved game. */
+export interface GameEntry {
+  id: string;
+  title: string;
+  names: Record<PlayerId, string>;
+  /** When it was last played (ms since 1970). */
+  updatedAt: number;
+  turn: number;
+  /** Set when the game is over. */
+  result?: GameResult;
+}
+
+export const ONGOING_MAX = 5;
+export const FINISHED_KEEP = 20;
+
+/** A game's name: the one given, or "Lawrence vs Claire". */
+export const titleOf = (spec: Pick<GameSpec, 'title' | 'names'>) => spec.title?.trim() || `${spec.names.p1} vs ${spec.names.p2}`;
 
 interface Saved { build: string; spec: GameSpec; choices: LoggedChoice[]; ahead?: Game['ahead']; seen?: Session['seen']; facing: PlayerId; revealed: boolean }
 
-const KEY = 'tt3.game';
+/** The one saved game of builds before there were several. */
+const LEGACY_KEY = 'tt3.game';
+const INDEX_KEY = 'tt3.games';
+const gameKey = (id: string) => `tt3.game.${id}`;
 const SETUP_KEY = 'tt3.setup';
+
+function readIndex(): GameEntry[] {
+  try {
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy) {
+      // Move the single saved game of earlier builds into the list.
+      const saved = JSON.parse(legacy) as Saved;
+      saved.spec.id ??= String(saved.spec.seed);
+      localStorage.setItem(gameKey(saved.spec.id), legacy);
+      localStorage.removeItem(LEGACY_KEY);
+      const entry: GameEntry = { id: saved.spec.id, title: titleOf(saved.spec), names: saved.spec.names, updatedAt: Date.now(), turn: 0 };
+      localStorage.setItem(INDEX_KEY, JSON.stringify([entry]));
+    }
+    return JSON.parse(localStorage.getItem(INDEX_KEY) ?? '[]') as GameEntry[];
+  } catch { return []; }
+}
+
+function writeIndex(entries: GameEntry[]): void {
+  try { localStorage.setItem(INDEX_KEY, JSON.stringify(entries)); } catch { /* not saved */ }
+}
+
+/** Saved games, most recently played first. */
+export const listGames = (): GameEntry[] => readIndex().sort((a, b) => b.updatedAt - a.updatedAt);
+
+/** Whether another game may start: at most ONGOING_MAX in progress. */
+export const canStartGame = () => listGames().filter((g) => !g.result).length < ONGOING_MAX;
+
+export function deleteGames(ids: string[]): void {
+  try { for (const id of ids) localStorage.removeItem(gameKey(id)); } catch { /* nothing to remove */ }
+  writeIndex(readIndex().filter((g) => !ids.includes(g.id)));
+}
 
 const setupOf = (spec: GameSpec) => gameSetup({
   p1: { name: spec.names.p1, packets: spec.packets.p1 },
@@ -33,18 +89,26 @@ export function begin(spec: GameSpec): Session {
   return startSession(newGame(setupOf(spec), spec.seed));
 }
 
+/** Saves a game and its line in the index; a game that just finished pushes out the oldest beyond FINISHED_KEEP. */
 export function save(spec: GameSpec, x: Session): void {
   const saved: Saved = { build: BUILD_ID, spec, choices: x.game.record.choices, ...(x.game.ahead ? { ahead: x.game.ahead } : {}), ...(x.seen ? { seen: x.seen } : {}), facing: x.facing, revealed: false };
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage full or blocked: the game goes on unsaved */ }
+  try { localStorage.setItem(gameKey(spec.id), JSON.stringify(saved)); } catch { /* storage full or blocked: the game goes on unsaved */ }
+  const last = x.game.states[x.game.states.length - 1]!;
+  const entry: GameEntry = { id: spec.id, title: titleOf(spec), names: spec.names, updatedAt: Date.now(), turn: last.turn, ...(last.result ? { result: last.result } : {}) };
+  const entries = [entry, ...readIndex().filter((g) => g.id !== spec.id)];
+  const finished = entries.filter((g) => g.result).sort((a, b) => b.updatedAt - a.updatedAt);
+  const dropped = finished.slice(FINISHED_KEEP).map((g) => g.id);
+  writeIndex(entries.filter((g) => !dropped.includes(g.id)));
+  if (dropped.length) deleteGames(dropped);
 }
 
-/** The saved game, resumed blinded; null if there is none or it no longer replays. */
-export function load(): { spec: GameSpec; session: Session } | null {
+/** A saved game, resumed blinded; null if there is none or it no longer replays. */
+export function load(id: string): { spec: GameSpec; session: Session } | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    readIndex(); // moves an earlier build's saved game into the list
+    const raw = localStorage.getItem(gameKey(id));
     if (!raw) return null;
     const saved = JSON.parse(raw) as Saved;
-    saved.spec.id ??= String(saved.spec.seed); // saved before games had ids
     const game = restore({ setup: setupOf(saved.spec), seed: saved.spec.seed, choices: saved.choices });
     // Announcements saved by builds before they remembered the stack are dropped.
     const ahead = Object.fromEntries(Object.entries(saved.ahead ?? {}).filter(([, a]) => Array.isArray(a?.stack)));
@@ -52,10 +116,6 @@ export function load(): { spec: GameSpec; session: Session } | null {
   } catch {
     return null;
   }
-}
-
-export function clearSaved(): void {
-  try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
 
 /** The last names, packets and colours picked, to pre-fill the next setup. */

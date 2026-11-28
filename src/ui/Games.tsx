@@ -1,0 +1,60 @@
+/**
+ * The home screen's saved games, as in v2: games in progress to resume, and the last finished ones
+ * to look at again. Deleting asks once more on the same button.
+ */
+import { useState } from 'preact/hooks';
+import { deleteGames, FINISHED_KEEP, type GameEntry } from './saved';
+
+const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+
+function result(g: GameEntry): string {
+  const r = g.result!;
+  return r.winner ? `${g.names[r.winner]} won` : 'A draw';
+}
+
+export function Games({ games, onOpen, onChange }: { games: GameEntry[]; onOpen: (id: string) => void; onChange: () => void }) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const playing = games.filter((g) => !g.result), finished = games.filter((g) => g.result);
+  const remove = (key: string, ids: string[]) => {
+    if (asking !== key) { setAsking(key); return; }
+    deleteGames(ids);
+    setAsking(null);
+    onChange();
+  };
+  const row = (g: GameEntry, open: string, detail: string) => {
+    const players = `${g.names.p1} vs ${g.names.p2}`;
+    return (
+      <li key={g.id} class="game-row">
+        <button class="row-open" onClick={() => onOpen(g.id)} aria-label={`${open} ${g.title}`} data-testid={`open-${g.id}`}>
+          <span class="game-title">{g.title}</span>
+          <span class="game-detail dim">{g.title !== players ? `${players} · ` : ''}{detail} · {when(g.updatedAt)}</span>
+        </button>
+        <button class={`btn ${asking === g.id ? 'danger' : 'ghost'}`} onClick={() => remove(g.id, [g.id])} data-testid={`delete-${g.id}`}>
+          {asking === g.id ? 'Delete?' : '🗑'}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <div class="games" onClick={(e) => { if (!(e.target as Element).closest('button')) setAsking(null); }}>
+      {playing.length > 0 && (
+        <section>
+          <h2>Games in progress</h2>
+          <ul class="game-list" data-testid="ongoing">{playing.map((g) => row(g, 'Resume', `turn ${g.turn}`))}</ul>
+        </section>
+      )}
+      {finished.length > 0 && (
+        <section>
+          <div class="section-head">
+            <h2>Finished games</h2>
+            <button class={`btn ${asking === 'all' ? 'danger' : 'ghost'}`} onClick={() => remove('all', finished.map((g) => g.id))} data-testid="delete-finished">
+              {asking === 'all' ? `Delete all ${finished.length}?` : 'Delete all'}
+            </button>
+          </div>
+          <ul class="game-list" data-testid="finished">{finished.map((g) => row(g, 'Open', `${result(g)} · ${g.turn} ${g.turn === 1 ? 'turn' : 'turns'}`))}</ul>
+          <p class="dim small">The last {FINISHED_KEEP} finished games are kept.</p>
+        </section>
+      )}
+    </div>
+  );
+}
