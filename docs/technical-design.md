@@ -147,7 +147,7 @@ Flying needs no line in the script: keywords the engine implements come from the
 
 - `src/engine/abilities.ts`: abilities and their parts. Spell abilities and modes, activated abilities and their costs, triggers and their events, static abilities as layered continuous effects, replacement effects, target specs, object filters, amounts and conditions.
 - `src/engine/effects/`: what spells and abilities do, one module per mechanic (see "Adding cards and mechanics").
-- `src/cards/keywords.ts`: the set's keyword actions and abilities as ready-made parts (firebending, earthbend, airbend, landcycling, equip), so a script says `firebending(1)` rather than spelling out the trigger.
+- `src/cards/keywords.ts`: the set's keyword actions and abilities as ready-made parts (firebending, earthbend, airbend, landcycling, equip, ward, crew, storm, mentor), so a script says `firebending(1)` rather than spelling out the trigger.
 - `src/cards/tokens.ts`: the tokens cards make.
 
 Keyword abilities that are rules of their own (flying, menace, first strike, prowess) are implemented where their rule applies, such as `combat.ts`, and listed in `ENGINE_KEYWORDS`. A card that needs something new adds it to the vocabulary, with its own tests, never as a one-off in the script.
@@ -233,6 +233,16 @@ M4 ran before M3, to give the board real decks. Its gate passes: all 10 Beginner
 
 M3's board is built and deployed for portrait: the setup screen, the session that decides whom the board faces (Look, one-tap Pass from the hand-off bar, flips blinded at each turn and after a visitor acts), the casting flow (straight onto the stack, with a confirm step only when the payment taps a creature or an artifact or converts mana), a prompt for every decision, target rings and the arrow, pass ahead, power and toughness breakdowns, the log with what happened since the last Look marked and a banner for each turn, and playback of each step that resolved. Its browser tests play random games through the screen and check that no hand is drawn during a hand-off; the gate's last step is two people finishing a game on one phone. Still open: dragging triggers to order them (they move with arrow buttons for now), judge actions and bug reports, landscape, and the two simplifications above.
 
+M5's gate passes: every Jumpstart packet is scripted, so all 76 packets are playable. The 9 batches each added the vocabulary their cards needed, as tier-2 blocks, and each was deployed after its tests, its random games ("any playable packets") and a browser game with its packets:
+
+- **Casting:** additional and optional costs (kicker, "you may waterbend"), sacrifice and discard costs, cost reductions from static abilities ("the first … each turn" too), flashback (printed, or granted until end of turn), casting from the top of the library, from exile by permission and without paying the mana cost, and mana that may be spent only on some spells.
+- **Copies:** token copies ("except it isn't legendary"), copies of spells (storm, Jeong Jeong) that cease to exist as they leave the stack, and copies of an attacking creature's triggered ability.
+- **Triggers:** delayed and reflexive triggers (once, every time this turn, until your next turn, one per object), Saga chapters with lore counters, "one or more" and "only once each turn", and the events becomes the target, becomes untapped, sacrificed, discarded, milled, put into a library, leaves without dying and attack triggers.
+- **Characteristics:** keyword counters, keywords lost, creature types set, ward and crew, and a permanent with the abilities of another card (Koh).
+- **Effects:** distributing counters, modes chosen on resolution (one or repeated), changing a target, revealing until a card, last-known information for a creature's controller, power and counters, and excess damage as an amount.
+
+A few cards are approximated, each noted in its script and its test. Targets that a mode would choose as a spell or ability is put on the stack are chosen on resolution for the modes Bumi, Appa, Chong and Lily and Fiery Confluence choose then. Abilities that an Aura or Equipment grants a creature (Tale of Katara and Toph, Creeping Crystal Coating, Trusty Boomerang, Lost in Memories) are the attachment's own. Copies keep their targets. Reckless Blaze adds {R} for any of your creatures that dies this turn, not only those it damaged. Tectonic Split's "one colour" may be any colours, and Accumulate Wisdom puts the rest on the bottom in the order seen.
+
 ## Adding cards and mechanics
 
 A card is one module, and so is a mechanic. A new card costs as much as its rules are new to the engine, so the engine is built to the Comprehensive Rules, not to the Avatar pool, and adding cards is then mostly scripting. Each card falls into one of three tiers:
@@ -256,7 +266,7 @@ A card is one module, and so is a mechanic. A new card costs as much as its rule
 2. List it in `src/engine/effects/index.ts`: its type in `Effect`, its handler in `HANDLERS`. The type checker refuses an effect type without a handler.
 3. Test it in `tests/abilities.test.ts` with a test card from `tests/ability-cards.ts`, then use it in the card's script.
 
-A mechanic that asks a player uses one of the general decisions, which the prompt panel already draws: `pick` (between a minimum and a maximum of some cards, or none: discards, searches, optional costs, looks at the library), `arrange` (scry and surveil), `may`, `payOrElse` and `chooseColor`. A new kind of decision is needed only when none fits, and it costs three more places: its type in `types.ts`, its check in `engine.ts`'s `apply`, and its prompt in `src/ui/Prompts.tsx`.
+A mechanic that asks a player uses one of the general decisions, which the prompt panel already draws: `pick` (between a minimum and a maximum of some cards, or none: discards, searches, optional costs, looks at the library), `choose` (one option of several, or up to a maximum of them: modes chosen on resolution, a new target, where a card goes), `arrange` (scry and surveil), `distribute` (counters divided among creatures), `may`, `payOrElse` ("unless … pays", or with a reward, "you may pay {1}; if you do …"), `castFree` (cast a spell without paying its mana cost) and `chooseColor`. A new kind of decision is needed only when none fits, and it costs three more places: its type in `types.ts`, its check in `engine.ts`'s `answer`, and its prompt in `src/ui/Prompts.tsx`.
 
 The other building blocks are declared in `abilities.ts` and each read in one place: a trigger event in `triggers.ts`; a filter field, amount or condition in `evaluate.ts`; a cost in `payment.ts` (mana and waterbend) or `engine.ts` (the rest); a field of a continuous effect in the layers (`characteristics.ts`); a replacement in `zones.ts`. A new one is a field there plus the code that reads it, with its rules test.
 
