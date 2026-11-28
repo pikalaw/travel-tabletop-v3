@@ -1,6 +1,5 @@
 import type { Condition, ObjectRef, TriggeredAbility } from '../abilities';
 import { holds } from '../evaluate';
-import { DELAYED } from '../triggers';
 import type { Handler, Resolution } from './kit';
 
 /**
@@ -37,6 +36,5 @@ export const reflexive: Handler<Reflexive> = (e, r) => {
   if (e.provided && !holds(r.s, r.v, e.provided, r.ctx)) return;
   if (e.reflexive.if && !holds(r.s, r.v, e.reflexive.if, r.ctx)) return;
   const b = base(r);
-  r.s.delayed.push({ ability: { ...e.reflexive, when: { reflexive: true } }, ...b, done: true });
-  r.s.pendingTriggers.push({ ...b, index: DELAYED + r.s.delayed.length - 1 });
+  r.s.pendingTriggers.push({ ...b, ability: { ...e.reflexive, when: { reflexive: true } }, key: 'reflexive' });
 };

@@ -6,9 +6,9 @@
  */
 import type { Filter, TriggeredAbility, TriggerEvent } from './abilities';
 import { view } from './characteristics';
-import { holds, matches, type Context, type View } from './evaluate';
+import { holds, matches, type Context, type Keyed, type View } from './evaluate';
 import { manaValue } from './mana';
-import type { GameObject, GameState, ObjectId, PlayerId, Step } from './types';
+import { eventFacts, type EventFacts, type GameObject, type GameState, type ObjectId, type PlayerId, type Step } from './types';
 
 export type GameEventKind =
   | { kind: 'enters'; object: ObjectId }
@@ -28,8 +28,8 @@ export type GameEventKind =
   | { kind: 'sacrificed'; object: ObjectId; player: PlayerId }
   | { kind: 'discarded'; object: ObjectId; player: PlayerId }
   | { kind: 'milled'; player: PlayerId; n: number }
-  /** An attacking creature's own triggered ability triggered (`index` of its abilities) as it attacked. */
-  | { kind: 'attackTriggered'; object: ObjectId; card: string; index: number };
+  /** An attacking creature's own triggered ability triggered as it attacked. */
+  | { kind: 'attackTriggered'; object: ObjectId; ability: TriggeredAbility };
 
 /** The keyword library's triggered keywords (702): written once, used by every card that has them. */
 const KEYWORD_TRIGGERS: Record<string, TriggeredAbility> = {
@@ -41,36 +41,18 @@ const KEYWORD_TRIGGERS: Record<string, TriggeredAbility> = {
   },
 };
 
-/** Triggered abilities of an object: its script's, then its keywords'. Index ≥ 1000 is a keyword's. */
-export function triggeredAbilities(s: GameState, o: GameObject, v: View): [number, TriggeredAbility, string][] {
+/** An object's triggered abilities (layer 6: printed and granted), then those of its keywords. */
+export function triggeredAbilities(v: View, o: GameObject): Keyed<TriggeredAbility>[] {
   const c = v(o);
-  if (c.abilitiesRemoved) return [];
-  const ofCard = (card: string) => (s.setup.cards[card]?.script?.triggered ?? []).map((t, i): [number, TriggeredAbility, string] => [i, t, card]);
-  const kw = Object.keys(KEYWORD_TRIGGERS).flatMap((k, i): [number, TriggeredAbility, string][] =>
-    (c.keywords.includes(k) ? [[1000 + i, KEYWORD_TRIGGERS[k]!, o.card]] : []));
-  // Koh: the last chosen card's triggered abilities too, found in that card's script.
-  return [...ofCard(o.card), ...(o.borrowedCard ? ofCard(o.borrowedCard) : []), ...kw];
+  const kw = Object.keys(KEYWORD_TRIGGERS).filter((k) => c.keywords.includes(k)).map((k) => ({ key: `kw:${k}`, ability: KEYWORD_TRIGGERS[k]! }));
+  return [...c.triggered, ...kw];
 }
 
-/** Built-in delayed triggers, by index: the return of an earthbent land (701.65). */
-export const EARTHBEND_RETURN = 2000;
-/** Delayed and reflexive triggers created by effects: index DELAYED + k is s.delayed[k]. */
-export const DELAYED = 3000;
-const BUILT_IN: Record<number, TriggeredAbility> = {
-  [EARTHBEND_RETURN]: {
-    when: { leaves: {} }, effects: [{ returnToBattlefield: 'triggerObject', tapped: true }],
-    text: 'When it dies or is exiled, return it to the battlefield tapped under your control.',
-  },
+/** The return of an earthbent land (701.65): a delayed trigger of its earthbending. */
+export const EARTHBEND_RETURN: TriggeredAbility = {
+  when: { leaves: {} }, effects: [{ returnToBattlefield: 'triggerObject', tapped: true }],
+  text: 'When it dies or is exiled, return it to the battlefield tapped under your control.',
 };
-
-export function triggeredAbility(s: GameState, card: string, index: number): TriggeredAbility {
-  if (index >= DELAYED) return s.delayed[index - DELAYED]!.ability;
-  if (BUILT_IN[index]) return BUILT_IN[index]!;
-  if (index >= 1000) return KEYWORD_TRIGGERS[Object.keys(KEYWORD_TRIGGERS)[index - 1000]!]!;
-  const t = s.setup.cards[card]?.script?.triggered?.[index];
-  if (!t) throw new Error(`no triggered ability ${index} on ${card}`);
-  return t;
-}
 
 function eventMatches(s: GameState, v: View, w: TriggerEvent, self: boolean | undefined, ev: GameEventKind, ctx: Context): boolean {
   const about = 'object' in ev ? s.objects[ev.object] : undefined;
@@ -122,10 +104,14 @@ export const finalChapter = (s: GameState, o: GameObject) => Math.max(0, ...(s.s
 /** Reports an event: every matching triggered ability on the battlefield, and every delayed one, waits to go on the stack. */
 export function fire(s: GameState, ev: GameEventKind): void {
   const v = view(s);
-  const about = { ...('object' in ev ? { eventObject: ev.object } : {}), ...(ev.kind === 'becomesTarget' ? { eventSource: ev.by } : {}) };
   // "That much" (counters put), or a cast spell's mana value as it was cast ("that spell's mana value").
   const spellValue = ev.kind === 'cast' && s.objects[ev.object] ? manaValue(s.setup.cards[s.objects[ev.object]!.card]!.manaCost) : undefined;
-  const amount = ev.kind === 'countersPut' ? { eventAmount: ev.n } : ev.kind === 'attackTriggered' ? { eventAmount: ev.index } : spellValue !== undefined ? { eventAmount: spellValue } : {};
+  const facts: EventFacts = eventFacts({
+    ...('object' in ev ? { eventObject: ev.object } : {}),
+    ...(ev.kind === 'becomesTarget' ? { eventSource: ev.by } : {}),
+    ...(ev.kind === 'countersPut' ? { eventAmount: ev.n } : spellValue !== undefined ? { eventAmount: spellValue } : {}),
+    ...(ev.kind === 'attackTriggered' ? { eventAbility: ev.ability } : {}),
+  });
   const consider = (t: TriggeredAbility, ctx: Context, self: boolean | undefined) => {
     if (t.chapter !== undefined) return chapterReached(s, t.chapter, ev, ctx);
     if (!eventMatches(s, v, t.when, self, ev, ctx)) return false;
@@ -136,31 +122,31 @@ export function fire(s: GameState, ev: GameEventKind): void {
   const attackTriggered: GameEventKind[] = [];
   // "When you cast this spell" (storm, 702.40): the spell's own cast trigger, from the stack.
   const spell = ev.kind === 'cast' ? s.objects[ev.object] : undefined;
-  if (spell) for (const [index, t] of triggeredAbilities(s, spell, v)) {
-    if (!t.self || !('cast' in t.when) || !consider(t, { controller: spell.controller, source: spell.id, ...about, ...amount }, true)) continue;
-    s.pendingTriggers.push({ controller: spell.controller, source: spell.id, sourceName: v(spell).name, card: spell.card, index, ...about, ...amount });
+  if (spell) for (const { key, ability } of triggeredAbilities(v, spell)) {
+    if (!ability.self || !('cast' in ability.when) || !consider(ability, { controller: spell.controller, source: spell.id, ...facts }, true)) continue;
+    s.pendingTriggers.push({ controller: spell.controller, source: spell.id, sourceName: v(spell).name, card: spell.card, ability, key, ...facts });
   }
   for (const id of s.zones.battlefield) {
     const o = s.objects[id]!;
-    for (const [index, t, card] of triggeredAbilities(s, o, v)) {
-      const ctx: Context = { controller: o.controller, source: o.id, ...about, ...amount };
-      if (!consider(t, ctx, t.self)) continue;
+    for (const { key, ability, grantor } of triggeredAbilities(v, o)) {
+      const g = grantor ? { grantor } : {};
+      if (!consider(ability, { controller: o.controller, source: o.id, ...facts, ...g }, ability.self)) continue;
       // "Whenever one or more …": the events that happen at once make one trigger.
-      if (t.oneOrMore && s.pendingTriggers.some((p) => p.source === o.id && p.card === card && p.index === index)) continue;
+      if (ability.oneOrMore && s.pendingTriggers.some((p) => p.source === o.id && p.key === key)) continue;
       // "This ability triggers only once each turn."
-      const once = `trigger:${o.id}:${card}:${index}`;
-      if (t.oncePerTurn) { if (s.activatedThisTurn[once]) continue; s.activatedThisTurn[once] = 1; }
-      s.pendingTriggers.push({ controller: o.controller, source: o.id, sourceName: v(o).name, card, index, ...about, ...amount });
+      const once = `trigger:${o.id}:${key}`;
+      if (ability.oncePerTurn) { if (s.activatedThisTurn[once]) continue; s.activatedThisTurn[once] = 1; }
+      s.pendingTriggers.push({ controller: o.controller, source: o.id, sourceName: v(o).name, card: o.card, ability, key, ...facts, ...g });
       // Firebender Ascension: an attacking creature's own ability triggering as it attacks.
-      if (ev.kind === 'attacks' && ev.object === o.id) attackTriggered.push({ kind: 'attackTriggered', object: o.id, card, index });
+      if (ev.kind === 'attacks' && ev.object === o.id) attackTriggered.push({ kind: 'attackTriggered', object: o.id, ability });
     }
   }
   for (const e of attackTriggered) fire(s, e);
   s.delayed.forEach((d, k) => {
     if (d.done || (d.untilTurn !== undefined && s.turn > d.untilTurn)) return;
     if (d.about && (!('object' in ev) || ev.object !== d.about)) return;
-    if (!consider(d.ability, { controller: d.controller, source: d.source, ...about, ...amount }, false)) return;
+    if (!consider(d.ability, { controller: d.controller, source: d.source, ...facts }, false)) return;
     if (!d.repeats) d.done = true; // "When that creature dies this turn": once
-    s.pendingTriggers.push({ controller: d.controller, source: d.source, sourceName: d.sourceName, card: d.card, index: DELAYED + k, ...about, ...amount });
+    s.pendingTriggers.push({ controller: d.controller, source: d.source, sourceName: d.sourceName, card: d.card, ability: d.ability, key: `delayed${k}`, ...facts });
   });
 }

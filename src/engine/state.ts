@@ -4,6 +4,8 @@
  */
 import type { ActivatedAbility, SpellAbility } from './abilities';
 import { nextInt, shuffle as shuffleWith } from './rng';
+import { characteristics } from './characteristics';
+import type { Keyed } from './evaluate';
 import { fire } from './triggers';
 import type { CardId, GameObject, GameState, ObjectId, PlayerId, Printed, ZoneId } from './types';
 
@@ -15,21 +17,14 @@ export function obj(s: GameState, id: ObjectId): GameObject {
   return o;
 }
 
-/** A card's activated abilities and spell ability, from its script. */
-const scriptActivated = (s: GameState, card: string): ActivatedAbility[] => s.setup.cards[card]?.script?.activated ?? [];
+/** An object's activated abilities (layer 6: printed and granted), each with its key and grantor. */
+export const activatedAbilities = (s: GameState, id: ObjectId): Keyed<ActivatedAbility>[] => characteristics(s, obj(s, id)).activated;
 
-/** An object's activated abilities: its card's, then those of the card it has the abilities of (Koh). */
-export function activatedOf(s: GameState, id: ObjectId): ActivatedAbility[] {
-  const o = obj(s, id);
-  return [...scriptActivated(s, o.card), ...(o.borrowedCard ? scriptActivated(s, o.borrowedCard) : [])];
-}
+/** An object's activated abilities; an activation names one by its place in this list. */
+export const activatedOf = (s: GameState, id: ObjectId): ActivatedAbility[] => activatedAbilities(s, id).map((a) => a.ability);
 
-/** Which card's script holds an object's n-th activated ability, and at which index. */
-export function activatedSource(s: GameState, id: ObjectId, index: number): { card: string; index: number } {
-  const o = obj(s, id);
-  const own = scriptActivated(s, o.card).length;
-  return index < own || !o.borrowedCard ? { card: o.card, index } : { card: o.borrowedCard, index: index - own };
-}
+/** The key "activate only once each turn" and exhaust remember an object's n-th activated ability by. */
+export const activationKey = (s: GameState, id: ObjectId, index: number) => `${id}:${activatedAbilities(s, id)[index]?.key ?? index}`;
 export const spellOf = (s: GameState, id: ObjectId): SpellAbility | undefined => s.setup.cards[obj(s, id).card]?.script?.spell;
 
 export function printed(s: GameState, o: GameObject): Printed {

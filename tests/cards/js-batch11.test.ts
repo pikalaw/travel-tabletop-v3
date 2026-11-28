@@ -119,8 +119,9 @@ describe('Jumpstart, batch 11', () => {
 
   cardTest('Trusty Boomerang', () => {
     let { s, ids } = board({ p1: ['Trusty Boomerang', 'Capital Guard', 'Plains', 'Plains'], p2: ['Komodo Rhino'] });
-    s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 1, targets: [[ids.p1[1]!]] })));
-    s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 0, targets: [[ids.p2[0]!]] })));
+    s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 0, targets: [[ids.p1[1]!]] })));
+    // The equipped creature has the ability, as the card says.
+    s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[1]!, ability: 0, targets: [[ids.p2[0]!]] })));
     expect(s.objects[ids.p2[0]!]!.tapped).toBe(true);
     expect(s.objects[ids.p1[1]!]!.tapped).toBe(true);
     expect(handNames(s)).toContain('Trusty Boomerang');

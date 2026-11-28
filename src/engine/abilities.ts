@@ -73,6 +73,7 @@ export type ObjectRef =
   | 'triggerCard'                    // the trigger's object in its new zone after it left the battlefield ("you may exile it")
   | 'sacrificedForCost'              // what the resolving spell's cost sacrificed, as it last existed ("the sacrificed creature's power")
   | 'eventSource'                    // the spell or ability a trigger's event came from (ward: "that spell")
+  | 'grantor'                        // the permanent that granted this ability ("return Trusty Boomerang to its owner's hand")
   | { ids: string[] }                // these objects, fixed when an effect made them ("return those cards")
   | { topOf: 'you' | 'opponent' };   // the top card of a library ("the top card of each opponent's library")
 
@@ -173,8 +174,6 @@ export interface Cost {
   sacrificeCount?: Amount;
   /** "Discard a card": the payer chooses which. */
   discard?: number;
-  /** "{T}" of the creature an Equipment is attached to (Trusty Boomerang's granted ability). */
-  tapAttached?: boolean;
   /** "Remove a counter from The Duke": one counter of any kind from the source. */
   removeCounter?: boolean;
   /** Crew N (702.122): tap untapped creatures you control with total power N or more. */
@@ -303,8 +302,14 @@ export interface Continuous {
   modify?: [Amount, Amount];
   /** Not a characteristic but a replacement with a duration: "if it would die this turn, exile it instead". */
   exileIfWouldDie?: boolean;
-  /** A granted "{T}: Add …" mana ability (Great Divide Guide, Tectonic Split, Princess Yue's Moon): the kinds, and how many. */
-  addsMana?: { makes: (Color | 'C')[]; n?: number };
+  /**
+   * Abilities granted (613.1f): 'Enchanted creature has "Whenever this creature attacks, …"',
+   * "Each land you control has '{T}: Add one mana of any color'". In them, "this creature" is the
+   * object that has the ability, and `grantor` the permanent whose effect granted it.
+   */
+  grants?: { triggered?: TriggeredAbility[]; activated?: ActivatedAbility[] };
+  /** "Has all activated and triggered abilities of" this card (Koh's last chosen card). */
+  grantsOf?: string;
   /**
    * "Lesson spells you cast cost {1} less" (612, 601.2f): spells matching the filter, from wherever
    * they're cast; `firstEachTurn`: only the first such spell each turn ("the first … you cast").

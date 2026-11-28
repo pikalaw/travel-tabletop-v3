@@ -9,7 +9,7 @@ import { characteristics, view } from '../characteristics';
 import { amount, objects, type Context, type View } from '../evaluate';
 import { event, obj } from '../state';
 import type { Choice, Decision, GameObject, GameState, ObjectId, PlayerId, Target } from '../types';
-import { other, PLAYERS } from '../types';
+import { eventFacts, other, PLAYERS } from '../types';
 
 /** 'next' goes on to the following effect; 'wait' stops for the decision just asked. */
 export type Outcome = 'next' | 'wait';
@@ -47,7 +47,7 @@ export const isPlayer = (t: Target): t is PlayerId => t === 'p1' || t === 'p2';
 
 function contextOf(s: GameState): Context {
   const r = s.resolving!;
-  return { controller: r.controller, source: r.source, targets: r.targets, ...(r.eventObject ? { eventObject: r.eventObject } : {}), ...(r.eventAmount !== undefined ? { eventAmount: r.eventAmount } : {}), ...(r.chosen ? { chosen: r.chosen } : {}), ...(r.eventSource ? { eventSource: r.eventSource } : {}), ...(r.discarded ? { discarded: r.discarded } : {}), ...(r.x !== undefined ? { x: r.x } : {}), ...(r.created ? { created: r.created } : {}), ...(r.attachedTo ? { attachedTo: r.attachedTo } : {}) };
+  return { controller: r.controller, source: r.source, targets: r.targets, ...eventFacts(r), ...(r.chosen ? { chosen: r.chosen } : {}), ...(r.discarded ? { discarded: r.discarded } : {}), ...(r.x !== undefined ? { x: r.x } : {}), ...(r.created ? { created: r.created } : {}), ...(r.attachedTo ? { attachedTo: r.attachedTo } : {}) };
 }
 
 /** The Resolution for the effect at s.resolving.pc, with the answer to its decision if there is one. */

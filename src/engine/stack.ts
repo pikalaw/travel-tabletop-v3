@@ -6,8 +6,7 @@ import type { Condition, TargetSpec } from './abilities';
 import type { Effect } from './effects';
 import type { Context } from './evaluate';
 import { obj, spellOf } from './state';
-import { triggeredAbility } from './triggers';
-import type { GameState, ObjectId } from './types';
+import { eventFacts, type GameState, type ObjectId } from './types';
 
 /** Shifts every {target: n} in effects by `by`, so a mode's local target indices fit the whole spell. */
 function shiftTargets<T>(v: T, by: number): T {
@@ -39,9 +38,9 @@ export function spellAbility(s: GameState, id: ObjectId, modes?: number[]): { sp
 export function onStack(s: GameState, id: ObjectId): { specs: TargetSpec[]; effects: Effect[]; ctx: Context; condition?: Condition } {
   const o = obj(s, id);
   const a = o.ability;
-  const ctx: Context = { controller: o.controller, source: a ? a.source : id, ...(a?.eventObject ? { eventObject: a.eventObject } : {}), ...(a?.eventAmount !== undefined ? { eventAmount: a.eventAmount } : {}), ...(a?.eventSource ? { eventSource: a.eventSource } : {}), ...(o.x !== undefined ? { x: o.x } : {}) };
+  const ctx: Context = { controller: o.controller, source: a ? a.source : id, ...(a ? eventFacts(a) : {}), ...(o.x !== undefined ? { x: o.x } : {}) };
   if (!a) return { ...spellAbility(s, id, o.modes), ctx };
-  const def = a.kind === 'activated' ? s.setup.cards[o.card]!.script!.activated![a.index]! : triggeredAbility(s, o.card, a.index);
+  const def = a.def;
   const condition = a.kind === 'triggered' && 'if' in def ? def.if : undefined;
   return { specs: def.targets ?? [], effects: def.effects, ctx, ...(condition ? { condition } : {}) };
 }

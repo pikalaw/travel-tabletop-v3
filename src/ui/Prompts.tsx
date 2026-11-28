@@ -6,7 +6,6 @@
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
 import { triggerTargetOptions } from '../engine/engine';
-import { triggeredAbility } from '../engine/triggers';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import type { Intent, Need } from './flow';
@@ -118,7 +117,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       const spec = opts[a.picking.length];
       return (
         <div class="prompt">
-          <p><b>{t.sourceName}</b>: {triggeredAbility(s, t.card, t.index).text}</p>
+          <p><b>{t.sourceName}</b>: {t.ability.text}</p>
           <p class="dim">Choose a target{opts.length > 1 ? ` (${a.picking.length + 1}/${opts.length})` : ''}.</p>
           <div class="chips-row">{(spec?.legal ?? []).map((x) => <button key={x} class="btn chipbtn" onClick={() => a.onPick(x)}>{targetName(s, x)}</button>)}</div>
         </div>

@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
 import { proposedSplit } from '../engine/combat';
 import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions } from '../engine/engine';
-import { triggeredAbility } from '../engine/triggers';
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
@@ -284,7 +283,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
           return (
             <div key={i} class="sitem pending" data-testid={`trigger-${k}`}>
               <img src={cardImage(t.card)} alt="" />
-              <span class="st"><b>{t.sourceName}</b><span>{triggeredAbility(s, t.card, t.index).text}</span>
+              <span class="st"><b>{t.sourceName}</b><span>{t.ability.text}</span>
                 <span class="row"><button class="btn tiny" onClick={() => move(-1)} disabled={k === 0}>◀</button><button class="btn tiny" onClick={() => move(1)} disabled={k === order.length - 1}>▶</button></span>
               </span>
             </div>

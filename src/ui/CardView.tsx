@@ -46,7 +46,7 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
     });
   }
   const rulings = card ? pool.rulings[card.oracleId] ?? [] : [];
-  const abilityText = ability ? (ability.kind === 'activated' ? script?.activated?.[ability.index]?.text : script?.triggered?.[ability.index]?.text) : undefined;
+  const abilityText = ability?.def.text;
   const attached = s.zones.battlefield.filter((a) => s.objects[a]!.attachedTo === id);
   // A card and what's attached to it, as the board groups them: the attachments, then the card.
   const hostId = o.attachedTo && s.objects[o.attachedTo]?.zone === 'battlefield' ? o.attachedTo : id;

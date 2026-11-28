@@ -17,7 +17,18 @@ const colorsOfCost = (cost: ManaSymbol[]): Color[] => [...new Set(cost.flatMap((
 
 export type { Characteristics } from './evaluate';
 
-interface Applied { effect: Continuous; affected: (view: View) => GameObject[]; timestamp: number; ctx: Context; active: (view: View) => boolean; label: string }
+/** A continuous effect in force: `id` names it (for the keys of abilities it grants), `ctx.source` is the permanent it comes from. */
+interface Applied { id: string; effect: Continuous; affected: (view: View) => GameObject[]; timestamp: number; ctx: Context; active: (view: View) => boolean; label: string }
+
+/** A card's own triggered and activated abilities, keyed by `prefix` and their place in its script. */
+function scriptAbilities(s: GameState, card: string, prefix: string, grantor?: ObjectId): Pick<Characteristics, 'triggered' | 'activated'> {
+  const script = s.setup.cards[card]?.script;
+  const g = grantor ? { grantor } : {};
+  return {
+    triggered: (script?.triggered ?? []).map((ability, i) => ({ key: `${prefix}t${i}`, ability, ...g })),
+    activated: (script?.activated ?? []).map((ability, i) => ({ key: `${prefix}a${i}`, ability, ...g })),
+  };
+}
 
 function printedChars(s: GameState, o: GameObject): Characteristics {
   const p = s.setup.cards[o.card];
@@ -25,7 +36,7 @@ function printedChars(s: GameState, o: GameObject): Characteristics {
   return {
     name: p.name, supertypes: p.supertypes.filter((t) => !(o.notLegendary && t === 'Legendary')), types: [...p.types], subtypes: [...p.subtypes],
     power: p.power ?? 0, toughness: p.toughness ?? 0, keywords: p.keywords.map((k) => k.toLowerCase()),
-    colors: p.colors ?? colorsOfCost(p.manaCost), abilitiesRemoved: false,
+    colors: p.colors ?? colorsOfCost(p.manaCost), abilitiesRemoved: false, ...scriptAbilities(s, o.card, ''),
     parts: p.power !== undefined || p.toughness !== undefined ? [{ label: 'printed', power: p.power ?? 0, toughness: p.toughness ?? 0, set: true }] : [],
   };
 }
@@ -36,18 +47,18 @@ function effectsInForce(s: GameState, removed: Set<ObjectId>): Applied[] {
   for (const e of s.effects) {
     const ctx: Context = { controller: e.controller, source: e.source };
     const until = e.duration === 'endOfTurn' ? ' until end of turn' : e.duration === 'endOfCombat' ? ' until end of combat' : '';
-    out.push({ effect: e.effect, timestamp: e.timestamp, ctx, active: () => true, label: `${e.sourceName ?? 'an effect'}${until}`,
+    out.push({ id: `e${e.timestamp}`, effect: e.effect, timestamp: e.timestamp, ctx, active: () => true, label: `${e.sourceName ?? 'an effect'}${until}`,
       affected: () => e.affected.flatMap((id) => (s.objects[id]?.zone === 'battlefield' ? [s.objects[id]!] : [])) });
   }
   for (const id of s.zones.battlefield) {
     if (removed.has(id)) continue;
     const src = s.objects[id]!;
-    for (const st of s.setup.cards[src.card]?.script?.statics ?? []) {
+    (s.setup.cards[src.card]?.script?.statics ?? []).forEach((st, i) => {
       const ctx: Context = { controller: src.controller, source: src.id };
-      out.push({ effect: st.effect, timestamp: src.timestamp, ctx, label: s.setup.cards[src.card]!.name,
+      out.push({ id: `${src.id}s${i}`, effect: st.effect, timestamp: src.timestamp, ctx, label: s.setup.cards[src.card]!.name,
         active: (view) => !st.while || holds(s, view, st.while, ctx),
         affected: (view) => objects(s, view, st.effect.affects, ctx).filter((o) => o.zone === 'battlefield') });
-    }
+    });
   }
   return out.sort((a, b) => a.timestamp - b.timestamp);
 }
@@ -125,11 +136,16 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
   });
   // Layer 6: ability-adding and ability-removing effects, in timestamp order.
   for (const id of removed) { const c = map.get(id); if (c) c.abilitiesRemoved = true; }
-  each((e) => !!(e.addKeywords || e.removeAllAbilities || e.addsMana || e.removeKeywords), (c, a) => {
-    if (a.effect.removeAllAbilities) { c.keywords = []; delete c.addsMana; }
-    if (a.effect.addsMana) c.addsMana = a.effect.addsMana;
-    if (a.effect.removeKeywords) c.keywords = c.keywords.filter((k) => !a.effect.removeKeywords!.includes(k));
-    for (const k of a.effect.addKeywords ?? []) if (!c.keywords.includes(k)) c.keywords.push(k);
+  each((e) => !!(e.addKeywords || e.removeAllAbilities || e.grants || e.grantsOf || e.removeKeywords), (c, a) => {
+    const e = a.effect;
+    if (e.removeAllAbilities) { c.keywords = []; c.triggered = []; c.activated = []; }
+    if (e.removeKeywords) c.keywords = c.keywords.filter((k) => !e.removeKeywords!.includes(k));
+    for (const k of e.addKeywords ?? []) if (!c.keywords.includes(k)) c.keywords.push(k);
+    // The grantor is the permanent the effect comes from: "Return Trusty Boomerang to its owner's hand".
+    const g = { grantor: a.ctx.source };
+    e.grants?.triggered?.forEach((ability, i) => c.triggered.push({ key: `${a.id}t${i}`, ability, ...g }));
+    e.grants?.activated?.forEach((ability, i) => c.activated.push({ key: `${a.id}a${i}`, ability, ...g }));
+    if (e.grantsOf) { const own = scriptAbilities(s, e.grantsOf, `${a.id}:`); c.triggered.push(...own.triggered); c.activated.push(...own.activated); }
   });
   // 122.1b: a keyword counter gives the permanent that keyword (Mai's double strike counter).
   for (const [id, c] of map) {

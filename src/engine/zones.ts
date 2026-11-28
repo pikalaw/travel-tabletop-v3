@@ -103,7 +103,7 @@ export function leaveBattlefield(s: GameState, ids: ObjectId[], to: 'graveyard' 
     if (token) { s.zones[n.zone].splice(s.zones[n.zone].indexOf(n.id), 1); delete s.objects[n.id]; continue; }
     // 701.65: an earthbent land that dies or is exiled comes back, by a triggered ability of its earthbending.
     if (earthbent && (d === 'graveyard' || d === 'exile')) {
-      s.pendingTriggers.push({ controller: earthbent.controller, source: n.id, sourceName: name, card: n.card, index: EARTHBEND_RETURN, eventObject: n.id });
+      s.pendingTriggers.push({ controller: earthbent.controller, source: n.id, sourceName: name, card: n.card, ability: EARTHBEND_RETURN, key: 'earthbent', eventObject: n.id });
     }
     out.push(n.id);
   }

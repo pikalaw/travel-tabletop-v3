@@ -11,9 +11,10 @@ export interface CopyTrigger { copyTrigger: true }
 
 export const copyTrigger: Handler<CopyTrigger> = (_e, r) => {
   const creature = r.ctx.eventObject ? r.s.objects[r.ctx.eventObject] : undefined;
-  if (!creature || r.ctx.eventAmount === undefined) return;
+  const ability = r.ctx.eventAbility;
+  if (!creature || !ability) return;
   r.log(`${r.playerName(r.ctx.controller)} copies ${r.cardName(creature.id)}'s ability`);
-  r.s.pendingTriggers.push({ controller: r.ctx.controller, source: creature.id, sourceName: r.cardName(creature.id), card: creature.card, index: r.ctx.eventAmount, eventObject: creature.id });
+  r.s.pendingTriggers.push({ controller: r.ctx.controller, source: creature.id, sourceName: r.cardName(creature.id), card: creature.card, ability, key: 'copy', eventObject: creature.id });
 };
 
 /** "Copy it" (Jeong Jeong): a copy of a spell on the stack, with the same modes, X and targets (707.10); `times` copies (storm). */

@@ -6,7 +6,6 @@
 import { pool } from '../cards/pool';
 import { characteristics, summoningSick } from '../engine/characteristics';
 import { tapForMana } from '../engine/engine';
-import { triggeredAbility } from '../engine/triggers';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 
@@ -157,8 +156,7 @@ export function stackItems(s: GameState): StackItem[] {
   return ids.map((id, i) => {
     const o = s.objects[id]!;
     const a = o.ability;
-    const script = s.setup.cards[o.card]?.script;
-    const text = a ? (a.kind === 'activated' ? script?.activated?.[a.index]?.text : triggeredAbility(s, o.card, a.index).text) ?? '' : '';
+    const text = a?.def.text ?? '';
     const chosen = (o.targets ?? []).flat();
     const names = chosen.map((t) => targetName(s, t));
     return {
@@ -320,10 +318,9 @@ export function beats(states: readonly GameState[], from: number, to: number): B
     if (resolved && top && a.objects[top]) {
       const o = a.objects[top]!;
       const ab = o.ability;
-      const script = a.setup.cards[o.card]?.script;
       // A permanent spell's text is what the permanent does later; its resolving is just "enters".
       const permanent = !ab && ['Creature', 'Artifact', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((t) => characteristics(a, o).types.includes(t));
-      const text = ab ? (ab.kind === 'activated' ? script?.activated?.[ab.index]?.text : triggeredAbility(a, o.card, ab.index).text) : permanent ? '' : a.setup.cards[o.card]!.text;
+      const text = ab ? ab.def.text : permanent ? '' : a.setup.cards[o.card]!.text;
       out.push({
         at: i, title: ab ? `${ab.sourceName}'s ability` : nameOf(a, top), image: imageOf(a, top), object: top, controller: o.controller,
         text: resolved.includes(' does nothing: ') ? 'Its target is gone: it does nothing.' : text ?? '', lines, pulses: changes(a, b),

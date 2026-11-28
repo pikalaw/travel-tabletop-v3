@@ -3,9 +3,9 @@
  * a `view` that gives an object's characteristics, so the layer system can evaluate them partway
  * through its own computation (613: what an effect sees is the result of the layers before it).
  */
-import type { Amount, Condition, Filter, ObjectRef } from './abilities';
 import { manaValue } from './mana';
-import type { Color, GameObject, GameState, ObjectId, PlayerId, Target } from './types';
+import type { ActivatedAbility, Amount, Condition, Filter, ObjectRef, TriggeredAbility } from './abilities';
+import type { Color, EventFacts, GameObject, GameState, ObjectId, PlayerId, Target } from './types';
 
 export interface Characteristics {
   name: string;
@@ -16,13 +16,17 @@ export interface Characteristics {
   toughness: number;
   keywords: string[];
   colors: Color[];
-  /** Has a "{T}: Add …" mana ability from an effect (layer 6). */
-  addsMana?: { makes: (Color | 'C')[]; n?: number };
+  /** Its triggered and activated abilities (layer 6): printed, then granted, less any removed. */
+  triggered: Keyed<TriggeredAbility>[];
+  activated: Keyed<ActivatedAbility>[];
   /** Lost all abilities (layer 6): its static, triggered and activated abilities don't work. */
   abilitiesRemoved: boolean;
   /** Where power and toughness came from, in layer order (PRD, "Auto-tallied numbers"). */
   parts: PtPart[];
 }
+
+/** An ability an object has, with a key naming which one it is, and who granted it if anyone did. */
+export interface Keyed<T> { key: string; ability: T; grantor?: ObjectId }
 
 /** One step of a power and toughness breakdown: "printed 2/4", "+1/+1 counter", "+1/+1 from Iroh until end of turn". */
 export interface PtPart { label: string; power: number; toughness: number; set?: boolean }
@@ -30,22 +34,17 @@ export interface PtPart { label: string; power: number; toughness: number; set?:
 export type View = (o: GameObject) => Characteristics;
 
 /** Who an ability belongs to, what it is, and what it's about: what "you", "~" and "it" mean. */
-export interface Context {
+export interface Context extends EventFacts {
   controller: PlayerId;
   source: ObjectId;
   targets?: Target[][];
-  eventObject?: ObjectId;
   /** The value chosen for X. */
   x?: number;
   created?: ObjectId;
   /** What the source was attached to when its ability was activated (it may have been sacrificed since). */
   attachedTo?: ObjectId;
-  /** "That much": the amount the trigger's event was about. */
-  eventAmount?: number;
   /** In a static effect's amount, the object it's being applied to. */
   affected?: ObjectId;
-  /** The spell or ability a trigger's event came from (ward's "that spell"). */
-  eventSource?: ObjectId;
   /** What this resolution's last choice picked, and the cards it discarded. */
   chosen?: ObjectId[];
   discarded?: ObjectId[];
@@ -111,6 +110,7 @@ export function objects(s: GameState, view: View, ref: ObjectRef, ctx: Context):
   if (ref === 'created') return ctx.created && s.objects[ctx.created] ? [s.objects[ctx.created]!] : [];
   if (ref === 'affected') return ctx.affected && s.objects[ctx.affected] ? [s.objects[ctx.affected]!] : [];
   if (ref === 'sacrificedForCost') return []; // gone: only its last-known power is used
+  if (ref === 'grantor') return ctx.grantor && s.objects[ctx.grantor] ? [s.objects[ctx.grantor]!] : [];
   if (ref === 'eventSource') return ctx.eventSource && s.objects[ctx.eventSource] ? [s.objects[ctx.eventSource]!] : [];
   if (typeof ref === 'object' && 'topOf' in ref) {
     const lib = s.zones[`${ref.topOf === 'you' ? ctx.controller : ctx.controller === 'p1' ? 'p2' : 'p1'}.library`];

@@ -26,6 +26,13 @@ export const mentor: TriggeredAbility = {
   text: 'Mentor',
 };
 
+/** A granted "{T}: Add {C}" or "{T}: Add one mana of any color" (`n` of it): a mana ability. */
+export const tapForMana = (makes: 'C' | 'any', n = 1): ActivatedAbility => ({
+  cost: { tap: true }, mana: true,
+  effects: [makes === 'C' ? { addMana: ['C'], n } : { addMana: [], anyColor: true, n }],
+  text: makes === 'C' ? '{T}: Add {C}.' : n === 1 ? '{T}: Add one mana of any color.' : `{T}: Add ${n} mana of any one color.`,
+});
+
 /** The target an earthbend needs: "target land you control". */
 export const LAND_YOU_CONTROL: TargetSpec = { objects: { types: ['Land'], controller: 'you' } };
 

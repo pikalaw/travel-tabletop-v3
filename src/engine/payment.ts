@@ -7,7 +7,7 @@ import type { Effect, Filter } from './abilities';
 import { characteristics, isType, summoningSick, view } from './characteristics';
 import { amount, holds, matches, select, type Context } from './evaluate';
 import { manaValue, parseCost, solvePayment, type ManaSource } from './mana';
-import { activatedOf, controlledBy, event, obj, printed, spellOf } from './state';
+import { activatedOf, activationKey, controlledBy, event, obj, printed, spellOf } from './state';
 import type { Choice, Color, GameState, ManaSymbol, ObjectId, PlayerId, Target } from './types';
 import { COLORS } from './types';
 import { costReduction } from './costs';
@@ -49,7 +49,7 @@ export function tapForMana(s: GameState, id: ObjectId, forSpell?: ObjectId): { m
   const basic = c.subtypes.map((t) => BASIC_MANA[t]).filter((m): m is Color => !!m);
   let n = basic.length ? 1 : 0;
   const scripted: (Color | 'C')[] = [];
-  if (!c.abilitiesRemoved) for (const a of activatedOf(s, id)) {
+  for (const a of activatedOf(s, id)) {
     if (!a.mana || !a.cost.tap || a.cost.mana || a.cost.sacrificeSelf || a.cost.payLife) continue;
     // "Spend this mana only to cast a Lesson or Shrine spell": only while paying for one, never floated.
     if (a.spendOnly && !spentOn(s, id, a.spendOnly, forSpell)) continue;
@@ -57,8 +57,6 @@ export function tapForMana(s: GameState, id: ObjectId, forSpell?: ObjectId): { m
     scripted.push(...y.makes);
     n = Math.max(n, y.n);
   }
-  // A granted "{T}: Add …" (Great Divide Guide, Tectonic Split, Princess Yue's Moon).
-  if (c.addsMana) { scripted.push(...c.addsMana.makes); n = Math.max(n, c.addsMana.n ?? 1); }
   const makes = [...new Set([...basic, ...scripted])];
   return makes.length ? { makes, n: Math.max(n, 1) } : null;
 }
@@ -85,7 +83,6 @@ export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boole
   }
   // "Tap two untapped Foods you control: Add one mana of any color" (The Cabbage Merchant): each group is one source.
   for (const o of controlledBy(s, p)) {
-    if (characteristics(s, o).abilitiesRemoved) continue;
     for (const a of activatedOf(s, o.id)) {
       const many = a.mana ? a.cost.tapMany : undefined;
       if (!many) continue;
@@ -137,11 +134,10 @@ export function costToPay(s: GameState, p: PlayerId, mana: ManaSymbol[], waterbe
 function converters(s: GameState, p: PlayerId): { id: ObjectId; index: number; taps: boolean }[] {
   const out: { id: ObjectId; index: number; taps: boolean }[] = [];
   for (const o of controlledBy(s, p)) {
-    if (characteristics(s, o).abilitiesRemoved) continue;
     activatedOf(s, o.id).forEach((a, index) => {
       const any = a.effects.some((e) => 'addMana' in e && e.anyColor);
       if (!a.mana || !any || a.cost.mana !== '{1}') return;
-      if (a.cost.tap ? o.tapped || (isType(s, o, 'Creature') && summoningSick(s, o)) : !a.oncePerTurn || s.activatedThisTurn[`${o.id}:${index}`]) return;
+      if (a.cost.tap ? o.tapped || (isType(s, o, 'Creature') && summoningSick(s, o)) : !a.oncePerTurn || s.activatedThisTurn[activationKey(s, o.id, index)]) return;
       out.push({ id: o.id, index, taps: !!a.cost.tap });
     });
   }

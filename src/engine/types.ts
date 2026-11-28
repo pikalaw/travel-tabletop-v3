@@ -3,7 +3,7 @@
  * GameState holds the whole game; decisions and choices are plain data, so a game is its setup,
  * its seed and its list of choices.
  */
-import type { CardScript, Continuous, Duration, Effect, TargetSpec, TriggeredAbility } from './abilities';
+import type { ActivatedAbility, CardScript, Continuous, Duration, Effect, TargetSpec, TriggeredAbility } from './abilities';
 import type { RngState } from './rng';
 
 export type PlayerId = 'p1' | 'p2';
@@ -110,8 +110,6 @@ export interface GameObject {
   flashbackThisTurn?: number;
   /** This spell was the n-th cast this turn, counting every player's (storm, 702.40). */
   castNumber?: number;
-  /** "Koh has all activated and triggered abilities of the last chosen card": that card. */
-  borrowedCard?: string;
   /** This permanent was cast ("if you cast them"), not put onto the battlefield otherwise. */
   wasCast?: boolean;
   /**
@@ -131,19 +129,41 @@ export interface GameObject {
 /** A chosen target: an object or a player. */
 export type Target = ObjectId | PlayerId;
 
-export interface StackAbility {
+/**
+ * What a triggered ability's event was about, and whose effect granted an ability: carried from the
+ * trigger to the stack and into the resolution, where "it", "that much" and "that spell" mean these.
+ */
+export interface EventFacts {
+  /** The object the trigger's event was about. */
+  eventObject?: ObjectId;
+  /** How much the event was about ("that much": the counters put; a cast spell's mana value). */
+  eventAmount?: number;
+  /** The spell or ability the event came from (ward's "that spell"). */
+  eventSource?: ObjectId;
+  /** The triggered ability the event was (Firebender Ascension's "copy that ability"). */
+  eventAbility?: TriggeredAbility;
+  /** The permanent whose effect granted this ability ("Return Trusty Boomerang to its owner's hand"). */
+  grantor?: ObjectId;
+}
+
+/** The event facts of anything that carries them, without the fields it doesn't have. */
+export function eventFacts(x: EventFacts): EventFacts {
+  const out: EventFacts = {};
+  if (x.eventObject !== undefined) out.eventObject = x.eventObject;
+  if (x.eventAmount !== undefined) out.eventAmount = x.eventAmount;
+  if (x.eventSource !== undefined) out.eventSource = x.eventSource;
+  if (x.eventAbility !== undefined) out.eventAbility = x.eventAbility;
+  if (x.grantor !== undefined) out.grantor = x.grantor;
+  return out;
+}
+
+/** An ability on the stack (113.1b): its definition travels with it, wherever it came from. */
+export interface StackAbility extends EventFacts {
   /** The source object, which may have left its zone since. */
   source: ObjectId;
   sourceName: string;
   kind: 'activated' | 'triggered';
-  /** Index into the source card's script. */
-  index: number;
-  /** The object the trigger's event was about, if any. */
-  eventObject?: ObjectId;
-  /** How much of something the event was about ("that much": the counters put). */
-  eventAmount?: number;
-  /** The spell or ability the event came from (a target chosen by it). */
-  eventSource?: ObjectId;
+  def: TriggeredAbility | ActivatedAbility;
   /** What the source was attached to as the ability was activated (a sacrificed Aura's "enchanted creature"). */
   attachedTo?: ObjectId;
 }
@@ -162,21 +182,21 @@ export interface EffectInstance {
 }
 
 /** A triggered ability waiting to be put on the stack the next time a player would receive priority (603.3). */
-export interface PendingTrigger {
+export interface PendingTrigger extends EventFacts {
   controller: PlayerId;
   source: ObjectId;
   sourceName: string;
+  /** The source's card, for its picture on the stack. */
   card: CardId;
-  index: number;
-  eventObject?: ObjectId;
-  eventAmount?: number;
-  eventSource?: ObjectId;
+  ability: TriggeredAbility;
+  /** Which of the source's abilities it is, for "one or more" and "only once each turn". */
+  key: string;
   /** Its controller has put it in order among their other triggers. */
   ordered?: boolean;
 }
 
 /** A spell or ability partway through resolving, waiting on a choice (608.2). */
-export interface Resolving {
+export interface Resolving extends EventFacts {
   object: ObjectId;
   /** The effect list being run and where it is. */
   effects: Effect[];
@@ -185,13 +205,10 @@ export interface Resolving {
   source: ObjectId;
   targets: Target[][];
   specs: TargetSpec[];
-  eventObject?: ObjectId;
   x?: number;
   /** The token created last while resolving, for "it". */
   created?: ObjectId;
   attachedTo?: ObjectId;
-  eventAmount?: number;
-  eventSource?: ObjectId;
   /** What the last "choose" picked, and the cards discarded, for later effects ("it", "this way"). */
   chosen?: ObjectId[];
   discarded?: ObjectId[];

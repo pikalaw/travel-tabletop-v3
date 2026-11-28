@@ -9,7 +9,7 @@ export default card({
     mentor,
     {
       when: { step: 'beginCombat', whose: 'yours' },
-      effects: [{ delayed: firebending(2), about: { all: { types: ['Creature'], controller: 'you', withCounter: '*' } }, each: true, thisTurn: true }],
+      effects: [{ continuous: { grants: { triggered: [firebending(2)] } }, on: { all: { types: ['Creature'], controller: 'you', withCounter: '*' } }, duration: 'endOfTurn' }],
       text: 'At the beginning of combat on your turn, each creature you control with a counter on it gains firebending 2 until end of turn.',
     },
   ],

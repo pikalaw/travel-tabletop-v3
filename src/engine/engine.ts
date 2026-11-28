@@ -14,11 +14,11 @@ import { castableFromLibraryTop, castCost, costChoiceMissing, costChoiceProblem,
 import { costToPay, pay, riderCounters, spellPayment, waterbendOf } from './payment';
 import { seedRng } from './rng';
 import { stateBasedActions } from './sba';
-import { activatedOf, activatedSource, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
+import { activatedAbilities, activatedOf, activationKey, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
 import { checkTargets, hasTargets, isLegalTarget, legalTargets, onlyChoice } from './targets';
-import { fire, triggeredAbility } from './triggers';
+import { fire } from './triggers';
 import type { Choice, Decision, GameObject, GameSetup, GameState, ObjectId, PendingTrigger, PlayerId, Refusal, Step, Target, ZoneId } from './types';
-import { COLORS, PLAYERS, STEPS, other } from './types';
+import { COLORS, PLAYERS, STEPS, eventFacts, other } from './types';
 import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap, untap } from './zones';
 import { onStack, spellAbility } from './stack';
 
@@ -166,21 +166,14 @@ export function whyNotActivate(s: GameState, p: PlayerId, id: ObjectId, index: n
   if (o.zone !== where || (where === 'battlefield' ? o.controller !== p : o.owner !== p)) {
     return a.zone === 'hand' ? 'Not in your hand' : a.zone === 'graveyard' ? 'Not in your graveyard' : 'Not a permanent you control';
   }
-  if (characteristics(s, o).abilitiesRemoved) return 'It has lost its abilities';
   if (a.timing === 'sorcery' && !sorcerySpeed(s, p)) return 'Only as a sorcery';
   if (a.timing === 'yourTurn' && s.active !== p) return 'Only during your turn';
-  if (a.oncePerTurn && s.activatedThisTurn[`${id}:${index}`]) return 'Only once each turn';
-  if (a.exhaust && s.exhausted[`${id}:${index}`]) return 'Exhaust: it has been activated';
+  if (a.oncePerTurn && s.activatedThisTurn[activationKey(s, id, index)]) return 'Only once each turn';
+  if (a.exhaust && s.exhausted[activationKey(s, id, index)]) return 'Exhaust: it has been activated';
   if (a.cost.tap && o.tapped) return 'It is tapped';
   if (a.cost.tap && isType(s, o, 'Creature') && summoningSick(s, o)) return 'It came under your control this turn';
   if (a.cost.payLife && s.players[p].life < a.cost.payLife) return 'Not enough life';
   if (a.cost.removeCounter && !Object.values(o.counters).some((n) => n > 0)) return 'It has no counters to remove';
-  if (a.cost.tapAttached) {
-    const to = o.attachedTo ? s.objects[o.attachedTo] : undefined;
-    if (!to) return "It isn't attached to a creature";
-    if (to.tapped) return 'The equipped creature is tapped';
-    if (summoningSick(s, to)) return 'The equipped creature came under your control this turn';
-  }
   if (a.cost.tapAnother) {
     const can = tapCandidates(s, p, a);
     if (!can.length) return 'No untapped creature to tap';
@@ -263,7 +256,7 @@ export function triggerTargetOptions(s: GameState): { spec: TargetSpec; legal: T
   const d = s.decision;
   if (d?.kind !== 'triggerTargets') return [];
   const t = s.pendingTriggers[d.trigger]!;
-  return (triggeredAbility(s, t.card, t.index).targets ?? []).map((spec) => ({ spec, legal: legalTargets(s, spec, triggerCtx(t)) }));
+  return (t.ability.targets ?? []).map((spec) => ({ spec, legal: legalTargets(s, spec, triggerCtx(t)) }));
 }
 
 /** Creatures that may attack now; for the UI and for tests. */
@@ -382,7 +375,7 @@ function apply(s: GameState, d: Decision, c: Choice): string | null {
     case 'triggerTargets': {
       if (c.kind !== 'targets') return wrong(d, c);
       const t = s.pendingTriggers[d.trigger]!;
-      const bad = checkTargets(s, triggeredAbility(s, t.card, t.index).targets ?? [], c.targets, triggerCtx(t));
+      const bad = checkTargets(s, t.ability.targets ?? [], c.targets, triggerCtx(t));
       if (bad) return bad;
       stackTrigger(s, d.trigger, c.targets);
       return null;
@@ -561,13 +554,13 @@ function describeTargets(s: GameState, targets?: Target[][]): string {
 
 /** Activates an ability whose legality was checked; refuses (the copy is dropped) if tapping a creature for the cost left too little mana. */
 function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, targets: Target[][], tapping: ObjectId[] = [], sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
-  const a = activatedOf(s, id)[index]!;
+  const { ability: a, grantor } = activatedAbilities(s, id)[index]!;
   const o = obj(s, id);
   const chosen = costChoices(s, p, a.cost, id);
-  const { card, index: scriptIndex } = activatedSource(s, id, index);
   const sourceName = nameOf(s, id);
-  s.activatedThisTurn[`${id}:${index}`] = (s.activatedThisTurn[`${id}:${index}`] ?? 0) + 1;
-  if (a.exhaust) s.exhausted[`${id}:${index}`] = true;
+  const key = activationKey(s, id, index);
+  s.activatedThisTurn[key] = (s.activatedThisTurn[key] ?? 0) + 1;
+  if (a.exhaust) s.exhausted[key] = true;
   for (const t of tapping) { tap(s, t); event(s, `${playerName(s, p)} taps ${nameOf(s, t)}`); }
   if (a.cost.mana || a.cost.waterbend) {
     const payment = costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), id, !!a.cost.tap);
@@ -575,7 +568,6 @@ function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, target
     pay(s, p, payment.sources);
   }
   if (a.cost.tap) tap(s, id);
-  if (a.cost.tapAttached && o.attachedTo) tap(s, o.attachedTo);
   if (a.cost.payLife) s.players[p].life -= a.cost.payLife;
   if (a.cost.removeCounter) {
     const kind = Object.keys(o.counters).sort((x, y) => Number(y === '+1/+1') - Number(x === '+1/+1')).find((k) => o.counters[k]! > 0)!;
@@ -584,15 +576,15 @@ function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, target
   }
   payCostChoices(s, p, chosen, sacrificing, discarding);
   if (a.mana) {
-    s.resolving = { object: id, effects: a.effects, pc: 0, controller: p, source: id, targets, specs: [] };
+    s.resolving = { object: id, effects: a.effects, pc: 0, controller: p, source: id, targets, specs: [], ...(grantor ? { grantor } : {}) };
     runEffects(s);
     s.resolving = null;
     if (a.cost.sacrificeSelf) sacrifice(s, [id], p);
     return null;
   }
-  const ab = createObject(s, card, p, 'stack');
-  const attachedTo = obj(s, id).attachedTo;
-  ab.ability = { source: id, sourceName, kind: 'activated', index: scriptIndex, ...(attachedTo ? { attachedTo } : {}) };
+  const ab = createObject(s, o.card, p, 'stack');
+  const attachedTo = o.attachedTo;
+  ab.ability = { source: id, sourceName, kind: 'activated', def: a, ...(attachedTo ? { attachedTo } : {}), ...(grantor ? { grantor } : {}) };
   ab.targets = targets;
   if (a.cost.sacrificeSelf) sacrifice(s, [id], p);
   if (a.cost.discardSelf) discardCard(s, p, id);
@@ -605,8 +597,7 @@ function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, target
 // ---------------------------------------------------------------------------------------------
 // Triggers onto the stack (603.3b).
 
-const triggerCtx = (t: PendingTrigger): Context =>
-  ({ controller: t.controller, source: t.source, ...(t.eventObject ? { eventObject: t.eventObject } : {}), ...(t.eventAmount !== undefined ? { eventAmount: t.eventAmount } : {}) });
+const triggerCtx = (t: PendingTrigger): Context => ({ controller: t.controller, source: t.source, ...eventFacts(t) });
 
 /** Puts pending triggers on the stack, active player's first, asking orders and targets where they're real choices. */
 function stackTriggers(s: GameState): void {
@@ -614,14 +605,14 @@ function stackTriggers(s: GameState): void {
     const p = s.pendingTriggers.some((t) => t.controller === s.active) ? s.active : other(s.active); // APNAP
     const mine = s.pendingTriggers.flatMap((t, i) => (t.controller === p ? [i] : []));
     const ts = mine.map((i) => s.pendingTriggers[i]!);
-    const alike = ts.every((t) => t.card === ts[0]!.card && t.index === ts[0]!.index);
+    const alike = ts.every((t) => t.card === ts[0]!.card && t.key === ts[0]!.key);
     if (mine.length > 1 && !alike && !ts.every((t) => t.ordered)) {
       s.decision = { kind: 'triggerOrder', player: p, triggers: mine };
       return;
     }
     const i = mine[0]!;
     const t = s.pendingTriggers[i]!;
-    const specs = triggeredAbility(s, t.card, t.index).targets ?? [];
+    const specs = t.ability.targets ?? [];
     const ctx = triggerCtx(t);
     if (!specs.length) { stackTrigger(s, i, []); continue; }
     if (!hasTargets(s, specs, ctx)) { s.pendingTriggers.splice(i, 1); continue; } // 603.3d: removed without legal targets
@@ -641,7 +632,7 @@ function targeted(s: GameState, id: ObjectId): void {
 function stackTrigger(s: GameState, i: number, targets: Target[][]): void {
   const t = s.pendingTriggers.splice(i, 1)[0]!;
   const ab = createObject(s, t.card, t.controller, 'stack');
-  ab.ability = { source: t.source, sourceName: t.sourceName, kind: 'triggered', index: t.index, ...(t.eventObject ? { eventObject: t.eventObject } : {}), ...(t.eventAmount !== undefined ? { eventAmount: t.eventAmount } : {}), ...(t.eventSource ? { eventSource: t.eventSource } : {}) };
+  ab.ability = { source: t.source, sourceName: t.sourceName, kind: 'triggered', def: t.ability, ...eventFacts(t) };
   ab.targets = targets;
   event(s, `${t.sourceName}'s ability triggers${describeTargets(s, targets)}`);
   targeted(s, ab.id);
@@ -679,7 +670,7 @@ function resolveTop(s: GameState): void {
     s.priority = s.active;
     return;
   }
-  s.resolving = { object: id, effects: [...effects], pc: 0, controller: o.controller, source, targets: legal, specs, ...(ctx.eventObject ? { eventObject: ctx.eventObject } : {}), ...(ctx.eventAmount !== undefined ? { eventAmount: ctx.eventAmount } : {}), ...(ctx.eventSource ? { eventSource: ctx.eventSource } : {}), ...(o.x !== undefined ? { x: o.x } : {}), ...(a?.attachedTo ? { attachedTo: a.attachedTo } : {}) };
+  s.resolving = { object: id, effects: [...effects], pc: 0, controller: o.controller, source, targets: legal, specs, ...eventFacts(ctx), ...(o.x !== undefined ? { x: o.x } : {}), ...(a?.attachedTo ? { attachedTo: a.attachedTo } : {}) };
   continueResolving(s);
 }
 
