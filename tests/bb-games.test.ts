@@ -8,7 +8,7 @@ import { pool } from '../src/cards/pool';
 import { gameSetup } from '../src/cards/setup';
 import { attackers as attacking, proposedSplit } from '../src/engine/combat';
 import { characteristics } from '../src/engine/characteristics';
-import { answer, attackCandidates, blockCandidates, castCost, costChoices, legalActions, targetOptions, triggerTargetOptions } from '../src/engine/engine';
+import { activatedOf, answer, attackCandidates, blockCandidates, castCost, costChoices, legalActions, targetOptions, triggerTargetOptions } from '../src/engine/engine';
 import { packetPlayable } from '../src/cards/coverage';
 import { checkInvariants } from '../src/engine/invariants';
 import { legalTargets } from '../src/engine/targets';
@@ -45,7 +45,7 @@ function randomAnswer(s: GameState): Choice {
       // An additional-cost choice ("pay {4} or sacrifice …"): one at random, with a random sacrifice.
       const costs = c.kind === 'cast' ? spell?.costOptions : undefined;
       const cost = costs ? n(costs.length) : undefined;
-      const choices = costChoices(s, d.player, c.kind === 'cast' ? castCost(s, c.object, cost) : s.setup.cards[o.card]!.script!.activated![c.ability]!.cost, c.object);
+      const choices = costChoices(s, d.player, c.kind === 'cast' ? castCost(s, c.object, cost) : activatedOf(s, c.object)[c.ability]!.cost, c.object);
       const some_ = (k: { options: string[]; count: number } | undefined) => (k ? [...k.options].sort(() => n(3) - 1).slice(0, k.count) : undefined);
       const sacrificing = some_(choices.sacrifice), discarding = some_(choices.discard);
       const paying = { ...(cost !== undefined ? { cost } : {}), ...(sacrificing ? { sacrificing } : {}), ...(discarding ? { discarding } : {}) };
@@ -143,6 +143,6 @@ describe('random games with any playable packets', () => {
       const setup = gameSetup({ p1: { name: 'Lawrence', packets: order.slice(0, 3).map((p) => p.id) }, p2: { name: 'Claire', packets: order.slice(3, 6).map((p) => p.id) } }, seed % 2 ? 'p1' : 'p2');
       const g = playOut(newGame(setup, seed), 1500);
       expect(replay(g.record)).toEqual(current(g));
-    }), { numRuns: Number(process.env.JS_RUNS ?? 12) });
+    }), { numRuns: Number(process.env.JS_RUNS ?? 12), ...(process.env.JS_SEED ? { examples: [[Number(process.env.JS_SEED)]], numRuns: 1 } : {}) });
   }, 300_000);
 });

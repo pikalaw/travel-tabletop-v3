@@ -5,7 +5,7 @@
  * auto-payment will tap. The engine has the last word: a refused answer goes back to the player.
  */
 import type { TargetSpec } from '../engine/abilities';
-import { castCost, costChoices, spellAbility, tapCandidates, whyNotCast } from '../engine/engine';
+import { activatedOf, castCost, costChoices, spellAbility, tapCandidates, whyNotCast } from '../engine/engine';
 import { legalTargets } from '../engine/targets';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 
@@ -41,7 +41,7 @@ const scriptOf = (s: GameState, id: ObjectId) => s.setup.cards[s.objects[id]!.ca
 
 export function specsOf(s: GameState, i: Intent): TargetSpec[] {
   if (i.kind === 'cast') return spellAbility(s, i.object, i.modes).specs;
-  return scriptOf(s, i.object)?.activated?.[i.ability ?? 0]?.targets ?? [];
+  return activatedOf(s, i.object)[i.ability ?? 0]?.targets ?? [];
 }
 
 export function describeSpec(spec: TargetSpec): string {
@@ -81,7 +81,7 @@ export function nextNeed(s: GameState, p: PlayerId, i: Intent): Need {
     return { kind: 'target', spec: k, legal: legalTargets(s, spec, ctx), count, upTo: 'objects' in spec && !!spec.upTo, text: describeSpec(spec) };
   }
   // Costs that take objects: asked only when there is a real choice.
-  const cost = i.kind === 'cast' ? castCost(s, i.object, i.cost) : scriptOf(s, i.object)?.activated?.[i.ability ?? 0]?.cost;
+  const cost = i.kind === 'cast' ? castCost(s, i.object, i.cost) : activatedOf(s, i.object)[i.ability ?? 0]?.cost;
   const choices = costChoices(s, p, cost, i.object);
   for (const kind of ['sacrifice', 'discard'] as const) {
     const c = choices[kind];
@@ -89,7 +89,7 @@ export function nextNeed(s: GameState, p: PlayerId, i: Intent): Need {
     if (c && c.count > 0 && !chosen && c.options.length > c.count) return { kind, options: c.options, count: c.count };
   }
   if (i.kind === 'activate' && !i.tapping) {
-    const a = scriptOf(s, i.object)?.activated?.[i.ability ?? 0];
+    const a = activatedOf(s, i.object)[i.ability ?? 0];
     if (a?.cost.tapAnother) return { kind: 'tap', options: tapCandidates(s, p, a) };
     if (a?.cost.crew !== undefined) return { kind: 'tap', options: tapCandidates(s, p, a, i.object), power: a.cost.crew };
   }

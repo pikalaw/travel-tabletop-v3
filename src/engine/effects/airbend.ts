@@ -1,4 +1,5 @@
 import type { ObjectRef } from '../abilities';
+import { permit } from '../permissions';
 import { leaveBattlefield } from '../zones';
 import type { Handler } from './kit';
 
@@ -8,6 +9,6 @@ export interface Airbend { airbend: ObjectRef }
 export const airbend: Handler<Airbend> = (e, r) => {
   for (const o of r.objs(e.airbend)) {
     r.log(`${r.v(o).name} is airbent`);
-    for (const id of leaveBattlefield(r.s, [o.id], 'exile')) r.s.objects[id]!.airbended = true;
+    for (const id of leaveBattlefield(r.s, [o.id], 'exile')) { const x = r.s.objects[id]!; permit(x, { player: x.owner, cost: '{2}' }); }
   }
 };

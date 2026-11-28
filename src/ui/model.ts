@@ -5,7 +5,7 @@
  */
 import { pool } from '../cards/pool';
 import { characteristics, summoningSick } from '../engine/characteristics';
-import { tapForMana } from '../engine/engine';
+import { tapForMana, usableFromExile } from '../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 
@@ -54,7 +54,7 @@ export function stats(s: GameState, p: PlayerId): Stats {
     player: p, name: playerName(s, p), life: s.players[p].life,
     hand: s.zones[`${p}.hand`].length, library: s.zones[`${p}.library`].length,
     graveyard: grave.length, lessons: grave.filter((id) => characteristics(s, s.objects[id]!).subtypes.includes('Lesson')).length,
-    exile: exile.length, exileUsable: exile.some((id) => s.objects[id]!.airbended || s.objects[id]!.playableTurn === s.turn),
+    exile: exile.length, exileUsable: exile.some((id) => usableFromExile(s, id)),
   };
 }
 

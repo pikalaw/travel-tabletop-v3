@@ -11,6 +11,7 @@ import { activatedOf, activationKey, controlledBy, event, obj, printed, spellOf 
 import type { Choice, Color, GameState, ManaSymbol, ObjectId, PlayerId, Target } from './types';
 import { COLORS } from './types';
 import { costReduction } from './costs';
+import { permissionToPlay } from './permissions';
 import { tap } from './zones';
 
 const BASIC_MANA: Record<string, Color> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
@@ -172,21 +173,18 @@ export function pay(s: GameState, p: PlayerId, sources: string[]): void {
 }
 
 /**
- * The payment for casting a card now: its mana cost, or {2} from airbending exile (701.66), plus any
- * additional cost: a waterbend, or the mana of the additional-cost option chosen (`option`).
+ * The payment for casting a card now (601.2f): its mana cost, or the cost a permission to cast it
+ * from elsewhere gives instead (airbending's {2}, flashback, free, waterbend), plus any additional
+ * cost: a waterbend, or the mana of the additional-cost option chosen (`option`); less reductions.
  */
 export function spellPayment(s: GameState, p: PlayerId, id: ObjectId, x = 0, option?: number, targets?: Target[][]) {
   const o = obj(s, id);
-  // Another player's exiled card cast by permission: free, or by waterbending its mana value (Hama).
-  if (o.castableBy?.player === p && o.zone.endsWith('.exile')) {
-    return costToPay(s, p, [], o.castableBy.cost === 'free' ? 0 : manaValue(printed(s, o).manaCost), undefined, false, id);
-  }
   const spell = spellOf(s, id);
-  const printedCost = o.zone.endsWith('.exile') && o.airbended ? parseCost('{2}')
-    : o.zone.endsWith('.graveyard') && spell?.flashback ? parseCost(spell.flashback) // 702.34a: the flashback cost instead
-    : printed(s, o).manaCost;
+  const instead = permissionToPlay(s, p, id, false)?.cost;
+  const baseCost = instead === 'free' || instead === 'waterbendManaValue' ? [] : instead ? parseCost(instead) : printed(s, o).manaCost;
+  const insteadWaterbend = instead === 'waterbendManaValue' ? manaValue(printed(s, o).manaCost) : 0;
   // 107.3: X is paid as the chosen number.
-  const cost = printedCost.map((m): ManaSymbol => (m.kind === 'x' ? { kind: 'generic', amount: x } : m));
+  const cost = baseCost.map((m): ManaSymbol => (m.kind === 'x' ? { kind: 'generic', amount: x } : m));
   const extra = spell?.additionalCost;
   // 601.2f: reductions, the spell's own and static abilities', take off generic mana only.
   let off = (spell?.reduceBy !== undefined ? amount(s, view(s), spell.reduceBy, { controller: p, source: id }) : 0) + costReduction(s, p, id);
@@ -200,7 +198,7 @@ export function spellPayment(s: GameState, p: PlayerId, id: ObjectId, x = 0, opt
   const reduced = cost.map((m): ManaSymbol => { if (m.kind !== 'generic' || off <= 0) return m; const take = Math.min(off, m.amount); off -= take; return { kind: 'generic', amount: m.amount - take }; });
   const chosen = option !== undefined ? spell?.costOptions?.[option]?.cost : undefined;
   const extraMana = [extra?.mana, chosen?.mana].filter((m): m is string => !!m);
-  return costToPay(s, p, [...reduced, ...extraMana.flatMap(parseCost)], waterbendOf(extra, x) + waterbendOf(chosen, x), undefined, false, id);
+  return costToPay(s, p, [...reduced, ...extraMana.flatMap(parseCost)], insteadWaterbend + waterbendOf(extra, x) + waterbendOf(chosen, x), undefined, false, id);
 }
 
 /** A cost's waterbend amount: its number, or X ("waterbend {X}"). */

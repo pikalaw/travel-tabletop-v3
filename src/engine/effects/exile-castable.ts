@@ -1,6 +1,7 @@
 import type { ObjectRef } from '../abilities';
 import { move, zoneOf } from '../state';
 import type { GameObject } from '../types';
+import { permit } from '../permissions';
 import { leaveBattlefield } from '../zones';
 import type { Handler } from './kit';
 
@@ -25,11 +26,11 @@ export const exileCastable: Handler<ExileCastable> = (e, r) => {
       ? s.objects[leaveBattlefield(s, [o.id], 'exile')[0] ?? '']
       : move(s, o.id, zoneOf(o.owner, 'exile'));
     if (!exiled) continue;
-    exiled.castableBy = {
-      player: ctx.controller, cost: e.cost,
-      ...(e.whileSource ? { source: ctx.source } : {}), ...(e.thisTurn ? { untilTurn: s.turn } : {}),
+    permit(exiled, {
+      player: ctx.controller, cost: e.cost, lands: true,
+      ...(e.whileSource ? { whileControls: ctx.source } : {}), ...(e.thisTurn ? { untilTurn: s.turn } : {}),
       ...(e.yourTurnOnly ? { yourTurnOnly: true } : {}), ...(group ? { group } : {}),
-    };
+    });
     r.log(`${r.playerName(o.owner)}'s ${name} is exiled; ${r.playerName(ctx.controller)} may ${e.cost === 'free' ? 'play it without paying its mana cost' : 'cast it by waterbending its mana value'}`);
   }
 };

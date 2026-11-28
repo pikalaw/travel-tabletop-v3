@@ -88,10 +88,8 @@ export interface GameObject {
   ability?: StackAbility;
   /** An Aura or Equipment: what it is attached to. */
   attachedTo?: ObjectId;
-  /** Exiled by airbending: its owner may cast it from exile for {2}. */
-  airbended?: boolean;
-  /** "You may play that card this turn": the turn it may be played from exile by its owner. */
-  playableTurn?: number;
+  /** Permissions to play it from where it is (airbending, "you may play that card this turn", Hama): see permissions.ts. */
+  permissions?: Permission[];
   /** The colour chosen as it entered (Thriving lands). */
   chosenColor?: Color;
   /** Exiled by this object's ability, for "the card exiled with Nyla". */
@@ -106,17 +104,10 @@ export interface GameObject {
   spellCopy?: boolean;
   /** Exiled instead of going anywhere else as it leaves the stack: cast with flashback (702.34), or by Storm of Memories. */
   exileFromStack?: boolean;
-  /** "Gains flashback until end of turn" (Lost in Memories): the turn it has it, its flashback cost its mana cost. */
-  flashbackThisTurn?: number;
   /** This spell was the n-th cast this turn, counting every player's (storm, 702.40). */
   castNumber?: number;
   /** This permanent was cast ("if you cast them"), not put onto the battlefield otherwise. */
   wasCast?: boolean;
-  /**
-   * Another player may cast this exiled card (Hama, Fire Lord Ozai): who, how it's paid, and how
-   * long: while they control `source`, or through `untilTurn`. `group`: only one of the group may be played.
-   */
-  castableBy?: { player: PlayerId; cost: 'free' | 'waterbendManaValue'; source?: ObjectId; untilTurn?: number; yourTurnOnly?: boolean; group?: string };
   /** The additional-cost option it was cast with, kept by the permanent it becomes ("if her additional cost was paid"). */
   castWith?: number;
   /** For a spell on the stack: counters the permanent enters with (mana with a rider was spent on it). */
@@ -124,6 +115,26 @@ export interface GameObject {
   /** For a spell on the stack: the modes chosen and the value of X. */
   modes?: number[];
   x?: number;
+}
+
+/**
+ * A permission to play a card from somewhere other than its owner's hand (601.2a, 305.1): who may,
+ * for what cost, and for how long (see permissions.ts).
+ */
+export interface Permission {
+  player: PlayerId;
+  /** Instead of its mana cost (118.9): free, "waterbend {X}, where X is its mana value", or a mana cost ({2} for airbending; a flashback cost). Unset: its mana cost. */
+  cost?: 'free' | 'waterbendManaValue' | string;
+  /** "You may play that card": a land may be played this way too. */
+  lands?: boolean;
+  /** Flashback's second half (702.34a): if the spell would leave the stack, it's exiled instead. */
+  exileAfter?: boolean;
+  /** Only through this turn; only during the player's own turn; only while they control this permanent. */
+  untilTurn?: number;
+  yourTurnOnly?: boolean;
+  whileControls?: ObjectId;
+  /** "Play one of those cards": using one ends the others with the same group. */
+  group?: string;
 }
 
 /** A chosen target: an object or a player. */

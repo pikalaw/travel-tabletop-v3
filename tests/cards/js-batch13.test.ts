@@ -156,5 +156,7 @@ describe('Jumpstart, batch 13', () => {
     t = passUntil(attack(t, ids.p1[0]!), (x) => x.step === 'main2' && x.decision?.kind === 'priority' && x.zones.stack.length === 0);
     expect(lifeOf(t, 'p2')).toBe(17);
     expect(whyNotCast(t, 'p1', ids.graveyard1[0]!)).toBeNull(); // flashback this turn
+    t = settle(passBoth(act(t, { kind: 'cast', object: ids.graveyard1[0]!, targets: [[ids.p1[0]!]] })));
+    expect(named(t, 'Cunning Maneuver', 'p1.exile')).toHaveLength(1); // then exiled
   });
 });

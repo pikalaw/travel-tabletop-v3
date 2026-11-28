@@ -149,7 +149,7 @@ describe('Beginner Box, batch 5', () => {
     let { s, ids } = board({ p1: ['Zuko, Exiled Prince', ...lands(3)], library1: ['Forest'] });
     s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 0 })));
     const exiled = s.zones['p1.exile'][0]!;
-    expect(s.objects[exiled]!.playableTurn).toBe(1);
+    expect(s.objects[exiled]!.permissions).toMatchObject([{ player: 'p1', lands: true, untilTurn: 1 }]);
     s = act(s, { kind: 'play', object: exiled });
     expect(named(s, 'Forest')).toHaveLength(1);
   });

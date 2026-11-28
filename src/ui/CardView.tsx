@@ -6,7 +6,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { pool } from '../cards/pool';
 import { characteristics } from '../engine/characteristics';
-import { whyNotActivate, whyNotCast, whyNotPlay } from '../engine/engine';
+import { activatedOf, whyNotActivate, whyNotCast, whyNotPlay } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, nameOf, ptBreakdown } from './model';
 
@@ -34,12 +34,11 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
   const c = characteristics(s, o);
   const onStack = o.zone === 'stack';
   const ability = o.ability;
-  const script = printed.script;
   const actions: { label: string; why: string | null; act: CardAction }[] = [];
   if (actor && !onStack) {
     if (c.types.includes('Land') && o.zone !== 'battlefield') actions.push({ label: 'Play', why: whyNotPlay(s, actor, id), act: { kind: 'play' } });
     else if (o.zone !== 'battlefield') actions.push({ label: 'Cast', why: whyNotCast(s, actor, id), act: { kind: 'cast' } });
-    (script?.activated ?? []).forEach((a, i) => {
+    activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
       actions.push({ label: a.text, why: whyNotActivate(s, actor, id, i), act: { kind: 'activate', ability: i } });

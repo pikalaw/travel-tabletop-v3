@@ -116,7 +116,7 @@ describe('Jumpstart, batch 9', () => {
     t = settle(act(t, { kind: 'pick', cards: (t.decision as { options: ObjectId[] }).options }));
     const exiled = t.zones['p2.exile'][0]!;
     expect(nameOfCard(t, exiled)).toBe('Octopus Form');
-    expect(t.objects[exiled]!.castableBy).toMatchObject({ player: 'p1', cost: 'waterbendManaValue' });
+    expect(t.objects[exiled]!.permissions).toMatchObject([{ player: 'p1', cost: 'waterbendManaValue' }]);
     // Cast by waterbending {1}: an untapped artifact or creature, or one mana.
     const hama = named(t, 'Hama, the Bloodbender')[0]!;
     expect(whyNotCast(t, 'p1', exiled)).toBeNull();
@@ -204,7 +204,7 @@ describe('Jumpstart, batch 9', () => {
     const six = board({ p1: ['Fire Lord Ozai', ...lands(6)] });
     const u = settle(passBoth(act(six.s, { kind: 'activate', object: six.ids.p1[0]!, ability: 0 })));
     const exiled = u.zones['p2.exile'][0]!;
-    expect(u.objects[exiled]!.castableBy).toMatchObject({ player: 'p1', cost: 'free' });
+    expect(u.objects[exiled]!.permissions).toMatchObject([{ player: 'p1', cost: 'free' }]);
     const played = act(u, { kind: 'play', object: exiled }); // a Forest: played from Claire's exile
     expect(named(played, 'Forest').map((id) => played.objects[id]!.controller)).toEqual(['p1']);
   });

@@ -5,7 +5,7 @@
  */
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
-import { triggerTargetOptions } from '../engine/engine';
+import { activatedOf, insteadCost, triggerTargetOptions } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import type { Intent, Need } from './flow';
@@ -292,8 +292,9 @@ export function IntentPrompt(c: Casting) {
     case 'confirm': {
       if (c.plainPayment) return null; // it goes straight on the stack
       const printed = s.setup.cards[s.objects[intent.object]!.card]!;
-      const cost = intent.kind === 'cast' ? (s.objects[intent.object]!.airbended ? '{2}' : formatCost(printed.manaCost, intent.x ?? 0))
-        : printed.script?.activated?.[intent.ability ?? 0]?.text.split(':')[0] ?? '';
+      const player = s.decision?.player ?? s.objects[intent.object]!.controller;
+      const cost = intent.kind === 'cast' ? (insteadCost(s, player, intent.object) ?? formatCost(printed.manaCost, intent.x ?? 0))
+        : activatedOf(s, intent.object)[intent.ability ?? 0]?.text.split(':')[0] ?? '';
       const { preview } = c;
       return (
         <div class="prompt">

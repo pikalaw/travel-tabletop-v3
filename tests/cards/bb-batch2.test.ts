@@ -147,7 +147,7 @@ describe('Beginner Box, batch 2', () => {
     s = passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! }));
     s = settle(act(s, { kind: 'targets', targets: [[ids.p2[0]!]] }));
     const exiled = s.zones['p2.exile'][0]!;
-    expect(s.objects[exiled]).toMatchObject({ airbended: true });
+    expect(s.objects[exiled]!.permissions).toEqual([{ player: 'p2', cost: '{2}' }]); // its owner may cast it for {2}
     expect(s.zones.battlefield).not.toContain(ids.p2[0]);
   });
 

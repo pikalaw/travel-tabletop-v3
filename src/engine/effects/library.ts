@@ -1,6 +1,7 @@
 import type { Amount, ObjectRef, PlayerRef } from '../abilities';
 import { move, shuffleLibrary, top, zoneOf } from '../state';
 import { fire } from '../triggers';
+import { permit } from '../permissions';
 import { leaveBattlefield } from '../zones';
 import type { Handler } from './kit';
 
@@ -26,7 +27,7 @@ export const exileTopPlayable: Handler<ExileTopPlayable> = (_e, r) => {
   const id = top(r.s, p);
   if (!id) return;
   const o = move(r.s, id, zoneOf(p, 'exile'));
-  o.playableTurn = r.s.turn;
+  permit(o, { player: p, lands: true, untilTurn: r.s.turn });
   r.log(`${r.playerName(p)} exiles ${r.cardName(o.id)} from the top of their library; they may play it this turn`);
 };
 

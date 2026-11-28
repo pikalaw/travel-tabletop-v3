@@ -1,6 +1,7 @@
 import type { Filter, ObjectRef } from '../abilities';
 import { matches } from '../evaluate';
 import { nextInt } from '../rng';
+import { permit } from '../permissions';
 import { move, zoneOf } from '../state';
 import type { Handler } from './kit';
 
@@ -29,7 +30,8 @@ export interface GrantFlashback { grantFlashback: ObjectRef }
 
 export const grantFlashback: Handler<GrantFlashback> = (e, r) => {
   for (const o of r.objs(e.grantFlashback)) {
-    o.flashbackThisTurn = r.s.turn;
+    // 702.34a: "flashback {its mana cost}" for the turn: cast from the graveyard, then exiled.
+    permit(o, { player: o.owner, exileAfter: true, untilTurn: r.s.turn });
     r.log(`${r.cardName(o.id)} gains flashback until end of turn`);
   }
 };

@@ -52,13 +52,6 @@ export function libraryTopSeen(s: GameState, p: PlayerId): ObjectId | null {
   return lib.length && staticsInForce(s, p).some(({ effect }) => effect.revealsLibraryTop) ? lib[lib.length - 1]! : null;
 }
 
-/** The top card of `p`'s library, if a static ability lets them cast it (Hakoda: "Ally spells"). */
-export function castableFromLibraryTop(s: GameState, p: PlayerId, id: ObjectId): boolean {
-  const lib = s.zones[zoneOf(p, 'library')];
-  if (lib[lib.length - 1] !== id) return false;
-  return staticsInForce(s, p).some(({ effect, source }) => !!effect.castFromLibraryTop && matches(s, view(s), obj(s, id), { ...effect.castFromLibraryTop, zone: 'library' }, { controller: p, source }));
-}
-
 /** "You may cast the first creature spell you cast each turn as though it had flash" (The Blue Spirit). */
 export const firstCreatureFlash = (s: GameState, p: PlayerId) =>
   s.turnLog.creatureSpells[p] === 0 && staticsInForce(s, p).some(({ effect }) => effect.firstCreatureFlash);

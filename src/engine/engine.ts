@@ -10,7 +10,7 @@ import { attackers, canAttack, canBlock, checkAttack, checkBlocks, checkSplit, d
 import { runEffects } from './effects';
 import { holds, matches, type Context } from './evaluate';
 import { parseCost } from './mana';
-import { castableFromLibraryTop, castCost, costChoiceMissing, costChoiceProblem, costChoices, firstCreatureFlash, payCostChoices, usedFirstReductions } from './costs';
+import { castCost, costChoiceMissing, costChoiceProblem, costChoices, firstCreatureFlash, payCostChoices, usedFirstReductions } from './costs';
 import { costToPay, pay, riderCounters, spellPayment, waterbendOf } from './payment';
 import { seedRng } from './rng';
 import { stateBasedActions } from './sba';
@@ -21,6 +21,7 @@ import type { Choice, Decision, GameObject, GameSetup, GameState, ObjectId, Pend
 import { COLORS, PLAYERS, STEPS, eventFacts, other } from './types';
 import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap, untap } from './zones';
 import { onStack, spellAbility } from './stack';
+import { permissionToPlay, usedPermission } from './permissions';
 
 const HAND_SIZE = 7;
 const STARTING_LIFE = 20;
@@ -65,31 +66,10 @@ export function start(setup: GameSetup, seed: number): GameState {
 const sorcerySpeed = (s: GameState, p: PlayerId) =>
   s.active === p && (s.step === 'main1' || s.step === 'main2') && s.zones.stack.length === 0;
 
-/** "You may play that card this turn" (Zuko, Exiled Prince). */
-const playableFromExile = (s: GameState, p: PlayerId, o: GameObject) =>
-  (o.zone === zoneOf(p, 'exile') && o.owner === p && o.playableTurn === s.turn) || castableFromExile(s, p, o);
-
-/** Another player's exiled card `p` may cast (Hama, Fire Lord Ozai), while its permission lasts. */
-export function castableFromExile(s: GameState, p: PlayerId, o: GameObject): boolean {
-  const c = o.castableBy;
-  if (!c || c.player !== p || !o.zone.endsWith('.exile')) return false;
-  if (c.yourTurnOnly && s.active !== p) return false;
-  if (c.untilTurn !== undefined && s.turn > c.untilTurn) return false;
-  if (c.source && (s.objects[c.source]?.zone !== 'battlefield' || s.objects[c.source]!.controller !== p)) return false;
-  return true;
-}
-
-/** Playing one card of a "play one of those cards" group ends the others' permission. */
-function usedPermission(s: GameState, o: GameObject): void {
-  const g = o.castableBy?.group;
-  if (!g) return;
-  for (const x of Object.values(s.objects)) if (x.castableBy?.group === g) delete x.castableBy;
-}
-
 /** Why `p` can't play this land now, or null. */
 export function whyNotPlay(s: GameState, p: PlayerId, id: ObjectId): string | null {
   const o = s.objects[id];
-  if (!o || (o.zone !== zoneOf(p, 'hand') && !playableFromExile(s, p, o))) return 'Not in your hand';
+  if (!o || (o.zone !== zoneOf(p, 'hand') && !permissionToPlay(s, p, id, true))) return 'Not in your hand';
   if (!isType(s, o, 'Land')) return 'Not a land';
   if (!sorcerySpeed(s, p)) return 'Lands are played in your main phase with an empty stack';
   if (s.players[p].landsPlayed >= 1 + s.players[p].extraLands) return 'You have played a land this turn';
@@ -113,10 +93,7 @@ function checkModes(s: GameState, id: ObjectId, modes?: number[]): string | null
  */
 export function whyNotCast(s: GameState, p: PlayerId, id: ObjectId, targets?: Target[][], modes?: number[], x = 0, option?: number, sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
   const o = s.objects[id];
-  const fromExile = !!o && ((o.zone === zoneOf(p, 'exile') && o.owner === p && (!!o.airbended || playableFromExile(s, p, o))) || castableFromExile(s, p, o));
-  const fromLibrary = !!o && castableFromLibraryTop(s, p, id);
-  const fromGraveyard = !!o && o.zone === zoneOf(p, 'graveyard') && hasFlashback(s, id);
-  if (!o || (o.zone !== zoneOf(p, 'hand') && !fromExile && !fromLibrary && !fromGraveyard)) return 'Not in your hand';
+  if (!o || (o.zone !== zoneOf(p, 'hand') && !permissionToPlay(s, p, id, false))) return 'Not in your hand';
   if (isType(s, o, 'Land')) return 'Lands are played, not cast';
   const spellDef = spellOf(s, id);
   const instantSpeed = isType(s, o, 'Instant') || characteristics(s, o).keywords.includes('flash')
@@ -206,9 +183,6 @@ function cast(s: GameState, p: PlayerId, id: ObjectId): void {
   fire(s, { kind: 'cast', object: id, player: p });
   targeted(s, id);
 }
-
-/** A graveyard card with flashback: printed, or granted this turn (Lost in Memories). */
-export const hasFlashback = (s: GameState, id: ObjectId) => !!spellOf(s, id)?.flashback || s.objects[id]?.flashbackThisTurn === s.turn;
 
 /**
  * Every choice the waiting player may make now, where the choices can be listed. Casts and
@@ -489,7 +463,7 @@ function applyPriority(s: GameState, p: PlayerId, c: Choice): string | null {
       const bad = whyNotPlay(s, p, c.object);
       if (bad) return bad;
       event(s, `${playerName(s, p)} plays ${nameOf(s, c.object)}`);
-      usedPermission(s, obj(s, c.object));
+      usedPermission(s, permissionToPlay(s, p, c.object, true));
       const land = putOntoBattlefield(s, c.object, p);
       s.players[p].landsPlayed++;
       // "As it enters, choose a color": asked straight away, before anyone could use it.
@@ -514,10 +488,10 @@ function applyPriority(s: GameState, p: PlayerId, c: Choice): string | null {
       const sources = spellPayment(s, p, c.object, x, c.cost, c.targets)!.sources;
       pay(s, p, sources);
       payCostChoices(s, p, choices, c.sacrificing, c.discarding);
-      usedPermission(s, obj(s, c.object));
-      const flashback = obj(s, c.object).zone.endsWith('.graveyard');
+      const permission = permissionToPlay(s, p, c.object, false);
+      usedPermission(s, permission);
       const spell = toStack(s, p, c.object);
-      if (flashback) spell.exileFromStack = true;
+      if (permission?.exileAfter) spell.exileFromStack = true;
       spell.targets = c.targets ?? [];
       if (c.modes) spell.modes = c.modes;
       if (c.x !== undefined) spell.x = x;
@@ -819,6 +793,8 @@ function skip(s: GameState): void {
   s.priority = null;
 }
 
-export { castableFromLibraryTop, castCost, costChoices, libraryTopSeen } from './costs';
+export { castCost, costChoices, libraryTopSeen } from './costs';
 export { manaSources, paymentPreview, tapForMana } from './payment';
 export { spellAbility } from './stack';
+export { insteadCost, usableFromExile } from './permissions';
+export { activatedOf } from './state';
