@@ -59,7 +59,7 @@ describe('Beginner Box, batch 4', () => {
     s = passUntil(s, (x) => x.turn === 3 && x.step === 'main1' && x.decision?.kind === 'priority');
     expect(s.turnLog.drawn.p1).toBe(1);
     s = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })));
-    expect(chars(s, ids.p1[0]!)).toMatchObject({ power: 3, toughness: 3, keywords: ["can't be blocked"] });
+    expect(chars(s, ids.p1[0]!)).toMatchObject({ power: 3, toughness: 3, restrictions: [{ cantBeBlockedBy: {} }] });
   });
 
   cardTest('Long Feng, Grand Secretariat', () => {

@@ -6,6 +6,7 @@
 import { pool } from '../cards/pool';
 import { characteristics, summoningSick } from '../engine/characteristics';
 import { tapForMana, usableFromExile } from '../engine/engine';
+import type { Restriction } from '../engine/abilities';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 
@@ -293,11 +294,25 @@ export function changes(a: GameState, b: GameState): Map<Target, Pulse> {
     const dmg = ob.damage - oa.damage;
     if (dmg > 0) add(id, `${dmg} damage`, 'down');
     for (const kw of cb.keywords) if (!ca.keywords.includes(kw)) add(id, kw, 'up');
+    const had = new Set(ca.restrictions.map(restrictionWords));
+    for (const w of new Set(cb.restrictions.map(restrictionWords))) if (!had.has(w)) add(id, w, 'info');
   }
   return out;
 }
 
 const RESOLVES = / resolves$| does nothing: /;
+
+/** A restriction in words, for the full view and playback ("can't block", "can't be blocked by some creatures"). */
+export function restrictionWords(r: Restriction): string {
+  const some = (f: object) => (Object.keys(f).length ? ' some creatures' : '');
+  if ('cantAttack' in r) return "can't attack";
+  if ('cantBlock' in r) return `can't block${some(r.cantBlock)}`;
+  if ('cantBeBlockedBy' in r) return `can't be blocked${Object.keys(r.cantBeBlockedBy).length ? ' by some creatures' : ''}`;
+  if ('maxBlockers' in r) return `can't be blocked by more than ${r.maxBlockers === 1 ? 'one creature' : `${r.maxBlockers} creatures`}`;
+  if ('attacksAloneOnlyIf' in r) return "can't attack alone";
+  if ('doesntUntap' in r) return "doesn't untap";
+  return "can attack as though it didn't have defender";
+}
 
 /**
  * The steps worth playing back between two points of a game (PRD, "Playing"): each spell or

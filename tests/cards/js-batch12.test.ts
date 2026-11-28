@@ -205,9 +205,9 @@ describe('Jumpstart, batch 12', () => {
 
   cardTest('Tiger-Dillo', () => {
     const { s, ids } = board({ p1: ['Tiger-Dillo'] });
-    expect(chars(s, ids.p1[0]!).keywords).toContain("can't attack or block");
+    expect(chars(s, ids.p1[0]!).restrictions).toEqual([{ cantAttack: true }, { cantBlock: {} }]);
     const big = board({ p1: ['Tiger-Dillo', 'Komodo Rhino'] });
-    expect(chars(big.s, big.ids.p1[0]!).keywords).not.toContain("can't attack or block");
+    expect(chars(big.s, big.ids.p1[0]!).restrictions).toEqual([]);
   });
 
   cardTest('Fire Nation Raider', () => {

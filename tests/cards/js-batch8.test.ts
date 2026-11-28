@@ -162,7 +162,7 @@ describe('Jumpstart, batch 8', () => {
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })));
     const bear = named(t, 'Platypus-Bear')[0]!;
     expect(t.zones['p1.graveyard']).toHaveLength(2);
-    expect(chars(t, bear).keywords).toContain("can attack as though it didn't have defender");
+    expect(chars(t, bear).restrictions).toEqual([{ attacksDespiteDefender: true }]);
   });
 
   cardTest('Brainstorm', () => {
@@ -177,7 +177,7 @@ describe('Jumpstart, batch 8', () => {
   cardTest('Suspicious Bookcase', () => {
     const { s, ids } = board({ p1: ['Suspicious Bookcase', 'Komodo Rhino', ...lands(3)] });
     const t = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 0, targets: [[ids.p1[1]!]] })));
-    expect(chars(t, ids.p1[1]!).keywords).toContain("can't be blocked");
+    expect(chars(t, ids.p1[1]!).restrictions).toEqual([{ cantBeBlockedBy: {} }]);
   });
 
   cardTest('Wan Shi Tong, All-Knowing', () => {

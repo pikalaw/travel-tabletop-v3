@@ -4,7 +4,7 @@
  * through its own computation (613: what an effect sees is the result of the layers before it).
  */
 import { manaValue } from './mana';
-import type { ActivatedAbility, Amount, Condition, Filter, ObjectRef, TriggeredAbility } from './abilities';
+import type { ActivatedAbility, Amount, Condition, Filter, ObjectRef, Restriction, TriggeredAbility } from './abilities';
 import type { Color, EventFacts, GameObject, GameState, ObjectId, PlayerId, Target } from './types';
 
 export interface Characteristics {
@@ -21,6 +21,8 @@ export interface Characteristics {
   activated: Keyed<ActivatedAbility>[];
   /** Lost all abilities (layer 6): its static, triggered and activated abilities don't work. */
   abilitiesRemoved: boolean;
+  /** What it can't do, from the effects in force (rule-modifying effects, kept with its characteristics for speed). */
+  restrictions: Restriction[];
   /** Where power and toughness came from, in layer order (PRD, "Auto-tallied numbers"). */
   parts: PtPart[];
 }

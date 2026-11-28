@@ -3,8 +3,10 @@
  * attacker's damage among its blockers freely (the 2024 rules removed damage assignment order);
  * that is a decision only when the split can change the result.
  */
-import { characteristics, hasKeyword, isType, summoningSick } from './characteristics';
+import type { Filter, Restriction } from './abilities';
+import { characteristics, hasKeyword, isType, summoningSick, view } from './characteristics';
 import { dealDamage } from './effects';
+import { matches } from './evaluate';
 import { battlefield, event, obj } from './state';
 import { fire } from './triggers';
 import { tap } from './zones';
@@ -13,21 +15,26 @@ import { other } from './types';
 
 const name = (s: GameState, o: GameObject) => characteristics(s, o).name;
 
+/** A creature's restrictions of one kind ("can't block", "can't be blocked by …"). */
+function restrictions<K extends string>(s: GameState, o: GameObject, kind: K): Extract<Restriction, Record<K, unknown>>[] {
+  return characteristics(s, o).restrictions.filter((r): r is Extract<Restriction, Record<K, unknown>> => kind in r);
+}
+
+/** Whether `other` matches a restriction's filter, seen from the restricted creature `o`. */
+const about = (s: GameState, o: GameObject, other: GameObject, f: Filter) => matches(s, view(s), other, f, { controller: o.controller, source: o.id });
+
 export function canAttack(s: GameState, o: GameObject): boolean {
+  const defender = hasKeyword(s, o, 'defender') && !restrictions(s, o, 'attacksDespiteDefender').length;
   return o.zone === 'battlefield' && o.controller === s.active && isType(s, o, 'Creature') && !o.tapped
-    && !summoningSick(s, o) && (!hasKeyword(s, o, 'defender') || hasKeyword(s, o, "can attack as though it didn't have defender")) && !hasKeyword(s, o, "can't attack or block");
+    && !summoningSick(s, o) && !defender && !restrictions(s, o, 'cantAttack').length;
 }
 
 export function canBlock(s: GameState, blocker: GameObject, attacker: GameObject): boolean {
   if (blocker.zone !== 'battlefield' || blocker.controller === s.active || !isType(s, blocker, 'Creature') || blocker.tapped) return false;
-  if (attacker.attacking === undefined || hasKeyword(s, blocker, "can't attack or block") || hasKeyword(s, blocker, "can't block")) return false;
+  if (attacker.attacking === undefined) return false;
   if (hasKeyword(s, attacker, 'flying') && !hasKeyword(s, blocker, 'flying') && !hasKeyword(s, blocker, 'reach')) return false;
-  if (hasKeyword(s, attacker, "can't be blocked")) return false;
-  if (hasKeyword(s, attacker, "can't be blocked by creatures with power 2 or less") && characteristics(s, blocker).power <= 2) return false;
-  // The Spirit tokens: "can't block or be blocked by non-Spirit creatures".
-  const SPIRIT_ONLY = "can't block or be blocked by non-spirit creatures";
-  const spirit = (o: GameObject) => characteristics(s, o).subtypes.includes('Spirit');
-  if ((hasKeyword(s, attacker, SPIRIT_ONLY) && !spirit(blocker)) || (hasKeyword(s, blocker, SPIRIT_ONLY) && !spirit(attacker))) return false;
+  if (restrictions(s, blocker, 'cantBlock').some((r) => about(s, blocker, attacker, r.cantBlock))) return false;
+  if (restrictions(s, attacker, 'cantBeBlockedBy').some((r) => about(s, attacker, blocker, r.cantBeBlockedBy))) return false;
   return true;
 }
 
@@ -38,7 +45,7 @@ export function checkAttack(s: GameState, attackers: ObjectId[]): string | null 
     const o = s.objects[id];
     if (!o || !canAttack(s, o)) return `${o ? name(s, o) : id} can't attack`;
     // Pipsqueak: "can't attack alone unless he has a +1/+1 counter on him".
-    if (attackers.length === 1 && hasKeyword(s, o, "can't attack alone unless it has a +1/+1 counter") && !(o.counters['+1/+1']! > 0)) return `${name(s, o)} can't attack alone`;
+    if (attackers.length === 1 && restrictions(s, o, 'attacksAloneOnlyIf').some((r) => !about(s, o, o, r.attacksAloneOnlyIf))) return `${name(s, o)} can't attack alone`;
   }
   return null;
 }
@@ -69,7 +76,8 @@ export function checkBlocks(s: GameState, blocks: { blocker: ObjectId; attacker:
   for (const a of attackers(s)) {
     const n = blocks.filter((b) => b.attacker === a.id).length;
     if (n === 1 && hasKeyword(s, a, 'menace')) return `${name(s, a)} has menace: it can't be blocked by just one creature`;
-    if (n > 1 && hasKeyword(s, a, "can't be blocked by more than one creature")) return `${name(s, a)} can't be blocked by more than one creature`;
+    const most = Math.min(...restrictions(s, a, 'maxBlockers').map((r) => r.maxBlockers));
+    if (n > most) return `${name(s, a)} can't be blocked by more than ${most === 1 ? 'one creature' : `${most} creatures`}`;
   }
   return null;
 }

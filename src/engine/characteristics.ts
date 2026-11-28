@@ -36,7 +36,7 @@ function printedChars(s: GameState, o: GameObject): Characteristics {
   return {
     name: p.name, supertypes: p.supertypes.filter((t) => !(o.notLegendary && t === 'Legendary')), types: [...p.types], subtypes: [...p.subtypes],
     power: p.power ?? 0, toughness: p.toughness ?? 0, keywords: p.keywords.map((k) => k.toLowerCase()),
-    colors: p.colors ?? colorsOfCost(p.manaCost), abilitiesRemoved: false, ...scriptAbilities(s, o.card, ''),
+    colors: p.colors ?? colorsOfCost(p.manaCost), abilitiesRemoved: false, restrictions: [], ...scriptAbilities(s, o.card, ''),
     parts: p.power !== undefined || p.toughness !== undefined ? [{ label: 'printed', power: p.power ?? 0, toughness: p.toughness ?? 0, set: true }] : [],
   };
 }
@@ -152,6 +152,8 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
     if (c.abilitiesRemoved) continue;
     for (const [kind, n] of Object.entries(s.objects[id]!.counters)) if (n > 0 && KEYWORD_COUNTERS.includes(kind) && !c.keywords.includes(kind)) c.keywords.push(kind);
   }
+  // Restrictions are not layered (613.11): collected from the effects in force.
+  each((e) => !!e.restricts, (c, a) => { c.restrictions.push(...a.effect.restricts!); });
   // Layer 7a: characteristic-defining abilities.
   each((e) => e.cdaPower !== undefined, (c, a) => {
     c.power = amount(s, view, a.effect.cdaPower!, a.ctx);

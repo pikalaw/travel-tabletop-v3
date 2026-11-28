@@ -6,7 +6,7 @@ export default card({
   oracleId: 'c93bb65a-a74a-499b-a538-65272079aab8',
   name: "Giant Koi",
   activated: [
-    { cost: { waterbend: 3 }, effects: [{ grant: 'self', keywords: ["can't be blocked"], duration: 'endOfTurn' }], text: "Waterbend {3}: This creature can't be blocked this turn." },
+    { cost: { waterbend: 3 }, effects: [{ continuous: { restricts: [{ cantBeBlockedBy: {} }] }, on: 'self', duration: 'endOfTurn' }], text: "Waterbend {3}: This creature can't be blocked this turn." },
     landcycling('Island'),
   ],
 });

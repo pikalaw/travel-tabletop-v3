@@ -740,7 +740,7 @@ function turnBased(s: GameState): void {
       for (const o of battlefield(s)) {
         const always = untapsEveryUntapStep(s, o);
         if (o.controller !== a && !always) continue;
-        if (characteristics(s, o).keywords.includes("doesn't untap") && o.controller === a) continue; // 502.3
+        if (characteristics(s, o).restrictions.some((r) => 'doesntUntap' in r) && o.controller === a) continue; // 502.3
         if (!o.tapped) continue;
         // 122.1d: a stunned permanent stays tapped, losing a stun counter instead of untapping.
         if ((o.counters.stun ?? 0) > 0) { o.counters.stun!--; continue; }

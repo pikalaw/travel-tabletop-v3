@@ -280,6 +280,24 @@ export interface TriggeredAbility {
   text: string;
 }
 
+/**
+ * What a creature can't do, or may do despite a rule (rule-modifying effects, 613.11: not layered).
+ * Filters are about the other creature in the block, from the restricted creature's side.
+ */
+export type Restriction =
+  | { cantAttack: true }
+  /** Can't block attackers matching the filter ({}: can't block). */
+  | { cantBlock: Filter }
+  /** Can't be blocked by creatures matching the filter ({}: can't be blocked). */
+  | { cantBeBlockedBy: Filter }
+  | { maxBlockers: number }
+  /** "Can't attack alone unless it has a +1/+1 counter": it may attack alone only while it matches the filter. */
+  | { attacksAloneOnlyIf: Filter }
+  /** "Doesn't untap during its controller's untap step" (502.3). */
+  | { doesntUntap: true }
+  /** "Can attack as though it didn't have defender". */
+  | { attacksDespiteDefender: true };
+
 /** A continuous effect a static ability (or a resolved spell) creates, by layer (613). */
 export interface Continuous {
   affects: ObjectRef;
@@ -291,6 +309,8 @@ export interface Continuous {
   setSubtypes?: string[];
   /** 3 (text): a new name. */
   setName?: string;
+  /** What it can't do (or may do despite a rule): not a characteristic, so losing all abilities doesn't end one a spell created. */
+  restricts?: Restriction[];
   /** 6: abilities added, or all removed. */
   addKeywords?: string[];
   removeAllAbilities?: boolean;

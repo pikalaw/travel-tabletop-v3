@@ -6,7 +6,7 @@ export default card({
   name: "Ty Lee, Artful Acrobat",
   triggered: [{
     when: { attacks: {} }, self: true,
-    effects: [{ mayPay: '{1}', then: [{ reflexive: { targets: [{ objects: { types: ['Creature'] } }], effects: [{ grant: { target: 0 }, keywords: ["can't block"], duration: 'endOfTurn' }], text: "When you do, target creature can't block this turn." } }], text: "target creature can't block this turn" }],
+    effects: [{ mayPay: '{1}', then: [{ reflexive: { targets: [{ objects: { types: ['Creature'] } }], effects: [{ continuous: { restricts: [{ cantBlock: {} }] }, on: { target: 0 }, duration: 'endOfTurn' }], text: "When you do, target creature can't block this turn." } }], text: "target creature can't block this turn" }],
     text: "Whenever Ty Lee attacks, you may pay {1}. When you do, target creature can't block this turn.",
   }],
 });

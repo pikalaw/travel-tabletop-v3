@@ -5,6 +5,6 @@ export default card({
   oracleId: '520b2799-66bd-40bf-9bc0-9cd3aed321f5',
   name: "Watery Grasp",
   spell: { effects: [], enchant: { types: ['Creature'] } },
-  statics: [{ effect: { affects: 'attachedTo', addKeywords: ["doesn't untap"] }, text: "Enchanted creature doesn't untap during its controller's untap step." }],
+  statics: [{ effect: { affects: 'attachedTo', restricts: [{ doesntUntap: true }] }, text: "Enchanted creature doesn't untap during its controller's untap step." }],
   activated: [{ cost: { waterbend: 5 }, effects: [{ shuffleIntoLibrary: 'attachedTo' }], text: "Waterbend {5}: Enchanted creature's owner shuffles it into their library." }],
 });

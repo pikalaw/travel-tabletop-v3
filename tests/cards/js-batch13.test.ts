@@ -29,7 +29,7 @@ describe('Jumpstart, batch 13', () => {
     let t = passUntil(attack(s, ids.p1[0]!), decisionIs('payOrElse'));
     t = passUntil(act(t, { kind: 'yes' }), decisionIs('triggerTargets'));
     t = quiet(act(t, { kind: 'targets', targets: [[ids.p2[0]!]] }));
-    expect(chars(t, ids.p2[0]!).keywords).toContain("can't block");
+    expect(chars(t, ids.p2[0]!).restrictions).toEqual([{ cantBlock: {} }]);
   });
 
   cardTest('Fists of Flame', () => {
@@ -105,9 +105,9 @@ describe('Jumpstart, batch 13', () => {
   cardTest('Secret Tunnel', () => {
     const { s, ids } = board({ p1: ['Secret Tunnel', 'Capital Guard', 'Fire Nation Cadets', ...lands(4)] });
     expect(tapForMana(s, ids.p1[0]!)!.makes).toEqual(['C']);
-    expect(chars(s, ids.p1[0]!).keywords).toContain("can't be blocked");
+    expect(chars(s, ids.p1[0]!).restrictions).toEqual([{ cantBeBlockedBy: {} }]);
     const t = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 1, targets: [[ids.p1[1]!, ids.p1[2]!]] })));
-    expect(chars(t, ids.p1[1]!).keywords).toContain("can't be blocked"); // both Soldiers
+    expect(chars(t, ids.p1[1]!).restrictions).toEqual([{ cantBeBlockedBy: {} }]); // both Soldiers
   });
 
   cardTest('Twin Blades', () => {

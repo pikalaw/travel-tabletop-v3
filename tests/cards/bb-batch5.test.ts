@@ -13,7 +13,7 @@ describe('Beginner Box, batch 5', () => {
     let after = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[guard]] })));
     const aura = named(after, 'Path to Redemption')[0]!;
     expect(after.objects[aura]!.attachedTo).toBe(guard);
-    expect(chars(after, guard).keywords).toContain("can't attack or block");
+    expect(chars(after, guard).restrictions).toEqual([{ cantAttack: true }, { cantBlock: {} }]);
     after = settle(passBoth(act(after, { kind: 'activate', object: aura, ability: 0 })));
     expect(named(after, 'Capital Guard')).toHaveLength(0);
     expect(after.zones['p2.exile']).toHaveLength(1);
@@ -34,7 +34,7 @@ describe('Beginner Box, batch 5', () => {
     let { s, ids } = board({ p1: ['Capital Guard', 'Komodo Rhino', 'Island', ...lands(3, 'Island')], p2: ['Warship Scout'], hand1: ['Watery Grasp'] });
     const scout = ids.p2[0]!;
     s = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[scout]] })));
-    expect(chars(s, scout).keywords).toContain("doesn't untap");
+    expect(chars(s, scout).restrictions).toEqual([{ doesntUntap: true }]);
     s.objects[scout]!.tapped = true;
     s = passUntil(s, (x) => x.turn === 2 && x.step === 'main1');
     expect(s.objects[scout]!.tapped).toBe(true);

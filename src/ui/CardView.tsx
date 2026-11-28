@@ -8,7 +8,7 @@ import { pool } from '../cards/pool';
 import { characteristics } from '../engine/characteristics';
 import { activatedOf, whyNotActivate, whyNotCast, whyNotPlay } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
-import { imageOf, nameOf, ptBreakdown } from './model';
+import { imageOf, nameOf, ptBreakdown, restrictionWords } from './model';
 
 export type CardAction = { kind: 'cast' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
@@ -103,6 +103,7 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
           {Object.entries(o.counters).filter(([, n]) => n > 0).map(([k, n]) => <p key={k} class="dim">{n} {k} counter{n > 1 ? 's' : ''}</p>)}
           {c.abilitiesRemoved && <p class="dim">It has lost all abilities.</p>}
           {c.keywords.length > 0 && <p class="dim">{c.keywords.join(', ')}</p>}
+          {c.restrictions.length > 0 && <p class="dim">{[...new Set(c.restrictions.map(restrictionWords))].join(', ')}</p>}
           {!ability && <p class="oracle">{printed.text}</p>}
           {attached.length > 0 && <p class="dim linked">Attached: {attached.map(link)}</p>}
           {hostId !== id && <p class="dim linked">{c.subtypes.includes('Aura') ? 'Enchanting' : 'Attached to'}: {link(hostId)}</p>}
