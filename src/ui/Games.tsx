@@ -29,7 +29,7 @@ export function Games({ games, onOpen, onChange }: { games: GameEntry[]; onOpen:
           <span class="game-title">{g.title}</span>
           <span class="game-detail dim">{g.title !== players ? `${players} · ` : ''}{detail} · {when(g.updatedAt)}</span>
         </button>
-        <button class={`btn ${asking === g.id ? 'danger' : 'ghost'}`} onClick={() => remove(g.id, [g.id])} data-testid={`delete-${g.id}`}>
+        <button class={`btn ${asking === g.id ? 'danger' : 'plain'}`} onClick={() => remove(g.id, [g.id])} data-testid={`delete-${g.id}`}>
           {asking === g.id ? 'Delete?' : '🗑'}
         </button>
       </li>
@@ -47,7 +47,7 @@ export function Games({ games, onOpen, onChange }: { games: GameEntry[]; onOpen:
         <section>
           <div class="section-head">
             <h2>Finished games</h2>
-            <button class={`btn ${asking === 'all' ? 'danger' : 'ghost'}`} onClick={() => remove('all', finished.map((g) => g.id))} data-testid="delete-finished">
+            <button class={`btn ${asking === 'all' ? 'danger' : 'plain'}`} onClick={() => remove('all', finished.map((g) => g.id))} data-testid="delete-finished">
               {asking === 'all' ? `Delete all ${finished.length}?` : 'Delete all'}
             </button>
           </div>

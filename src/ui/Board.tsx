@@ -254,7 +254,7 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
           </div>
         );
       })}
-      {ghost && <img class="ghost" src={imageOf(s, ghost.id)} style={{ left: `${ghost.x - 40}px`, top: `${ghost.y - 112}px` }} alt="" />}
+      {ghost && <img class="drag-ghost" src={imageOf(s, ghost.id)} style={{ left: `${ghost.x - 40}px`, top: `${ghost.y - 112}px` }} alt="" />}
     </div>
   );
 }

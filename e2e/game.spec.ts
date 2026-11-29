@@ -197,6 +197,11 @@ test('setup: a held packet shows its cards; a named game is listed by its name; 
   await page.getByTestId('play-first').click();
   await page.goBack();
   await expect(page.getByTestId('ongoing')).toContainText('Friday rematch');
+  // Each row's delete button sits at its right, beside the row, not over it.
+  const row = (await page.getByTestId('ongoing').locator('.row-open').first().boundingBox())!;
+  const del = (await page.getByTestId('ongoing').locator('[data-testid^=delete-]').first().boundingBox())!;
+  expect(del.x).toBeGreaterThanOrEqual(row.x + row.width);
+  expect(Math.abs(del.y + del.height / 2 - (row.y + row.height / 2))).toBeLessThan(4);
   // With five in progress, a sixth can't start.
   await page.evaluate(() => {
     const games = JSON.parse(localStorage.getItem('tt3.games') ?? '[]');
