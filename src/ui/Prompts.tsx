@@ -5,7 +5,7 @@
  */
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
-import { activatedOf, attackCandidates, blockCandidates, insteadCost, triggerTargetOptions } from '../engine/engine';
+import { activatedOf, blockCandidates, insteadCost, triggerTargetOptions } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import type { Intent, Need } from './flow';
@@ -31,7 +31,11 @@ export function asking(s: GameState): string {
   const d = s.decision;
   if (!d) return '';
   switch (d.kind) {
-    case 'priority': return s.events[s.events.length - 1]?.text ?? 'your move';
+    case 'priority': {
+      const last = s.events[s.events.length - 1]?.text ?? 'your move';
+      // Principle 5: the defender learns before the tap that nothing can block.
+      return s.step === 'attackers' && !s.zones.stack.length && !blockCandidates(s).length ? `${last}, nothing can block` : last;
+    }
     case 'mulligan': return 'keep or mulligan';
     case 'bottom': return `put ${d.count} card${d.count > 1 ? 's' : ''} on the bottom`;
     case 'attackers': return 'declare attackers';
@@ -71,13 +75,13 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     );
     case 'attackers': return (
       <div class="prompt">
-        <p>{attackCandidates(s).length ? `Tap creatures to attack ${playerName(s, other(d.player))}.` : 'No creature of yours can attack.'}</p>
+        <p>Tap creatures to attack {playerName(s, other(d.player))}.</p>
         <div class="row"><button class="btn primary" onClick={() => send({ kind: 'attack', attackers: [...a.atk] })} data-tip="Attack with the creatures you tapped on; with none, skip combat." data-testid="attack">{a.atk.size ? `Attack with ${a.atk.size}` : 'No attack'}</button></div>
       </div>
     );
     case 'blockers': return (
       <div class="prompt">
-        <p>{a.armed ? `${nameOf(s, a.armed)} blocks: tap the attacker` : blockCandidates(s).length ? 'Tap a creature to block with, then the attacker.' : 'No creature of yours can block.'}</p>
+        <p>{a.armed ? `${nameOf(s, a.armed)} blocks: tap the attacker` : 'Tap a creature to block with, then the attacker.'}</p>
         <div class="row"><button class="btn primary" onClick={() => send({ kind: 'block', blocks: [...a.blocks].map(([blocker, attacker]) => ({ blocker, attacker })) })} data-tip="Declare these blocks; with none, take the damage." data-testid="block">{a.blocks.size ? `Block with ${a.blocks.size}` : 'No blocks'}</button></div>
       </div>
     );

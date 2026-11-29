@@ -22,10 +22,7 @@ function atMain(): Game {
 
 describe('the controller', () => {
   it('passing until end of turn skips the player\'s windows for the rest of the turn only', () => {
-    // Passing ahead covers priority, not the attack declaration, which is still asked.
-    let g = ok(passAhead(withShock(atMain())[0], 'turn'));
-    expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
-    g = ok(submit(g, { kind: 'attack', attackers: [] }));
+    const g = ok(passAhead(withShock(atMain())[0], 'turn'));
     const s = current(g);
     // p1's main 2 window passed by itself: the next stop is p2's, in p1's end step.
     expect(s.step).toBe('end');
@@ -36,7 +33,7 @@ describe('the controller', () => {
   });
 
   it('passing this combat stops again in main 2', () => {
-    const g = ok(submit(ok(passAhead(withShock(atMain())[0], 'combat')), { kind: 'attack', attackers: [] }));
+    const g = ok(passAhead(withShock(atMain())[0], 'combat'));
     expect(current(g).step).toBe('main2');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
   });
@@ -53,7 +50,7 @@ describe('the controller', () => {
   it('an announcement ends when the other player puts something on the stack', () => {
     // p1 passes until end of turn in their main phase; p2, with a Mountain and a Shock, casts it in p1's end step.
     const [armed, shock] = withShock(withShock(atMain(), 'p1')[0]); // both can respond
-    let g = ok(submit(ok(passAhead(armed, 'turn')), { kind: 'attack', attackers: [] }));
+    let g = ok(passAhead(armed, 'turn'));
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
     expect(g.ahead?.p1).toBeDefined();
@@ -66,15 +63,15 @@ describe('the controller', () => {
 
   it('keeps the other player\'s windows, even when they can do nothing there', () => {
     // p2 has nothing to cast, but the fixed window in p1's end step still opens: it says nothing about p2's hand.
-    let g = ok(submit(atMain(), { kind: 'pass' }));
-    g = ok(submit(ok(submit(g, { kind: 'attack', attackers: [] })), { kind: 'pass' }));
+    const g = ok(submit(ok(submit(atMain(), { kind: 'pass' })), { kind: 'pass' }));
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
   });
 
   it('stops in your own main phase even with nothing to do: only a player who has looked is passed for', () => {
     // p1 plays the Mountain and casts the goblin; the goblin resolves and main 1 still stops for p1
-    // (principle 3: the controller reads no hand). Once p1 has looked, it passes to their attack declaration.
+    // (principle 3: the controller reads no hand). Once p1 has looked, it passes on: nothing can attack
+    // (the goblin is summoning sick), so combat is skipped (principle 5) and main 2 is p1's again.
     let g = atMain();
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'play')!));
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'cast')!));
@@ -82,10 +79,10 @@ describe('the controller', () => {
     expect(current(g).step).toBe('main1');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
     g = passEmptyWindow(g);
-    expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
-    // Main 2 leads to p2's end-step window, so it is not passed for p1 (principle 4).
-    g = ok(submit(g, { kind: 'attack', attackers: [] }));
     expect(current(g).step).toBe('main2');
+    expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
+    expect(current(g).events.map((e) => e.text)).toContain('Lawrence has no creature that can attack');
+    // Main 2 leads to p2's end-step window, so it is not passed for p1 (principle 4).
     expect(passEmptyWindow(g)).toBe(g);
   });
 });

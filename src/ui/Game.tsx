@@ -16,6 +16,7 @@ import { CardView, type CardAction } from './CardView';
 import { colorVars } from './colors';
 import { nextNeed, toChoice, withDrop, type Intent, type Need } from './flow';
 import { Footer } from './Footer';
+import { HelpSheet } from './Help';
 import { LogPanel, turnPlayer } from './LogPanel';
 import { installLongPress } from './longpress';
 import { beats, cardImage, nameOf, playerName, siblings, type Beat } from './model';
@@ -52,7 +53,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const playedAt = useRef<number | null>(null);
   const view = (id: ObjectId, at: number | null = null) => { setViewAt(at ?? playedAt.current); setViewing(id); };
   const [pile, setPile] = useState<{ p: PlayerId; pile: 'graveyard' | 'exile' } | null>(null);
-  const [menu, setMenu] = useState<'menu' | 'undo' | 'ahead' | 'resign' | null>(null);
+  const [menu, setMenu] = useState<'menu' | 'undo' | 'ahead' | 'resign' | 'help' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [folded, setFolded] = useState(false);
   // Answers being built for the engine's decision; reset whenever the decision changes.
@@ -259,8 +260,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     onCard: (id: ObjectId) => {
       if (beat) { setPlay(null); return; } // a tap during playback ends it; the next one acts
       if (live.selectable.has(id)) onPick(id);
-      // choosing (attackers and blockers even when none can be): a tap picks, or says why it can't
-      else if (live.selectable.size || d?.kind === 'attackers' || d?.kind === 'blockers') setToast(whyNotChosen(id));
+      else if (live.selectable.size) setToast(whyNotChosen(id)); // choosing: a tap picks, or says why it can't
       // Only a long press opens the full view (longpress.ts); a tap on a card in the hand says how to play it.
       else if (s.objects[id]?.zone.endsWith('.hand')) setToast('Drag a card up to play it, or hold it to see it.');
     },
@@ -369,12 +369,14 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
           <div class="menu">
             {!landscape && <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>}
             <button class="btn" disabled={!canRedo(session.game)} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
+            <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">How a turn works</button>
             {d && !off && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}
             <button class="btn" onClick={onExit} data-testid="quit">Leave game (it stays saved)</button>
           </div>
         </Sheet>
       )}
+      {menu === 'help' && <HelpSheet onClose={() => setMenu(null)} />}
       {menu === 'ahead' && (
         <Sheet title={`${actor ? playerName(s, actor) : ''}: pass ahead`} onClose={() => setMenu(null)}>
           <p class="dim">It ends early if the other player casts or activates something, or one of their abilities triggers. Both players will see it on your stats bar, as saying "no responses" would at a table.</p>

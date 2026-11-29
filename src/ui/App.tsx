@@ -7,6 +7,7 @@ import { APP_VERSION, BUILD_ID } from '../version';
 import { colorsOf, colorVars } from './colors';
 import { GameScreen } from './Game';
 import { Games } from './Games';
+import { HelpSheet } from './Help';
 import { begin, canStartGame, gameInUrl, listGames, load, newGameId, ONGOING_MAX, save, setGameInUrl, type GameSpec } from './saved';
 import { Setup } from './Setup';
 
@@ -32,6 +33,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
   const [start] = useState(() => fromUrl());
   const [screen, setScreen] = useState<Screen>(start.screen);
   const [missing, setMissing] = useState(start.missing);
+  const [help, setHelp] = useState(false);
 
   // The address names the game on screen, so a reload (or an accidental refresh) comes back to it,
   // blinded; Back goes home, and Forward returns to the game.
@@ -91,7 +93,9 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
       {missing && <p class="note" data-testid="missing-game">That game isn't saved on this device.</p>}
       <div class="home-actions">
         <button class="btn primary" disabled={!canStart} onClick={() => setScreen({ kind: 'setup' })} data-testid="new-game">New game</button>
+        <button class="btn" onClick={() => setHelp(true)} data-testid="help-button">How a turn works</button>
       </div>
+      {help && <HelpSheet onClose={() => setHelp(false)} />}
       {!canStart && <p class="note" data-testid="too-many">{ONGOING_MAX} games are in progress: finish or delete one to start another.</p>}
       <Games games={games} onOpen={open} onChange={() => setGames(listGames())} />
       {update && <button class="btn primary" onClick={update} data-testid="update-now">Update now: a new version is ready</button>}

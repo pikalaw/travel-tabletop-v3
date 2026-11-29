@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { proposedSplit } from '../src/engine/combat';
 import { characteristics } from '../src/engine/characteristics';
-import { attackCandidates, legalActions } from '../src/engine/engine';
+import { attackCandidates, blockCandidates, legalActions } from '../src/engine/engine';
+import { passMeaning } from '../src/ui/model';
 import type { Choice, GameState, PlayerId } from '../src/engine/types';
 import { current, newGame, passEmptyWindow, stopsHere, submit, type Game } from '../src/host/controller';
 import { deck, setup } from './engine-support';
@@ -67,19 +68,21 @@ describe('the shared-device principles, over random games', () => {
     }
   });
 
-  it('3 and 5: attackers and blockers are asked whenever combat reaches them', () => {
+  it('5: a declaration is asked only with a legal choice, and an empty one is announced by the Pass before it', () => {
+    let announced = 0;
     for (const run of runs) {
       for (const g of run) {
         const s = current(g);
-        if (s.step === 'attackers' && s.decision && s.decision.kind !== 'priority' && !s.zones.battlefield.some((id) => s.objects[id]!.attacking !== undefined)) {
-          expect(s.decision).toEqual({ kind: 'attackers', player: s.active });
-        }
+        const d = s.decision;
+        if (d?.kind === 'attackers') expect(attackCandidates(s).length).toBeGreaterThan(0);
+        if (d?.kind === 'blockers') expect(blockCandidates(s).length).toBeGreaterThan(0);
+        if (d?.kind !== 'priority' || s.zones.stack.length) continue;
+        // The defender's window after attackers, and the active player's main 1: Pass says what comes.
+        if (s.step === 'attackers' && !blockCandidates(s).length) { expect(passMeaning(s)).toBe('nothing can block'); announced++; }
+        if (s.step === 'main1' && d.player === s.active && !attackCandidates(s).length) { expect(passMeaning(s)).toMatch(/nothing can attack/); announced++; }
       }
-      // every turn past the mulligans declared attackers, even when nothing could attack
-      const asked = new Set(run.map(current).filter((s) => s.decision?.kind === 'attackers').map((s) => s.turn));
-      const turns = new Set(run.map(current).filter((s) => s.turn > 0 && ['main2', 'end'].includes(s.step)).map((s) => s.turn));
-      for (const t of turns) expect(asked.has(t)).toBe(true);
     }
+    expect(announced).toBeGreaterThan(0);
   });
 
   it('4: an empty window is passed only toward the same player\'s next question', () => {

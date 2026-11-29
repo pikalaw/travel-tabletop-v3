@@ -93,9 +93,7 @@ describe('the controller', () => {
     expect(current(g).step).toBe('main1');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
     g = ok(submit(g, { kind: 'pass' }));
-    // p2 has no stop in p1's main phase; p1 is asked for attackers even with nothing to attack with.
-    expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
-    g = ok(submit(g, { kind: 'attack', attackers: [] }));
+    // p2 has no stop in p1's main phase; with nothing to attack with, combat is skipped (principle 5).
     expect(current(g).step).toBe('main2');
     g = ok(submit(g, { kind: 'pass' }));
     // p2's first stop is p1's end step.

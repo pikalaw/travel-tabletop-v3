@@ -47,9 +47,9 @@ Two players share one phone. Seven principles decide everything the app does wit
 
 1. **One question at a time, belonging to one player.** The engine always knows whose question it is: priority, a declaration, or a choice (a target, a mode, a discard, a scry). The screen serves that player, except during the shared moments below.
 2. **Hidden cards show only to their owner, after Look, while that owner alone is being asked.** Anything both players watch blinds both hands: a hand-off, a pass from the hand-off bar, a playback of what just happened, a new turn, the game's end. After a shared moment the next player taps Look again, even if they were holding the phone.
-3. **Whether the app asks, and whom, depends only on public information.** The response windows are fixed (the table below), and attackers and blockers are always asked. A window opening, or the hand-off bar's words, never hint at anyone's hand.
+3. **Whether the app asks, and whom, depends only on public information.** The response windows are fixed (the table below), and whether anything can attack or block is public too. A window opening, or the hand-off bar's words, never hint at anyone's hand.
 4. **Hidden information may only shorten the looking player's own path.** After Look, a question whose only legal answer is Pass is answered for that player, but only when the next question is theirs too: a defender with nothing to cast goes from Look straight to declaring blockers, and an active player with nothing to do in the first main phase goes straight to declaring attackers. The app never skips toward the other player, so nobody finds a screen missing. This is the only automatic answer that reads a hand.
-5. **A declaration is always asked, even when empty, and says why:** "No creature of yours can attack", "No creature of yours can block". Nothing a player expects to see disappears.
+5. **A declaration with no legal choice is skipped, and the tap before it says so.** When nothing can block, the defender's Pass reads "Pass: nothing can block" and the hand-off bar says so too ("Lawrence attacks with Momo, nothing can block"); when nothing can attack, the active player's Pass reads "Pass: skip combat, nothing can attack". The log records it ("Claire has no creature that can block"). Nothing a player expects disappears without being told first.
 6. **A pass needs no hidden information.** It costs one tap on the hand-off bar, without Look, so the phone can stay flat on the table. Passing ahead is said out loud to both players.
 7. **The footer's colour says who should hold the phone:** a player's colour for their question, neutral gold for a shared moment both watch. Undo that would take back the other player's decision asks first and names them ("Undo Claire's block").
 
@@ -116,7 +116,7 @@ Mana is paid automatically: players never tap lands by hand. The app taps lands 
 
 **Combat.** Legal attackers (not summoning-sick unless they have haste; vigilance doesn't tap) and legal blocks (flying, reach, menace and other restrictions). Damage follows first strike, double strike, trample, deathtouch and lifelink. The active player assigns an attacker's damage among its blockers.
 
-**Combat resolves itself.** Players declare attackers, then blockers; each is always asked, even when nothing can attack or block, and the prompt then says so ("No creature of yours can block"), so a player is never surprised by a skipped step; the engine does everything else:
+**Combat resolves itself.** Players declare attackers, then blockers; a declaration with no legal choice is skipped, and the tap before it says so (principle 5); the engine does everything else:
 
 - the first-strike damage step;
 - combat damage, with deathtouch, trample and lifelink applied;
@@ -319,6 +319,8 @@ A card that can't be cast shows no glow; the full view says why ("needs {R}{R}: 
 **Priority bar.** When a player has priority, the footer says what passing does ("Pass: Fists of Flame resolves", "Pass: go to combat") beside Pass, Pass this combat and Pass until end of turn, Undo and the menu.
 
 **Footer.** The free-form tools go: counter tags, the This turn steppers, Tokens, Untap all and Dice. Effects now make those changes. Pass turn goes: passing priority through the end step ends the turn. Point, the log, Undo and Redo, Blind and the menu stay.
+
+**Help: how a turn works.** The game's menu (☰) and the home screen open a help page with the turn's phases and steps, and what the app does in each: which steps pass by themselves, where the response windows open, and what is asked. It's part of the app, so it works offline.
 
 **Kept from v2:**
 

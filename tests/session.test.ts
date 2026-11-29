@@ -68,9 +68,9 @@ describe('the device session', () => {
     expect(x.facing).toBe('p1');
     expect(x.revealed).toBe(false);
     expect(handingOff(x)).toBe(true);
-    // Looking, with nothing left to do in main 1, goes straight to p1's attack declaration (principle 4).
+    // Looking, with nothing left to do in main 1 and nothing able to attack, goes straight to p1's main 2 (principle 4).
     x = look(x);
-    expect(current(x.game).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    expect(current(x.game).step).toBe('main2');
     expect(visibleHand(x)).toBe('p1');
   });
 
@@ -83,12 +83,10 @@ describe('the device session', () => {
     x = { ...x, game: withShock(x.game, 'p1')[0] }; // p1 too can respond, so p1's combat windows open
     x = look(x);
     x = ok(choose(x, { kind: 'attack', attackers: attackCandidates(current(x.game)) }));
-    // p2's window after attackers: a hand-off; p2 looks, passes (holding a Shock) and declares no blocks
+    // p2's window after attackers: a hand-off; p2 looks and passes (p2 has nothing to block with)
     x = look(x);
     expect(x.facing).toBe('p2');
     x = ok(choose(x, { kind: 'pass' }));
-    expect(current(x.game).decision).toEqual({ kind: 'blockers', player: 'p2' });
-    x = ok(choose(x, { kind: 'block', blocks: [] }));
     // p1 has the next window: the board flips back to p1, blinded, since p2 may still hold the phone
     expect(acting(x)).toBe('p1');
     expect(x.facing).toBe('p1');

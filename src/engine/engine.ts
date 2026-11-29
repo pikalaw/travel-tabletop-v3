@@ -755,14 +755,17 @@ function turnBased(s: GameState): void {
       for (const o of battlefield(s)) if (o.controller === a && characteristics(s, o).subtypes.includes('Saga')) addCounters(s, o.id, 'lore', 1, a);
       break;
     case 'attackers':
-      // 508.1: the active player declares attackers, even when nothing can attack (the prompt says so).
-      s.decision = { kind: 'attackers', player: a };
-      return;
+      // Principle 5: with nothing able to attack, the empty declaration is made for them, and logged;
+      // the main phase's Pass said so before ("skip combat, nothing can attack").
+      if (attackCandidates(s).length) { s.decision = { kind: 'attackers', player: a }; return; }
+      event(s, `${playerName(s, a)} has no creature that can attack`);
+      break;
     case 'blockers':
       if (attackers(s).length === 0) { skip(s); return; } // 508.8
-      // 509.1: the defending player declares blockers, even when nothing can block (the prompt says so).
-      s.decision = { kind: 'blockers', player: other(a) };
-      return;
+      // Principle 5: likewise for blocks; the defender's Pass said "nothing can block".
+      if (blockCandidates(s).length) { s.decision = { kind: 'blockers', player: other(a) }; return; }
+      event(s, `${playerName(s, other(a))} has no creature that can block`);
+      break;
     case 'firstStrikeDamage':
     case 'damage': {
       if (attackers(s).length === 0 || (s.step === 'firstStrikeDamage' && !hasFirstStrikeStep(s))) { skip(s); return; }

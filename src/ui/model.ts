@@ -5,7 +5,7 @@
  */
 import { pool } from '../cards/pool';
 import { characteristics, summoningSick } from '../engine/characteristics';
-import { tapForMana, usableFromExile } from '../engine/engine';
+import { attackCandidates, blockCandidates, tapForMana, usableFromExile } from '../engine/engine';
 import type { Restriction } from '../engine/abilities';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
@@ -201,8 +201,11 @@ export function passMeaning(s: GameState): string {
     const name = stackItems(s)[0]!.name;
     return s.passes === 1 ? `${name} resolves` : `${playerName(s, other(s.priority!))} may respond to ${name}`;
   }
+  // Principle 5: a declaration with no legal choice is skipped, so Pass says so first. Who could
+  // attack or block is public (tapped, summoning sick, flying).
+  const toCombat = attackCandidates(s).length ? 'go to combat' : 'skip combat, nothing can attack';
   const next: Partial<Record<Step, string>> = {
-    main1: s.priority === s.active ? 'go to combat' : 'next step', attackers: 'go to blocks', blockers: 'combat damage',
+    main1: s.priority === s.active ? toCombat : 'next step', attackers: blockCandidates(s).length ? 'go to blocks' : 'nothing can block', blockers: 'combat damage',
     main2: 'end the turn', end: 'next turn',
   };
   return next[s.step] ?? 'next step';

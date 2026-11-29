@@ -377,3 +377,8 @@ button { font: inherit; color: inherit; }
   .half .stats, .half .lands { height: 30px; }
   .field { padding: 10px 8px 4px; }
 }
+
+/* ----- help: how a turn works */
+.help h3 { margin: 14px 0 6px; font-size: 15px; color: var(--gold); }
+.help .help-step { margin: 0 0 10px; line-height: 1.4; }
+.help .help-step p { margin: 3px 0 0; font-size: 13px; }
