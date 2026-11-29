@@ -119,7 +119,10 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
         <div class="prompt">
           <p><b>{t.sourceName}</b>: {t.ability.text}</p>
           <p class="dim">Choose a target{opts.length > 1 ? ` (${a.picking.length + 1}/${opts.length})` : ''}.</p>
-          <div class="chips-row">{(spec?.legal ?? []).map((x) => <button key={x} class="btn chipbtn" onClick={() => a.onPick(x)}>{targetName(s, x)}</button>)}</div>
+          <div class="chips-row">
+            {(spec?.legal ?? []).map((x) => <button key={x} class="btn chipbtn" onClick={() => a.onPick(x)}>{targetName(s, x)}</button>)}
+            {spec && 'objects' in spec.spec && spec.spec.upTo && <button class="btn" onClick={() => a.onPick('')} data-testid="no-target">No target</button>}
+          </div>
         </div>
       );
     }

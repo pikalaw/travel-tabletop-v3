@@ -10,7 +10,7 @@
  * hand-off bar changes nothing.
  */
 import type { Choice, ObjectId, PlayerId, Refusal } from '../engine/types';
-import { current, passAhead, redo, resign, submit, undo, type Game, type PassAhead } from './controller';
+import { current, passAhead, passEmptyWindow, redo, resign, submit, undo, type Game, type PassAhead } from './controller';
 
 export interface Session {
   game: Game;
@@ -59,7 +59,11 @@ export function startSession(game: Game): Session {
 /** The acting player takes the device and unblinds. */
 export function look(x: Session): Session {
   const p = acting(x);
-  return p ? remember(x, { ...x, facing: p, revealed: true }) : x;
+  if (!p) return x;
+  const shown = remember(x, { ...x, facing: p, revealed: true });
+  // A window with nothing to do before the same player's next question passes now (controller.ts).
+  const g = passEmptyWindow(shown.game);
+  return g === shown.game ? shown : settle({ ...shown, game: g }, current(shown.game).turn, p);
 }
 
 /**

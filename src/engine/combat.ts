@@ -24,10 +24,28 @@ function restrictions<K extends string>(s: GameState, o: GameObject, kind: K): E
 /** Whether `other` matches a restriction's filter, seen from the restricted creature `o`. */
 const about = (s: GameState, o: GameObject, other: GameObject, f: Filter) => matches(s, view(s), other, f, { controller: o.controller, source: o.id });
 
-export function canAttack(s: GameState, o: GameObject): boolean {
-  const defender = hasKeyword(s, o, 'defender') && !restrictions(s, o, 'attacksDespiteDefender').length;
-  return o.zone === 'battlefield' && o.controller === s.active && isType(s, o, 'Creature') && !o.tapped
-    && !summoningSick(s, o) && !defender && !restrictions(s, o, 'cantAttack').length;
+/** Why this permanent can't attack now, or null (508.1a). */
+export function whyCantAttack(s: GameState, o: GameObject): string | null {
+  if (o.zone !== 'battlefield') return "It isn't on the battlefield";
+  if (o.controller !== s.active) return "It isn't the attacking player's";
+  if (!isType(s, o, 'Creature')) return "It isn't a creature";
+  if (o.tapped) return "It's tapped";
+  if (summoningSick(s, o)) return 'It came under your control this turn (summoning sickness)';
+  if (hasKeyword(s, o, 'defender') && !restrictions(s, o, 'attacksDespiteDefender').length) return 'It has defender';
+  if (restrictions(s, o, 'cantAttack').length) return "It can't attack";
+  return null;
+}
+
+export const canAttack = (s: GameState, o: GameObject): boolean => !whyCantAttack(s, o);
+
+/** Why this permanent can't block now, or null: the reasons that hold whatever it would block. */
+export function whyCantBlock(s: GameState, o: GameObject): string | null {
+  if (o.zone !== 'battlefield') return "It isn't on the battlefield";
+  if (o.controller === s.active) return "It's the attacking player's";
+  if (!isType(s, o, 'Creature')) return "It isn't a creature";
+  if (o.tapped) return "It's tapped";
+  if (restrictions(s, o, 'cantBlock').some((r) => !Object.keys(r.cantBlock).length)) return "It can't block";
+  return "It can't block any of the attackers (flying, or another restriction)";
 }
 
 export function canBlock(s: GameState, blocker: GameObject, attacker: GameObject): boolean {

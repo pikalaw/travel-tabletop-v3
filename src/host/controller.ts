@@ -110,6 +110,22 @@ function autoPass(g: Game): Game {
   }
 }
 
+/**
+ * A window with nothing to do that only leads to the same player's next question: after attackers
+ * are declared, a defender with no instant, flash card or ability to use would tap Pass only to
+ * reach their blocks. The window still opens (so the hand-off bar looks the same to the other
+ * player, whatever the defender holds); once its player has the device and has looked, it's
+ * passed for them. Returns the game unchanged when that doesn't apply.
+ */
+export function passEmptyWindow(g: Game): Game {
+  const d = current(g).decision;
+  if (d?.kind !== 'priority' || !legalActions(current(g)).every((c) => c.kind === 'pass')) return g;
+  const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true });
+  if ('refused' in next) return g;
+  const after = autoPass(next);
+  return current(after).decision?.player === d.player ? after : g;
+}
+
 /** Answers the current decision for whoever it waits on, then passes automatically where nobody stops. */
 export function submit(g: Game, choice: Choice): Game | Refusal {
   const d = current(g).decision;

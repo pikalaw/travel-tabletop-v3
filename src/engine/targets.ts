@@ -62,7 +62,8 @@ export function onlyChoice(s: GameState, specs: readonly TargetSpec[], ctx: Cont
   const out: Target[][] = [];
   for (const spec of specs) {
     const legal = legalTargets(s, spec, ctx);
-    if ('objects' in spec && spec.upTo) return null;
+    // "Up to one target": with nothing to choose, the only choice is none.
+    if ('objects' in spec && spec.upTo) { if (legal.length) return null; out.push([]); continue; }
     if (legal.length !== countOf(spec, ctx)) return null;
     out.push(legal);
   }

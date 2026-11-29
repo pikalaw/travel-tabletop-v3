@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
 import { proposedSplit } from '../engine/combat';
-import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions } from '../engine/engine';
+import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNotCast } from '../engine/engine';
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
@@ -18,7 +18,7 @@ import { nextNeed, toChoice, withDrop, type Intent, type Need } from './flow';
 import { Footer } from './Footer';
 import { LogPanel, turnPlayer } from './LogPanel';
 import { installLongPress } from './longpress';
-import { beats, cardImage, playerName, siblings, type Beat } from './model';
+import { beats, cardImage, nameOf, playerName, siblings, type Beat } from './model';
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
 import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
 import { CardList, Sheet } from './Sheets';
@@ -111,7 +111,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),
     auto: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1, auto: true } : p)),
     end: () => setPlay(null),
-    running: !!play?.auto, last: !!play && play.k + 1 >= play.beats.length, view,
+    running: !!play?.auto, last: !!play && play.k + 1 >= play.beats.length,
   };
 
   useEffect(() => {
@@ -202,7 +202,21 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     }
   }
 
-  if (beat) marks = { ...EMPTY, pulse: beat.pulses }; // playback: only what changed, nothing to pick
+  // Playback shows only what changed, and nothing can be picked until it ends.
+  const live = marks;
+  if (beat) marks = { ...EMPTY, pulse: beat.pulses };
+
+  /** Why a tapped card can't be chosen in the question being answered (it never opens the full view then). */
+  const whyNotChosen = (id: ObjectId): string => {
+    const o = s.objects[id];
+    if (o && d?.kind === 'attackers') return `${nameOf(s, id)}: ${whyCantAttack(s, o) ?? "it can't attack now"}`;
+    if (o && d?.kind === 'blockers') {
+      if (o.attacking !== undefined) return armed ? `${nameOf(s, armed)} can't block ${nameOf(s, id)}` : `Tap one of your creatures first, then the attacker it blocks`;
+      if (armed) return `Tap ${nameOf(s, armed)} again to choose another blocker`;
+      return `${nameOf(s, id)}: ${whyCantBlock(s, o)}`;
+    }
+    return `${o ? nameOf(s, id) : 'That'} can't be chosen now. Hold a card to see it.`;
+  };
 
   const toggleChosen = (id: ObjectId, max: number) => setChosen((c) => (c.includes(id) ? c.filter((y) => y !== id) : c.length < max ? [...c, id] : max === 1 ? [id] : c));
 
@@ -222,7 +236,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
       case 'triggerTargets': {
         const opts = triggerTargetOptions(s);
         const next = [...picking, t];
-        if (next.length >= opts.length) send({ kind: 'targets', targets: next.map((y) => [y]) }); else setPicking(next);
+        // '' stands for no target, for an "up to one" spec left empty.
+        if (next.length >= opts.length) send({ kind: 'targets', targets: next.map((y) => (y ? [y] : [])) }); else setPicking(next);
         return;
       }
       case 'bottom': case 'discard': toggleChosen(t, d.count); return;
@@ -234,7 +249,13 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   };
 
   const handlers = {
-    onCard: (id: ObjectId) => { if (marks.selectable.has(id)) onPick(id); else view(id); },
+    onCard: (id: ObjectId) => {
+      if (beat) { setPlay(null); return; } // a tap during playback ends it; the next one acts
+      if (live.selectable.has(id)) onPick(id);
+      else if (live.selectable.size) setToast(whyNotChosen(id)); // choosing: a tap picks, or says why it can't
+      // Only a long press opens the full view (longpress.ts); a tap on a card in the hand says how to play it.
+      else if (s.objects[id]?.zone.endsWith('.hand')) setToast('Drag a card up to play it, or hold it to see it.');
+    },
     onPlayer: (p: PlayerId) => onPick(p),
     onPile: (p: PlayerId, which: 'graveyard' | 'exile') => setPile({ p, pile: which }),
     onHandChip: () => (off && actor === me ? takeLook() : setFolded((f) => !f)),
@@ -243,7 +264,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
       const o = s.objects[id]!;
       if (characteristics(s, o).types.includes('Land')) { send({ kind: 'play', object: id }); return; }
       const acts = legalActions(s);
-      if (!acts.some((c) => c.kind === 'cast' && c.object === id)) { view(id); return; } // the full view says why
+      if (!acts.some((c) => c.kind === 'cast' && c.object === id)) { setToast(`${nameOf(s, id)}: ${whyNotCast(s, actor, id) ?? "it can't be cast now"}`); return; }
       startIntent({ kind: 'cast', object: id, targets: [] }, at);
     },
   };
@@ -272,7 +293,14 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   // ----- the prompt panel
   const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick };
+  // While playback shows what just happened, the prompt says so: the question waits until it ends.
   const prompt = off || !d ? null
+    : beat ? (
+      <div class="prompt" data-testid="playback-prompt">
+        <p>{beat.lines[0] ?? `${beat.title} resolves`}{play!.beats.length > 1 ? ` (${play!.k + 1} of ${play!.beats.length})` : ''}.</p>
+        <p class="dim">Tap ✕ above, or the board, to go on{actor ? ` and ${d.kind === 'attackers' ? 'declare attackers' : d.kind === 'blockers' ? 'declare blockers' : 'answer'}` : ''}.</p>
+      </div>
+    )
     : intent && need && actor ? <IntentPrompt {...{ s, actor, intent, need, setIntent, picking, setPicking, pickTarget, pickCost, modes, setModes, x, setX, preview, plainPayment: straightOn, send, confirm: toChoice(intent) }} />
     : <DecisionPrompt s={s} d={d} a={answering} send={send} />;
 

@@ -1,9 +1,10 @@
 /** The controller's player-facing options: passing ahead, and holding priority after a cast. */
 import { describe, expect, it } from 'vitest';
 import { legalActions } from '../src/engine/engine';
-import { current, newGame, passAhead, submit, type Game } from '../src/host/controller';
+import { current, newGame, passAhead, passEmptyWindow, submit, type Game } from '../src/host/controller';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
+import { board } from './cards/harness';
 
 function ok(g: Game | { refused: string }): Game {
   if ('refused' in g) throw new Error(g.refused);
@@ -75,5 +76,27 @@ describe('the controller', () => {
     g = ok(submit(g, { kind: 'pass' })); // p2's window over the goblin
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
+  });
+});
+
+describe('a window with nothing to do before the same player\'s next question', () => {
+  const attacked = (p2: string[], hand2: string[] = []) => {
+    const { s, ids } = board({ p1: ['Capital Guard'], p2, hand2 });
+    let g: Game = { record: { setup: s.setup, seed: 0, choices: [] }, states: [s], redo: [] };
+    g = ok(submit(g, { kind: 'pass' }));
+    return ok(submit(g, { kind: 'attack', attackers: [ids.p1[0]!] }));
+  };
+
+  it('still opens, so the hand-off looks the same whatever the defender holds; once they look, it passes to their blocks', () => {
+    const g = attacked(['Capital Guard']);
+    expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
+    const after = passEmptyWindow(g);
+    expect(current(after).decision).toMatchObject({ kind: 'blockers', player: 'p2' });
+    expect(after.record.choices.at(-1)).toMatchObject({ choice: { kind: 'pass' }, player: 'p2', auto: true });
+  });
+
+  it('stays when the defender has something they could do', () => {
+    const g = attacked(['Capital Guard', 'Mountain', 'Mountain'], ['Cunning Maneuver']);
+    expect(passEmptyWindow(g)).toBe(g);
   });
 });

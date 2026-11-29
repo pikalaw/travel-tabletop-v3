@@ -799,3 +799,4 @@ export { manaSources, paymentPreview, tapForMana } from './payment';
 export { spellAbility } from './stack';
 export { insteadCost, usableFromExile } from './permissions';
 export { activatedOf } from './state';
+export { whyCantAttack, whyCantBlock } from './combat';

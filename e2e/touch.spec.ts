@@ -1,4 +1,4 @@
-/** Touch: a tap opens a hand card's full view, and the tap's own click doesn't close it or press Cast. */
+/** Touch: only a long press opens a card's full view, and the press's own click doesn't close it or press Cast. */
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true });
@@ -31,11 +31,13 @@ async function swipe(page: Page, dx: number, dy: number) {
   await page.waitForTimeout(250);
 }
 
-test('a tap on a card in hand opens its full view and leaves it open', async ({ page }) => {
+test("a tap on a card in hand doesn't open it, it says how to play it; a long press opens it and leaves it open", async ({ page }) => {
   await toLawrencesTurn(page);
+  await page.locator('.hand .card').first().tap();
+  await expect(page.getByTestId('toast')).toContainText('hold it to see it');
+  await expect(page.getByTestId('card-view')).toHaveCount(0);
   for (const card of await page.locator('.hand .card').all()) {
-    await card.tap();
-    await page.waitForTimeout(400);
+    await longPress(page, card);
     await expect(page.getByTestId('card-view')).toBeVisible();
     await expect(page.getByTestId('confirm')).toHaveCount(0);
     await page.getByTestId('close-view').tap();
@@ -46,7 +48,7 @@ test('a tap on a card in hand opens its full view and leaves it open', async ({ 
 test('swipes on the full view: sideways steps through the hand, down closes, up plays or casts', async ({ page }) => {
   await toLawrencesTurn(page);
   const names = await page.locator('.hand .card img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).alt));
-  await page.locator('.hand .card').first().tap();
+  await longPress(page, page.locator('.hand .card').first());
   await expect(page.getByTestId('full-img')).toHaveAttribute('alt', names[0]!);
   await swipe(page, -120, 0);
   await expect(page.getByTestId('full-img')).toHaveAttribute('alt', names[1]!);
@@ -55,7 +57,7 @@ test('swipes on the full view: sideways steps through the hand, down closes, up 
   await swipe(page, 0, 150);
   await expect(page.getByTestId('card-view')).toHaveCount(0);
   // swipe up on a land plays it
-  await page.getByTestId('handcard-Mountain').first().tap();
+  await longPress(page, page.getByTestId('handcard-Mountain').first());
   await swipe(page, 0, -150);
   await expect(page.getByTestId('card-view')).toHaveCount(0);
   await expect(page.getByTestId('lands-p1')).toContainText('Mountain');
@@ -103,7 +105,7 @@ test('a long press on any card opens its full view; the menu opens the log and i
   await page.getByTestId('close-view').tap();
   await expect(page.locator('.hand .card')).toHaveCount(hand);
   // a land in play, on the lands strip
-  await page.getByTestId('handcard-Mountain').first().tap();
+  await longPress(page, page.getByTestId('handcard-Mountain').first());
   await page.getByTestId('action-play').tap();
   await longPress(page, page.getByTestId('lands-p1').locator('.chip').first());
   await expect(page.getByTestId('full-img')).toHaveAttribute('alt', 'Mountain');

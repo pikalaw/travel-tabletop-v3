@@ -4,7 +4,7 @@
  * casting, attacking, blocking, answering every prompt, passing from the hand-off bar or looking.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { newGame, playRandomly } from './play';
+import { hold, newGame, playRandomly } from './play';
 
 
 test('a hand-off shows the public board, and Look shows only the acting hand', async ({ page }) => {
@@ -23,7 +23,7 @@ test('a land is played; a reload returns to the game, blinded; Back goes home', 
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click();
-  await page.getByTestId('handcard-Mountain').first().click();
+  await hold(page, page.getByTestId('handcard-Mountain').first());
   await page.getByTestId('action-play').click();
   await expect(page.getByTestId('lands-p1')).toContainText('Mountain');
   // The address names the game: a reload comes straight back to it, blinded.
@@ -82,7 +82,7 @@ test('a cast paid with lands goes straight on the stack, and Undo on the hand-of
   /** Lawrence's first hand card that Cast works on now, or null; lands get played on the way. */
   const findCast = async (): Promise<string | null> => {
     for (const card of await page.locator('.hand .card.can').all()) {
-      await tapCard(card);
+      await hold(page, card);
       if (!(await page.getByTestId('card-view').isVisible())) continue;
       const enabled = async (id: string) => (await page.getByTestId(id).count()) > 0 && page.getByTestId(id).isEnabled();
       if (await enabled('action-cast')) return (await card.getAttribute('data-testid'))!.replace('handcard-', '');
@@ -211,4 +211,25 @@ test('setup: a held packet shows its cards; a named game is listed by its name; 
   await page.reload();
   await expect(page.getByTestId('new-game')).toBeDisabled();
   await expect(page.getByTestId('too-many')).toBeVisible();
+});
+
+test("declaring attackers: a tap on a creature that can't attack says why, and never opens the card; a long press does", async ({ page }) => {
+  test.setTimeout(180_000);
+  await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
+  // Play on until someone declares attackers with a creature of the other player's in play.
+  for (let i = 0; i < 300; i++) {
+    if (await page.getByTestId('attack').isVisible() && await page.locator('.half.opp .field .card').count()) break;
+    await playRandomly(page, 19 + i, 1);
+  }
+  await expect(page.getByTestId('attack')).toBeVisible();
+  const theirs = page.locator('.half.opp .field .card').first();
+  await theirs.click();
+  await expect(page.getByTestId('toast')).toContainText("isn't the attacking player's");
+  await expect(page.getByTestId('card-view')).toHaveCount(0);
+  const box = (await theirs.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByTestId('card-view')).toBeVisible();
 });

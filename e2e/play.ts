@@ -1,6 +1,15 @@
 /** Shared browser-test steps: start a game through the setup screen, and tap through it at random. */
 import { expect, type Page } from '@playwright/test';
 
+/** A long press (only it opens a card's full view): pointer down on the card's left strip, held, then up. */
+export async function hold(page: Page, l: ReturnType<Page['locator']>) {
+  const b = (await l.boundingBox())!;
+  await page.mouse.move(b.x + 8, b.y + Math.min(30, b.height / 2));
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+}
+
 export async function newGame(page: Page, seed: number, p1: string[], p2: string[]) {
   await page.goto(`./?seed=${seed}`);
   await page.evaluate(() => localStorage.clear());
@@ -33,7 +42,17 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
   let stuck = 0;
   for (let i = 0; i < steps; i++) {
     if (await vis('home')) return;
-    if (await vis('beat-end')) { await page.getByTestId('beat-end').click(); continue; } // end the playback
+    if (await vis('beat-end')) {
+      // While playback shows what happened, the prompt asks nothing; a tap on the board ends it, and opens nothing.
+      if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
+      const card = page.locator('.field .card').first();
+      if (rnd(2) && (await card.count())) {
+        await card.click({ position: { x: 8, y: 30 } });
+        await expect(page.getByTestId('card-view'), 'a tap never opens the full view').toHaveCount(0);
+        await expect(page.getByTestId('beat-end')).toHaveCount(0);
+      } else await page.getByTestId('beat-end').click(); // end the playback
+      continue;
+    }
     if (await vis('handoff')) {
       await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a hand-off').toHaveCount(0);
       await expect(page.locator('.prompt'), 'no prompt shows during a hand-off').toHaveCount(0);
@@ -59,6 +78,7 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
     if (await any('[data-testid^=more-]:enabled')) continue; // distribute counters, one at a time
     if (await any('.prompt .chipbtn')) { if (await vis('targets-done')) await page.getByTestId('targets-done').click(); continue; }
     if (await vis('targets-done')) { await page.getByTestId('targets-done').click(); continue; } // "up to": none to choose
+    if (await vis('no-target')) { await page.getByTestId('no-target').click(); continue; } // a trigger's "up to one": none
     if (await vis('yes')) {
       if ((await enabled('yes')) && rnd(2)) await page.getByTestId('yes').click();
       else if (!(await enabled('yes')) && (await page.locator('.prompt .cardlist .card.pickable').count()) && rnd(2)) await page.locator('.prompt .cardlist .card.pickable').first().click();
@@ -83,7 +103,10 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
       throw new Error(`step ${i}: stuck on Done`);
     }
     if (await vis('pass')) {
-      if (rnd(3) && (await any('.hand .card.can, .field .card.glow'))) {
+      const can = page.locator('.hand .card.can, .field .card.glow');
+      if (rnd(3) && (await can.count())) {
+        await hold(page, can.nth(rnd(await can.count())));
+        if (!(await vis('card-view'))) continue;
         if (!(await any('[data-testid^=action-]:enabled'))) await page.getByTestId('close-view').click();
         continue;
       }
