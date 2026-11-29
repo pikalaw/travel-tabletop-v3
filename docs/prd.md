@@ -71,7 +71,7 @@ A typical turn then has the blocking decision and about three one-tap windows, p
 
 **Nothing to do in your own main phase.** When Pass is the only legal move in your own main phase (no land to play, nothing to cast, no ability to activate), the app passes it for you. This one stop reads a hand, and it reveals nothing: the device is yours, and the other player learns only what tapping Pass would have told them. Everywhere else, a player who wants fewer taps passes ahead.
 
-**Nothing to do after Look.** A window where Pass is your only legal move passes once you tap Look: a defender with no instant, flash card or ability to use goes from Look straight to declaring blockers, or, when nothing of theirs can block, back to the attacker, with a brief note that they had nothing to do. Pass's words say when nothing can block ("Pass: nothing can block"), since who could block is public. The window still opens before Look, so the hand-off bar reads the same to the other player whatever you hold.
+**Nothing to do before your own next question.** A window where Pass is your only legal move, and that leads straight to your own next question, passes once you tap Look: a defender with no instant, flash card or ability to use goes from Look straight to declaring blockers. The window still opens before Look, so the hand-off bar reads the same to the other player whatever you hold.
 
 **Choices that belong to the other player** always hand off, whether or not they need hidden cards: blocking, discarding, choosing a mode for their own trigger, ordering their triggers, and the mulligan. Private looks (search, scry, "look at the top N") happen only on the owner's screen; the other player sees that a look happened and how many cards.
 
@@ -116,7 +116,7 @@ Mana is paid automatically: players never tap lands by hand. The app taps lands 
 
 **Combat.** Legal attackers (not summoning-sick unless they have haste; vigilance doesn't tap) and legal blocks (flying, reach, menace and other restrictions). Damage follows first strike, double strike, trample, deathtouch and lifelink. The active player assigns an attacker's damage among its blockers.
 
-**Combat resolves itself.** Players declare attackers, then blockers; the engine does everything else:
+**Combat resolves itself.** Players declare attackers, then blockers; each is always asked, even when nothing can attack or block, and the prompt then says so ("No creature of yours can block"), so a player is never surprised by a skipped step; the engine does everything else:
 
 - the first-strike damage step;
 - combat damage, with deathtouch, trample and lifelink applied;

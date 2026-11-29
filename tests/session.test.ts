@@ -25,9 +25,10 @@ function atMain(): Session {
 }
 
 describe('the device session', () => {
-  /** Passes, from the hand-off bar when the actor isn't holding the device; answers a cleanup discard. */
+  /** Declares no attack or no blocks; passes, from the hand-off bar when the actor isn't holding the device; answers a cleanup discard. */
   const step = (x: Session): Session => {
     const d = current(x.game).decision!;
+    if (d.kind === 'attackers' || d.kind === 'blockers') { const y = handingOff(x) ? look(x) : x; return ok(choose(y, d.kind === 'attackers' ? { kind: 'attack', attackers: [] } : { kind: 'block', blocks: [] })); }
     if (d.kind === 'discard') { const y = handingOff(x) ? look(x) : x; return ok(choose(y, { kind: 'discard', cards: current(y.game).zones[`${d.player}.hand`].slice(0, d.count) })); }
     return ok(choose(x, { kind: 'pass' }, { fromBar: handingOff(x) }));
   };
@@ -62,9 +63,9 @@ describe('the device session', () => {
     expect(visibleHand(x)).toBeNull();
     expect('refused' in choose(x, { kind: 'pass' })).toBe(true); // p2 must Look, or pass from the bar
     x = ok(choose(x, { kind: 'pass' }, { fromBar: true }));
-    // The goblin resolves; with nothing left to do, p1's main phases pass by themselves, up to p2's
-    // window in p1's end step. Nothing flipped: the board still faces p1, unblinded.
-    expect(current(x.game).step).toBe('end');
+    // The goblin resolves; with nothing left to do, p1's main phase passes by itself, up to p1's
+    // attack declaration. Nothing flipped: the board still faces p1, unblinded.
+    expect(current(x.game).decision).toEqual({ kind: 'attackers', player: 'p1' });
     expect(x.facing).toBe('p1');
     expect(x.revealed).toBe(true);
   });
@@ -78,10 +79,12 @@ describe('the device session', () => {
     x = { ...x, game: withShock(x.game, 'p1')[0] }; // p1 too can respond, so p1's combat windows open
     x = look(x);
     x = ok(choose(x, { kind: 'attack', attackers: attackCandidates(current(x.game)) }));
-    // p2's window after attackers: a hand-off; p2 looks and passes (p2 has nothing to block with)
+    // p2's window after attackers: a hand-off; p2 looks, passes (holding a Shock) and declares no blocks
     x = look(x);
     expect(x.facing).toBe('p2');
     x = ok(choose(x, { kind: 'pass' }));
+    expect(current(x.game).decision).toEqual({ kind: 'blockers', player: 'p2' });
+    x = ok(choose(x, { kind: 'block', blocks: [] }));
     // p1 has the next window: the board flips back to p1, blinded, since p2 may still hold the phone
     expect(acting(x)).toBe('p1');
     expect(x.facing).toBe('p1');

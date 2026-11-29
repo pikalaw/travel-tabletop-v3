@@ -755,13 +755,14 @@ function turnBased(s: GameState): void {
       for (const o of battlefield(s)) if (o.controller === a && characteristics(s, o).subtypes.includes('Saga')) addCounters(s, o.id, 'lore', 1, a);
       break;
     case 'attackers':
-      // With nothing able to attack, the declaration is empty and nobody is asked.
-      if (attackCandidates(s).length) { s.decision = { kind: 'attackers', player: a }; return; }
-      break;
+      // 508.1: the active player declares attackers, even when nothing can attack (the prompt says so).
+      s.decision = { kind: 'attackers', player: a };
+      return;
     case 'blockers':
       if (attackers(s).length === 0) { skip(s); return; } // 508.8
-      if (blockCandidates(s).length) { s.decision = { kind: 'blockers', player: other(a) }; return; }
-      break;
+      // 509.1: the defending player declares blockers, even when nothing can block (the prompt says so).
+      s.decision = { kind: 'blockers', player: other(a) };
+      return;
     case 'firstStrikeDamage':
     case 'damage': {
       if (attackers(s).length === 0 || (s.step === 'firstStrikeDamage' && !hasFirstStrikeStep(s))) { skip(s); return; }

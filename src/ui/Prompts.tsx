@@ -5,7 +5,7 @@
  */
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
-import { activatedOf, insteadCost, triggerTargetOptions } from '../engine/engine';
+import { activatedOf, attackCandidates, blockCandidates, insteadCost, triggerTargetOptions } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import type { Intent, Need } from './flow';
@@ -71,13 +71,13 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     );
     case 'attackers': return (
       <div class="prompt">
-        <p>Tap creatures to attack {playerName(s, other(d.player))}.</p>
+        <p>{attackCandidates(s).length ? `Tap creatures to attack ${playerName(s, other(d.player))}.` : 'No creature of yours can attack.'}</p>
         <div class="row"><button class="btn primary" onClick={() => send({ kind: 'attack', attackers: [...a.atk] })} data-tip="Attack with the creatures you tapped on; with none, skip combat." data-testid="attack">{a.atk.size ? `Attack with ${a.atk.size}` : 'No attack'}</button></div>
       </div>
     );
     case 'blockers': return (
       <div class="prompt">
-        <p>{a.armed ? `${nameOf(s, a.armed)} blocks: tap the attacker` : 'Tap a creature to block with, then the attacker.'}</p>
+        <p>{a.armed ? `${nameOf(s, a.armed)} blocks: tap the attacker` : blockCandidates(s).length ? 'Tap a creature to block with, then the attacker.' : 'No creature of yours can block.'}</p>
         <div class="row"><button class="btn primary" onClick={() => send({ kind: 'block', blocks: [...a.blocks].map(([blocker, attacker]) => ({ blocker, attacker })) })} data-tip="Declare these blocks; with none, take the damage." data-testid="block">{a.blocks.size ? `Block with ${a.blocks.size}` : 'No blocks'}</button></div>
       </div>
     );

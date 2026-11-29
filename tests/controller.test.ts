@@ -22,7 +22,10 @@ function atMain(): Game {
 
 describe('the controller', () => {
   it('passing until end of turn skips the player\'s windows for the rest of the turn only', () => {
-    const g = ok(passAhead(withShock(atMain())[0], 'turn'));
+    // Passing ahead covers priority, not the attack declaration, which is still asked.
+    let g = ok(passAhead(withShock(atMain())[0], 'turn'));
+    expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    g = ok(submit(g, { kind: 'attack', attackers: [] }));
     const s = current(g);
     // p1's main 2 window passed by itself: the next stop is p2's, in p1's end step.
     expect(s.step).toBe('end');
@@ -33,7 +36,7 @@ describe('the controller', () => {
   });
 
   it('passing this combat stops again in main 2', () => {
-    const g = ok(passAhead(withShock(atMain())[0], 'combat'));
+    const g = ok(submit(ok(passAhead(withShock(atMain())[0], 'combat')), { kind: 'attack', attackers: [] }));
     expect(current(g).step).toBe('main2');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
   });
@@ -50,7 +53,7 @@ describe('the controller', () => {
   it('an announcement ends when the other player puts something on the stack', () => {
     // p1 passes until end of turn in their main phase; p2, with a Mountain and a Shock, casts it in p1's end step.
     const [armed, shock] = withShock(withShock(atMain(), 'p1')[0]); // both can respond
-    let g = ok(passAhead(armed, 'turn'));
+    let g = ok(submit(ok(passAhead(armed, 'turn')), { kind: 'attack', attackers: [] }));
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
     expect(g.ahead?.p1).toBeDefined();
@@ -63,7 +66,8 @@ describe('the controller', () => {
 
   it('keeps the other player\'s windows, even when they can do nothing there', () => {
     // p2 has nothing to cast, but the fixed window in p1's end step still opens: it says nothing about p2's hand.
-    const g = ok(submit(ok(submit(atMain(), { kind: 'pass' })), { kind: 'pass' }));
+    let g = ok(submit(atMain(), { kind: 'pass' }));
+    g = ok(submit(ok(submit(g, { kind: 'attack', attackers: [] })), { kind: 'pass' }));
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
   });
@@ -74,12 +78,15 @@ describe('the controller', () => {
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'play')!));
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'cast')!));
     g = ok(submit(g, { kind: 'pass' })); // p2's window over the goblin
+    // Main 1 passes by itself; the attack declaration is still asked, even with nothing able to attack.
+    expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    g = ok(submit(g, { kind: 'attack', attackers: [] }));
     expect(current(g).step).toBe('end');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
   });
 });
 
-describe('a window with nothing to do', () => {
+describe('a window with nothing to do before the same player\'s next question', () => {
   const attacked = (p2: string[], hand2: string[] = []) => {
     const { s, ids } = board({ p1: ['Capital Guard'], p2, hand2 });
     let g: Game = { record: { setup: s.setup, seed: 0, choices: [] }, states: [s], redo: [] };
@@ -93,13 +100,6 @@ describe('a window with nothing to do', () => {
     const after = passEmptyWindow(g);
     expect(current(after).decision).toMatchObject({ kind: 'blockers', player: 'p2' });
     expect(after.record.choices.at(-1)).toMatchObject({ choice: { kind: 'pass' }, player: 'p2', auto: true });
-  });
-
-  it('passes too when the next question is the other player\'s: a defender who can\'t block hands back to the attacker', () => {
-    const g = attacked(['Mountain']);
-    const after = passEmptyWindow(g);
-    expect(current(after).step).toBe('blockers');
-    expect(current(after).decision).toEqual({ kind: 'priority', player: 'p1' });
   });
 
   it('stays when the defender has something they could do', () => {

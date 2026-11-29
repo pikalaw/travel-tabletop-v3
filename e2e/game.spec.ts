@@ -130,9 +130,13 @@ test('a new turn announces itself, and the log opens each turn with a banner', a
   // Lawrence passes his turn; Claire passes his end step from the hand-off bar: turn 2 is hers.
   await expect(page.getByTestId('turn-flash')).toContainText('Turn 1'); // the first turn, after the mulligans
   const turn2 = page.getByTestId('turn-flash').filter({ hasText: 'Turn 2' });
-  for (let i = 0; i < 6 && !(await turn2.isVisible()); i++) {
+  for (let i = 0; i < 8 && !(await turn2.isVisible()); i++) {
     if (await page.getByTestId('bar-pass').isVisible()) await page.getByTestId('bar-pass').click();
     else if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').click();
+    else if (await page.getByTestId('attack').isVisible()) { // asked even with nothing able to attack
+      await expect(page.locator('.prompt')).toContainText('No creature of yours can attack.');
+      await page.getByTestId('attack').click();
+    }
     else await page.getByTestId('pass').click();
   }
   await expect(page.getByTestId('turn-flash')).toContainText('Turn 2');
@@ -140,7 +144,7 @@ test('a new turn announces itself, and the log opens each turn with a banner', a
   await expect(page.getByTestId('turn-flash')).toHaveCount(0, { timeout: 4000 }); // it fades by itself
   await page.getByTestId('menu').click();
   await page.getByTestId('log-button').click();
-  await expect(page.locator('.log .turn-head')).toContainText(['Mulligans', 'Turn 2 · Claire']); // turn 1 had no events: Lawrence played first and did nothing
+  await expect(page.locator('.log .turn-head')).toContainText(['Mulligans', 'Turn 2 · Claire']); // turn 1 had one event: Lawrence doesn't attack
 });
 
 test('each player picks a colour the other has not, and the board uses it', async ({ page }) => {

@@ -252,7 +252,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     onCard: (id: ObjectId) => {
       if (beat) { setPlay(null); return; } // a tap during playback ends it; the next one acts
       if (live.selectable.has(id)) onPick(id);
-      else if (live.selectable.size) setToast(whyNotChosen(id)); // choosing: a tap picks, or says why it can't
+      // choosing (attackers and blockers even when none can be): a tap picks, or says why it can't
+      else if (live.selectable.size || d?.kind === 'attackers' || d?.kind === 'blockers') setToast(whyNotChosen(id));
       // Only a long press opens the full view (longpress.ts); a tap on a card in the hand says how to play it.
       else if (s.objects[id]?.zone.endsWith('.hand')) setToast('Drag a card up to play it, or hold it to see it.');
     },
@@ -283,10 +284,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     let i = g.record.choices.length - 1;
     while (i >= 0 && (g.record.choices[i]!.auto || g.record.choices[i]!.player !== actor)) i--;
     setSince(i >= 0 ? g.states[i + 1]!.events.length : null);
-    const next = look(session);
-    // Nothing to do, and the next question is the other player's: say why the device hands back.
-    if (acting(next) !== actor) setToast(`${playerName(current(g), actor)} has nothing to do here and passes.`);
-    onChange(next);
+    onChange(look(session));
   }
 
   // ----- undo, with confirmation when it takes back the other player's decision
