@@ -66,7 +66,7 @@ export function TurnHelp() {
       <h3>Whenever something goes on the stack</h3>
       <p>The player who didn't put it there gets a window to respond. Your own priority after you cast is passed for you.</p>
       <h3>Passing</h3>
-      <p>Pass (›) answers a window in one tap, from the hand-off bar too, without showing your hand. Pass ahead (») passes this combat or until end of turn, out loud; it ends if the other player casts or triggers something.</p>
+      <p>Pass (›) answers a window in one tap, from the hand-off bar too, without showing your hand. Pass ahead (») passes this combat (offered until combat is over) or until end of turn, out loud; it ends if the other player casts or triggers something.</p>
     </div>
   );
 }

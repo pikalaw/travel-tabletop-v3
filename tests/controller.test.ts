@@ -1,7 +1,7 @@
 /** The controller's player-facing options: passing ahead, and holding priority after a cast. */
 import { describe, expect, it } from 'vitest';
 import { legalActions } from '../src/engine/engine';
-import { current, newGame, passAhead, passEmptyWindow, submit, type Game } from '../src/host/controller';
+import { combatAhead, current, newGame, passAhead, passEmptyWindow, submit, type Game } from '../src/host/controller';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
 import { board } from './cards/harness';
@@ -36,6 +36,13 @@ describe('the controller', () => {
     const g = ok(passAhead(withShock(atMain())[0], 'combat'));
     expect(current(g).step).toBe('main2');
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
+  });
+
+  it('passing this combat is refused once combat is over: from main 2 it would cover nothing', () => {
+    const g = ok(passAhead(withShock(atMain())[0], 'combat'));
+    expect(combatAhead(current(g))).toBe(false);
+    expect(passAhead(g, 'combat')).toEqual({ refused: 'Combat is over this turn' });
+    expect('refused' in passAhead(g, 'turn')).toBe(false);
   });
 
   it('after a cast, the other player gets the window over it; the caster\'s own is passed for them', () => {

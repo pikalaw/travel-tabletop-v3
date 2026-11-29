@@ -237,3 +237,19 @@ test("declaring attackers: a tap on a creature that can't attack says why, and n
   await page.mouse.up();
   await expect(page.getByTestId('card-view')).toBeVisible();
 });
+
+test('pass ahead offers "this combat" only until combat is over', async ({ page }) => {
+  await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
+  await page.getByTestId('look').click(); await page.getByTestId('keep').click();
+  await page.getByTestId('look').click(); await page.getByTestId('keep').click();
+  await page.getByTestId('look').click();
+  // Lawrence's first main phase: both choices.
+  await page.getByTestId('pass-ahead').click();
+  await expect(page.getByTestId('pass-combat')).toBeVisible();
+  await page.getByTestId('pass-combat').click();
+  // Nothing could attack on turn 1, so combat is over: main 2 offers only "until end of turn".
+  await expect(page.locator('.band, [data-testid="band"]').first()).toContainText(/main 2/i);
+  await page.getByTestId('pass-ahead').click();
+  await expect(page.getByTestId('pass-turn')).toBeVisible();
+  await expect(page.getByTestId('pass-combat')).toHaveCount(0);
+});

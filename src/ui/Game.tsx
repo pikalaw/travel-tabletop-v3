@@ -9,7 +9,7 @@ import { proposedSplit } from '../engine/combat';
 import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNotCast } from '../engine/engine';
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
-import { canRedo, canUndo, current } from '../host/controller';
+import { canRedo, canUndo, combatAhead, current } from '../host/controller';
 import { acting, choose, handingOff, look, newInHand, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
@@ -381,7 +381,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
         <Sheet title={`${actor ? playerName(s, actor) : ''}: pass ahead`} onClose={() => setMenu(null)}>
           <p class="dim">It ends early if the other player casts or activates something, or one of their abilities triggers. Both players will see it on your stats bar, as saying "no responses" would at a table.</p>
           <div class="menu">
-            <button class="btn" onClick={() => { setMenu(null); send({ kind: 'pass' }, { ahead: 'combat', fromBar: off }); }} data-testid="pass-combat">Pass this combat</button>
+            {combatAhead(s) && <button class="btn" onClick={() => { setMenu(null); send({ kind: 'pass' }, { ahead: 'combat', fromBar: off }); }} data-testid="pass-combat">Pass this combat</button>}
             <button class="btn" onClick={() => { setMenu(null); send({ kind: 'pass' }, { ahead: 'turn', fromBar: off }); }} data-testid="pass-turn">Pass until end of turn</button>
           </div>
         </Sheet>

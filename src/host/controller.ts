@@ -63,11 +63,13 @@ function push(g: Game, c: LoggedChoice): Game | Refusal {
 
 const COMBAT_STEPS = ['beginCombat', 'attackers', 'blockers', 'firstStrikeDamage', 'damage', 'endCombat'];
 
+/** Whether this turn's combat is still to come or under way: up to and including the end of combat step. */
+export const combatAhead = (s: GameState): boolean => ['untap', 'upkeep', 'draw', 'main1', ...COMBAT_STEPS].includes(s.step);
+
 /** Whether an announcement still holds: until the turn ends, or until combat this turn is over. */
 export function stillPassing(s: GameState, a: PassAhead | undefined): boolean {
   if (!a || s.turn !== a.turn) return false;
-  if (a.until === 'turn') return true;
-  return ['upkeep', 'draw', 'main1', ...COMBAT_STEPS].includes(s.step);
+  return a.until === 'turn' || combatAhead(s);
 }
 
 /**
@@ -131,6 +133,8 @@ export function passAhead(g: Game, until: PassAhead['until']): Game | Refusal {
   const s = current(g);
   const d = s.decision;
   if (d?.kind !== 'priority') return { refused: 'Only with priority' };
+  // Once combat is over, "this combat" would cover nothing beyond this pass.
+  if (until === 'combat' && !combatAhead(s)) return { refused: 'Combat is over this turn' };
   return submit({ ...g, ahead: { ...g.ahead, [d.player]: { until, turn: s.turn, stack: [...s.zones.stack] } } }, { kind: 'pass' });
 }
 
