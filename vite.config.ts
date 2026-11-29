@@ -25,7 +25,7 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any', // portrait and landscape both have a layout
         background_color: '#07100c',
         theme_color: '#07100c',
         icons: [
