@@ -108,8 +108,8 @@ describe('the controller', () => {
     let g = ok(submit(ok(submit(newGame(setup(), 3), { kind: 'keep' })), { kind: 'keep' }));
     const before = current(g);
     const land = legalActions(before).find((c) => c.kind === 'play')!;
-    g = ok(submit(g, land)); // main 1 then passes by itself, up to the attack declaration
-    g = ok(submit(g, { kind: 'attack', attackers: [] }));
+    g = ok(submit(g, land));
+    g = ok(submit(g, { kind: 'pass' })); // on to the attack declaration
     const after = current(g);
     g = undo(g);
     expect(current(g).zones.battlefield).toHaveLength(1);

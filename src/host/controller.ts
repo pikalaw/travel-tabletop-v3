@@ -61,19 +61,6 @@ function push(g: Game, c: LoggedChoice): Game | Refusal {
   return { ...g, record: { ...g.record, choices: [...g.record.choices, c] }, states: [...g.states, next] };
 }
 
-/**
- * Nothing to do in your own main phase (PRD, "Players and the shared device"): with an empty stack
- * and Pass your only legal move (no land to play, nothing to cast or activate), the stop is passed
- * for you. It reads your hand, unlike the fixed windows, but reveals nothing: the device is yours,
- * and the other player learns only what your tapping Pass would have told them. Everywhere else the
- * windows stay fixed, so a window opening says nothing about anyone's hand; a player who wants
- * fewer taps passes ahead, out loud.
- */
-function nothingToDo(s: GameState, p: PlayerId): boolean {
-  if ((s.step !== 'main1' && s.step !== 'main2') || s.active !== p || s.zones.stack.length) return false;
-  return legalActions(s).every((c) => c.kind === 'pass');
-}
-
 const COMBAT_STEPS = ['beginCombat', 'attackers', 'blockers', 'firstStrikeDamage', 'damage', 'endCombat'];
 
 /** Whether an announcement still holds: until the turn ends, or until combat this turn is over. */
@@ -103,7 +90,7 @@ function autoPass(g: Game): Game {
     const d = s.decision;
     if (!d || d.kind !== 'priority') return g;
     g = endIfAnswered(g, d.player);
-    if (stopsHere(s, d.player) && !stillPassing(s, g.ahead?.[d.player]) && !nothingToDo(s, d.player)) return g;
+    if (stopsHere(s, d.player) && !stillPassing(s, g.ahead?.[d.player])) return g;
     const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true });
     if ('refused' in next) throw new Error(`the engine refused an automatic pass: ${next.refused}`);
     g = next;
@@ -111,11 +98,10 @@ function autoPass(g: Game): Game {
 }
 
 /**
- * A window with nothing to do that only leads to the same player's next question: after attackers
- * are declared, a defender with no instant, flash card or ability to use would tap Pass only to
- * reach their blocks. The window still opens (so the hand-off bar looks the same to the other
- * player, whatever the defender holds); once its player has the device and has looked, it's
- * passed for them. Returns the game unchanged when that doesn't apply.
+ * Principle 4 (PRD, "Players and the shared device"): a window with nothing to do, for a player who
+ * has looked, passes when it leads straight to that player's own next question, such as a defender
+ * with no instant going on to their blocks. It never passes toward the other player. Called only by
+ * the session, for a player who has looked. Returns the game unchanged when that doesn't apply.
  */
 export function passEmptyWindow(g: Game): Game {
   const d = current(g).decision;

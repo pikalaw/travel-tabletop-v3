@@ -3,7 +3,7 @@
  * engine or a cast in progress is asking, and the footer (PRD, "Playing"). Every gesture is an
  * intent; only an answer the engine accepts changes the game.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { characteristics } from '../engine/characteristics';
 import { proposedSplit } from '../engine/combat';
 import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNotCast } from '../engine/engine';
@@ -40,7 +40,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const shown = visibleHand(session) === me;
   // The board faces whoever must act: during a hand-off it turns to them at once (blinded, no hand
   // showing), so the bottom half, the footer and the acting player are always the same colour.
-  const bottom = off && actor ? actor : me;
+  // During a playback (a shared moment) it keeps the side it had, and turns when the playback ends.
+  const liveBottom = off && actor ? actor : me;
 
   const [intent, setIntent] = useState<Intent | null>(null);
   const [picking, setPicking] = useState<Target[]>([]);
@@ -79,7 +80,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const seen = useRef(states.length);
   // Playback starts paused on its first step: › steps, » runs the rest, ✕ or the player's next move ends it.
   const [play, setPlay] = useState<{ beats: Beat[]; k: number; auto: boolean } | null>(null);
-  useEffect(() => {
+  // A layout effect, so the playback starts before the board is drawn: no frame shows the hand-off first.
+  useLayoutEffect(() => {
     const before = seen.current;
     seen.current = states.length;
     if (states.length <= before) { setPlay(null); return; } // undo, or nothing new
@@ -107,6 +109,11 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const beat = play?.beats[play.k];
   playedAt.current = beat ? beat.at : null;
+  // New steps not yet picked up by the playback effect: hold the board's side until it starts.
+  const pending = states.length > seen.current;
+  const shownBottom = useRef(liveBottom);
+  const bottom = beat || pending ? shownBottom.current : liveBottom;
+  shownBottom.current = bottom;
   const controls: Controls = {
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),
     auto: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1, auto: true } : p)),
@@ -259,7 +266,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     },
     onPlayer: (p: PlayerId) => onPick(p),
     onPile: (p: PlayerId, which: 'graveyard' | 'exile') => setPile({ p, pile: which }),
-    onHandChip: () => (off && actor === me ? takeLook() : setFolded((f) => !f)),
+    onHandChip: () => (beat ? setPlay(null) : off && actor === me ? takeLook() : setFolded((f) => !f)),
     onDrop: (id: ObjectId, at: Target | null) => {
       if (!priorityHere || !actor) return;
       const o = s.objects[id]!;
@@ -295,13 +302,15 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   // ----- the prompt panel
   const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick };
   // While playback shows what just happened, the prompt says so: the question waits until it ends.
-  const prompt = off || !d ? null
-    : beat ? (
+  // A playback is shared (principle 2): both players watch, and it says who looks next.
+  const lookTo = d?.kind === 'attackers' ? 'declare attackers' : d?.kind === 'blockers' ? 'declare blockers' : d?.kind === 'priority' ? 'act' : 'answer';
+  const prompt = beat ? (
       <div class="prompt" data-testid="playback-prompt">
         <p>{beat.lines[0] ?? `${beat.title} resolves`}{play!.beats.length > 1 ? ` (${play!.k + 1} of ${play!.beats.length})` : ''}.</p>
-        <p class="dim">Tap ✕ above, or the board, to go on{actor ? ` and ${d.kind === 'attackers' ? 'declare attackers' : d.kind === 'blockers' ? 'declare blockers' : 'answer'}` : ''}.</p>
+        <p class="dim">Tap ✕ above, or the board, to go on{actor ? `; then ${playerName(s, actor)} looks to ${lookTo}` : ''}.</p>
       </div>
     )
+    : off || !d ? null
     : intent && need && actor ? <IntentPrompt {...{ s, actor, intent, need, setIntent, picking, setPicking, pickTarget, pickCost, modes, setModes, x, setX, preview, plainPayment: straightOn, send, confirm: toChoice(intent) }} />
     : <DecisionPrompt s={s} d={d} a={answering} send={send} />;
 
@@ -327,7 +336,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
   const footer = (
-    <Footer s={s} handoffTo={off ? actor : null} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
+    <Footer s={s} handoffTo={off ? actor : null} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );

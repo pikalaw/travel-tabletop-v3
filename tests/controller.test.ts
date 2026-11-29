@@ -72,17 +72,21 @@ describe('the controller', () => {
     expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
   });
 
-  it('passes your own main phase when Pass is your only legal move', () => {
-    // p1 plays the Mountain and casts the goblin; with nothing left to do, main 1 and main 2 pass by themselves.
+  it('stops in your own main phase even with nothing to do: only a player who has looked is passed for', () => {
+    // p1 plays the Mountain and casts the goblin; the goblin resolves and main 1 still stops for p1
+    // (principle 3: the controller reads no hand). Once p1 has looked, it passes to their attack declaration.
     let g = atMain();
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'play')!));
     g = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'cast')!));
     g = ok(submit(g, { kind: 'pass' })); // p2's window over the goblin
-    // Main 1 passes by itself; the attack declaration is still asked, even with nothing able to attack.
+    expect(current(g).step).toBe('main1');
+    expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
+    g = passEmptyWindow(g);
     expect(current(g).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    // Main 2 leads to p2's end-step window, so it is not passed for p1 (principle 4).
     g = ok(submit(g, { kind: 'attack', attackers: [] }));
-    expect(current(g).step).toBe('end');
-    expect(current(g).decision).toEqual({ kind: 'priority', player: 'p2' });
+    expect(current(g).step).toBe('main2');
+    expect(passEmptyWindow(g)).toBe(g);
   });
 });
 

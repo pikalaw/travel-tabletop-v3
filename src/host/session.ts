@@ -5,12 +5,13 @@
  * the right player taps Look.
  *
  * The board faces the player whose turn it is and flips at each turn change, blinded. A player who
- * taps Look to act gets the board for as long as they act; then it flips back to the active player,
- * blinded again, since the other player may still be holding the phone. A one-tap Pass from the
- * hand-off bar changes nothing.
+ * taps Look gets the board for as long as they alone are asked (PRD, principle 2): anything both
+ * players watch blinds it again: a hand-off, a pass from the hand-off bar, a playback of what just
+ * happened (host/moments.ts), a new turn. Visiting players hand back to the active player's side.
  */
 import type { Choice, ObjectId, PlayerId, Refusal } from '../engine/types';
 import { current, passAhead, passEmptyWindow, redo, resign, submit, undo, type Game, type PassAhead } from './controller';
+import { sharedMoment } from './moments';
 
 export interface Session {
   game: Game;
@@ -24,8 +25,8 @@ export interface Session {
 
 /**
  * Cards new in a player's hand: arrived since the device last left them (a draw, a bounce, a
- * search). The mark lasts while they hold the device and clears once it has gone to the other
- * player and come back; a one-tap Pass from the hand-off bar doesn't count. None during mulligans.
+ * search). The mark lasts while they hold the device unblinded, and clears once they have been
+ * blinded and looked again. None during mulligans.
  */
 export function newInHand(x: Session, p: PlayerId): Set<ObjectId> {
   const s = current(x.game);
@@ -53,7 +54,7 @@ export const handingOff = (x: Session): boolean => {
 export const visibleHand = (x: Session): PlayerId | null => (x.revealed && !handingOff(x) ? x.facing : null);
 
 export function startSession(game: Game): Session {
-  return settle({ game, facing: current(game).active, revealed: false }, -1, null);
+  return { game, facing: current(game).active, revealed: false };
 }
 
 /** The acting player takes the device and unblinds. */
@@ -61,14 +62,19 @@ export function look(x: Session): Session {
   const p = acting(x);
   if (!p) return x;
   const shown = remember(x, { ...x, facing: p, revealed: true });
-  // A window with nothing to do before the same player's next question passes now (controller.ts).
-  const g = passEmptyWindow(shown.game);
-  return g === shown.game ? shown : settle({ ...shown, game: g }, current(shown.game).turn, p);
+  return remember(shown, shorten(shown, p));
+}
+
+/** Principle 4: for a player who has looked, a window with nothing to do before their own next question passes (controller.ts). */
+function shorten(x: Session, p: PlayerId): Session {
+  if (!x.revealed || x.facing !== p || acting(x) !== p) return x;
+  const g = passEmptyWindow(x.game);
+  return g === x.game ? x : settle({ ...x, game: g }, x.game, p);
 }
 
 /**
- * Answers the decision. From the hand-off bar (`fromBar`), only a pass, and nothing flips; else the
- * facing player answers their own decision.
+ * Answers the decision. From the hand-off bar (`fromBar`), only a pass, and the board stays blinded;
+ * else the facing player answers their own decision.
  */
 export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ahead?: PassAhead['until'] } = {}): Session | Refusal {
   const p = acting(x);
@@ -76,10 +82,10 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
   if (!p) return { refused: 'Nothing to decide' };
   if (fromBar && choice.kind !== 'pass') return { refused: 'Only a pass can be made without looking' };
   if (!fromBar && handingOff(x)) return { refused: 'Tap Look first' };
-  const before = current(x.game).turn;
   const g = opts.ahead && choice.kind === 'pass' ? passAhead(x.game, opts.ahead) : submit(x.game, choice);
   if ('refused' in g) return g;
-  return remember(x, settle({ ...x, game: g }, before, fromBar ? null : p));
+  const after = settle({ ...x, game: g }, x.game, fromBar ? null : p);
+  return remember(x, fromBar ? after : shorten(after, p));
 }
 
 /** The player holding the device resigns. */
@@ -88,19 +94,27 @@ export function resignGame(x: Session, p: PlayerId): Session | Refusal {
   return 'refused' in g ? g : { ...x, game: g };
 }
 
-/** After a change: a new turn faces the active player, blinded; a visitor who finished acting hands back. */
-function settle(x: Session, turnBefore: number, by: PlayerId | null): Session {
+/**
+ * After a change (principle 2): the hand stays shown only for `by`, a player who looked and acted,
+ * when they alone are asked next and nothing happened that both players watch. Otherwise the board
+ * blinds; at a new turn, or when a visiting player is done, it turns to the active player's side.
+ */
+function settle(x: Session, before: Game, by: PlayerId | null): Session {
   const s = current(x.game);
-  if (s.turn !== turnBefore && turnBefore >= 0 && s.turn > 0) return { ...x, facing: s.active, revealed: false };
-  if (by && by !== s.active && acting(x) !== by && s.turn > 0) return { ...x, facing: s.active, revealed: false };
-  return x;
+  const newTurn = s.turn > 0 && s.turn !== current(before).turn;
+  const shared = newTurn || sharedMoment(x.game.states, before.states.length - 1, x.game.states.length - 1);
+  if (by && x.revealed && x.facing === by && acting(x) === by && !shared) return x;
+  const handBack = newTurn || (by !== null && by !== s.active && acting(x) !== by && s.turn > 0);
+  return { ...x, facing: handBack ? s.active : x.facing, revealed: false };
 }
 
+/** Undo and redo keep the hand shown only for the player who looked and is asked again (no new step plays back on undo). */
+const holder = (x: Session): PlayerId | null => (handingOff(x) ? null : x.facing);
+
 export function undoLast(x: Session): Session {
-  return remember(x, settle({ ...x, game: undo(x.game) }, -1, null));
+  return remember(x, settle({ ...x, game: undo(x.game) }, x.game, holder(x)));
 }
 
 export function redoLast(x: Session): Session {
-  const before = current(x.game).turn;
-  return remember(x, settle({ ...x, game: redo(x.game) }, before, null));
+  return remember(x, settle({ ...x, game: redo(x.game) }, x.game, holder(x)));
 }

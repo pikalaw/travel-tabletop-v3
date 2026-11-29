@@ -51,7 +51,7 @@ describe('the device session', () => {
     expect(visibleHand(look(x))).toBe('p1');
   });
 
-  it('a pass from the hand-off bar flips nothing, and the hand shows again', () => {
+  it('a pass from the hand-off bar keeps the board blinded: the next player looks again', () => {
     let x = look(atMain());
     const s = current(x.game);
     const land = legalActions(s).find((c) => c.kind === 'play')!;
@@ -63,11 +63,15 @@ describe('the device session', () => {
     expect(visibleHand(x)).toBeNull();
     expect('refused' in choose(x, { kind: 'pass' })).toBe(true); // p2 must Look, or pass from the bar
     x = ok(choose(x, { kind: 'pass' }, { fromBar: true }));
-    // The goblin resolves; with nothing left to do, p1's main phase passes by itself, up to p1's
-    // attack declaration. Nothing flipped: the board still faces p1, unblinded.
-    expect(current(x.game).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    // The goblin resolves (a shared moment): the board faces p1, blinded, and p1 looks again.
+    expect(current(x.game).decision).toEqual({ kind: 'priority', player: 'p1' });
     expect(x.facing).toBe('p1');
-    expect(x.revealed).toBe(true);
+    expect(x.revealed).toBe(false);
+    expect(handingOff(x)).toBe(true);
+    // Looking, with nothing left to do in main 1, goes straight to p1's attack declaration (principle 4).
+    x = look(x);
+    expect(current(x.game).decision).toEqual({ kind: 'attackers', player: 'p1' });
+    expect(visibleHand(x)).toBe('p1');
   });
 
   it('after the other player looks and acts, the board flips back blinded', () => {

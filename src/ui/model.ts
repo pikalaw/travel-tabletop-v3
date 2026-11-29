@@ -9,6 +9,7 @@ import { tapForMana, usableFromExile } from '../engine/engine';
 import type { Restriction } from '../engine/abilities';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
+import { watched } from '../host/moments';
 
 export const imageOf = (s: GameState, id: ObjectId): string => cardImage(s.objects[id]!.card);
 
@@ -300,8 +301,6 @@ export function changes(a: GameState, b: GameState): Map<Target, Pulse> {
   return out;
 }
 
-const RESOLVES = / resolves$| does nothing: /;
-
 /** A restriction in words, for the full view and playback ("can't block", "can't be blocked by some creatures"). */
 export function restrictionWords(r: Restriction): string {
   const some = (f: object) => (Object.keys(f).length ? ' some creatures' : '');
@@ -323,13 +322,11 @@ export function beats(states: readonly GameState[], from: number, to: number): B
   const out: Beat[] = [];
   for (let i = from + 1; i <= to; i++) {
     const a = states[i - 1]!, b = states[i]!;
-    const fresh = b.events.slice(a.events.length).map((e) => e.text);
-    const resolved = fresh.find((t) => RESOLVES.test(t));
+    const w = watched(a, b); // the same test the session blinds on (host/moments.ts)
+    if (!w) continue;
+    const { resolved } = w;
     const top = a.zones.stack[a.zones.stack.length - 1];
-    // Damage dealt without anything resolving is combat damage (the only other kind comes from a resolution).
-    const combat = !resolved && fresh.some((t) => / deals \d+ damage to /.test(t));
-    if (!resolved && !combat) continue;
-    const lines = fresh.filter((t) => !RESOLVES.test(t)).slice(0, 4);
+    const lines = w.lines.slice(0, 4);
     if (resolved && top && a.objects[top]) {
       const o = a.objects[top]!;
       const ab = o.ability;

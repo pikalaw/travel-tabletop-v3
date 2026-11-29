@@ -119,6 +119,9 @@ test('a cast paid with lands goes straight on the stack, and Undo on the hand-of
   await expect(page.getByTestId('stack-1')).toContainText(name!);
   await expect(page.getByTestId('handoff').getByTestId('menu')).toBeVisible(); // the menu is on every footer
   await page.getByTestId('bar-undo').click();
+  // The hand-off was shared (principle 2): the board stays blinded until Lawrence looks again.
+  await expect(page.getByTestId('handoff')).toContainText('Lawrence to act');
+  await page.getByTestId('look').click();
   await expect(page.getByTestId('handoff')).toHaveCount(0);
   await expect(page.locator('.hand .card')).toHaveCount(hand);
 });

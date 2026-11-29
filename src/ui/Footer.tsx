@@ -29,6 +29,8 @@ export interface FooterProps {
   s: GameState;
   /** Whose decision the device is being handed to, during a hand-off. */
   handoffTo: PlayerId | null;
+  /** During a playback, what both players are watching: the footer is shared (principle 7). */
+  watching?: string;
   /** A cast or activation is in progress: its prompt has the buttons. */
   casting: boolean;
   canUndo: boolean;
@@ -47,6 +49,8 @@ export function Footer(f: FooterProps) {
   const { s } = f;
   const d = s.decision;
   const menu = <button class="btn" onClick={f.onMenu} aria-label="Menu" data-tip="The log, redo, hide your hand, resign, or leave the game." data-testid="menu">☰</button>;
+  // The game ended during a playback: the result shows once both have watched it.
+  if (!d && f.watching) return <div class="foot shared" data-testid="shared-foot"><span class="say"><b>Both</b>: watch {f.watching}</span>{menu}</div>;
   if (!d) {
     const r = s.result;
     return (
@@ -65,6 +69,15 @@ export function Footer(f: FooterProps) {
   const undoClass = `btn ${undoOther ? `undo-other ${undoOther.player}` : ''}`;
   const priority = d.kind === 'priority';
   const aheadTip = 'Pass this combat, or until end of turn, out loud: both players see it. It ends if the other player plays something.';
+  if (f.watching) {
+    return (
+      <div class="foot shared" data-testid="shared-foot">
+        <span class="say"><b>Both</b>: watch {f.watching}</span>
+        {menu}
+        {f.canUndo && <button class={undoClass} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision. Taking back the other player's asks first." data-testid="bar-undo">{undoLabel}</button>}
+      </div>
+    );
+  }
   if (f.handoffTo) {
     return (
       <div class={`foot handoff ${f.handoffTo}`} data-testid="handoff">
@@ -72,7 +85,7 @@ export function Footer(f: FooterProps) {
         {menu}
         {f.canUndo && <button class={undoClass} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision. Taking back the other player's asks first." data-testid="bar-undo">{undoLabel}</button>}
         {priority && <button class="btn" onClick={f.onPassAhead} data-tip={aheadTip} data-testid="bar-pass-ahead">»</button>}
-        {priority && <button class="btn" onClick={() => f.onPass(true)} data-tip="Pass without showing your hand. Nothing flips." aria-label="Pass" data-testid="bar-pass">›</button>}
+        {priority && <button class="btn" onClick={() => f.onPass(true)} data-tip="Pass without showing your hand." aria-label="Pass" data-testid="bar-pass">›</button>}
         <button class="btn primary" onClick={f.onLook} aria-label="Look" data-tip="Look: take the phone and show your hand, to act." data-testid="look"><EyeIcon /></button>
       </div>
     );

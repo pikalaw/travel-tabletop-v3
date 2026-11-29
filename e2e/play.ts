@@ -58,6 +58,9 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
     if (await vis('beat-end')) {
       // While playback shows what happened, the prompt asks nothing; a tap on the board ends it, and opens nothing.
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
+      // A playback is shared: both hands are blinded and the footer is neither player's.
+      await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a playback').toHaveCount(0);
+      await expect(page.getByTestId('shared-foot')).toBeVisible();
       const card = page.locator('.field .card').first();
       if (rnd(2) && (await card.count())) {
         await card.click({ position: await tapPoint(card) });
