@@ -77,7 +77,7 @@ test('holding a button shows its tip; lifting hides it, and the button is not pr
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
   await page.waitForTimeout(700);
-  await expect(page.getByTestId('tip')).toHaveText('Take the phone and show your hand, to act.');
+  await expect(page.getByTestId('tip')).toHaveText('Look: take the phone and show your hand, to act.');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
   await expect(page.getByTestId('tip')).toHaveCount(0);

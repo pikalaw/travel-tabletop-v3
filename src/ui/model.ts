@@ -5,7 +5,7 @@
  */
 import { pool } from '../cards/pool';
 import { characteristics, summoningSick } from '../engine/characteristics';
-import { tapForMana, usableFromExile } from '../engine/engine';
+import { blockCandidates, tapForMana, usableFromExile } from '../engine/engine';
 import type { Restriction } from '../engine/abilities';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
@@ -200,8 +200,9 @@ export function passMeaning(s: GameState): string {
     const name = stackItems(s)[0]!.name;
     return s.passes === 1 ? `${name} resolves` : `${playerName(s, other(s.priority!))} may respond to ${name}`;
   }
+  // Who could block is public (tapped, flying), so the label can say when nothing can.
   const next: Partial<Record<Step, string>> = {
-    main1: s.priority === s.active ? 'go to combat' : 'next step', attackers: 'go to blocks', blockers: 'combat damage',
+    main1: s.priority === s.active ? 'go to combat' : 'next step', attackers: blockCandidates(s).length ? 'go to blocks' : 'nothing can block', blockers: 'combat damage',
     main2: 'end the turn', end: 'next turn',
   };
   return next[s.step] ?? 'next step';

@@ -10,6 +10,16 @@ export async function hold(page: Page, l: ReturnType<Page['locator']>) {
   await page.mouse.up();
 }
 
+/**
+ * Where to tap a card: its left strip, the part a fanned hand leaves showing; or, on the field,
+ * its centre, the only point a tapped (turned) card is sure to cover.
+ */
+export async function tapPoint(l: ReturnType<Page['locator']>) {
+  const b = (await l.boundingBox())!;
+  const onField = await l.evaluate((e) => !!e.closest('.field'));
+  return onField ? { x: b.width / 2, y: b.height / 2 } : { x: 8, y: Math.min(30, b.height / 2) };
+}
+
 export async function newGame(page: Page, seed: number, p1: string[], p2: string[]) {
   await page.goto(`./?seed=${seed}`);
   await page.evaluate(() => localStorage.clear());
@@ -24,8 +34,11 @@ export async function newGame(page: Page, seed: number, p1: string[], p2: string
   await page.getByTestId('play-first').click();
 }
 
-/** Taps through `steps` screens at random; fails on a page error or a hand shown during a hand-off. */
-export async function playRandomly(page: Page, seed: number, steps: number) {
+/**
+ * Taps through `steps` screens at random; fails on a page error or a hand shown during a hand-off.
+ * An `eager` player always looks rather than passing from the bar, and usually plays what it can.
+ */
+export async function playRandomly(page: Page, seed: number, steps: number, eager = false) {
   let r = seed;
   const rnd = (n: number) => { r = (r * 1103515245 + 12345) % 2147483648; return r % n; };
   const vis = (id: string) => page.getByTestId(id).first().isVisible();
@@ -36,7 +49,7 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
     const n = await l.count();
     if (!n) return false;
     const el = l.nth(rnd(n));
-    await ((await el.evaluate((e) => e.classList.contains('card'))) ? el.click({ position: { x: 8, y: 30 } }) : el.click());
+    await ((await el.evaluate((e) => e.classList.contains('card'))) ? el.click({ position: await tapPoint(el) }) : el.click());
     return true;
   };
   let stuck = 0;
@@ -47,7 +60,7 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
       const card = page.locator('.field .card').first();
       if (rnd(2) && (await card.count())) {
-        await card.click({ position: { x: 8, y: 30 } });
+        await card.click({ position: await tapPoint(card) });
         await expect(page.getByTestId('card-view'), 'a tap never opens the full view').toHaveCount(0);
         await expect(page.getByTestId('beat-end')).toHaveCount(0);
       } else await page.getByTestId('beat-end').click(); // end the playback
@@ -56,7 +69,7 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
     if (await vis('handoff')) {
       await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a hand-off').toHaveCount(0);
       await expect(page.locator('.prompt'), 'no prompt shows during a hand-off').toHaveCount(0);
-      if ((await vis('bar-pass')) && rnd(3) > 0) await page.getByTestId('bar-pass').click(); else await page.getByTestId('look').click();
+      if (!eager && (await vis('bar-pass')) && rnd(3) > 0) await page.getByTestId('bar-pass').click(); else await page.getByTestId('look').click();
       continue;
     }
     if (await vis('card-view')) { await page.getByTestId('close-view').click(); continue; }
@@ -104,7 +117,7 @@ export async function playRandomly(page: Page, seed: number, steps: number) {
     }
     if (await vis('pass')) {
       const can = page.locator('.hand .card.can, .field .card.glow');
-      if (rnd(3) && (await can.count())) {
+      if ((eager ? rnd(4) : rnd(3)) && (await can.count())) {
         await hold(page, can.nth(rnd(await can.count())));
         if (!(await vis('card-view'))) continue;
         if (!(await any('[data-testid^=action-]:enabled'))) await page.getByTestId('close-view').click();

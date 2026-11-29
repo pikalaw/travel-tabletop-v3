@@ -4,7 +4,7 @@
  * casting, attacking, blocking, answering every prompt, passing from the hand-off bar or looking.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, newGame, playRandomly } from './play';
+import { hold, newGame, playRandomly, tapPoint } from './play';
 
 
 test('a hand-off shows the public board, and Look shows only the acting hand', async ({ page }) => {
@@ -78,7 +78,7 @@ for (const [seed, packets] of [[11, BEGINNER_BOX], [12, BEGINNER_BOX], [13, JUMP
 test('a cast paid with lands goes straight on the stack, and Undo on the hand-off bar takes it back', async ({ page }) => {
   await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
   const vis = (id: string) => page.getByTestId(id).first().isVisible();
-  const tapCard = (l: ReturnType<Page['locator']>) => l.click({ position: { x: 8, y: 30 } });
+  const tapCard = async (l: ReturnType<Page['locator']>) => l.click({ position: await tapPoint(l) });
   /** Lawrence's first hand card that Cast works on now, or null; lands get played on the way. */
   const findCast = async (): Promise<string | null> => {
     for (const card of await page.locator('.hand .card.can').all()) {
@@ -219,7 +219,7 @@ test("declaring attackers: a tap on a creature that can't attack says why, and n
   // Play on until someone declares attackers with a creature of the other player's in play.
   for (let i = 0; i < 300; i++) {
     if (await page.getByTestId('attack').isVisible() && await page.locator('.half.opp .field .card').count()) break;
-    await playRandomly(page, 19 + i, 1);
+    await playRandomly(page, 19 + i, 1, true);
   }
   await expect(page.getByTestId('attack')).toBeVisible();
   const theirs = page.locator('.half.opp .field .card').first();

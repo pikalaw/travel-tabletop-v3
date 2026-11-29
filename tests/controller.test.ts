@@ -79,7 +79,7 @@ describe('the controller', () => {
   });
 });
 
-describe('a window with nothing to do before the same player\'s next question', () => {
+describe('a window with nothing to do', () => {
   const attacked = (p2: string[], hand2: string[] = []) => {
     const { s, ids } = board({ p1: ['Capital Guard'], p2, hand2 });
     let g: Game = { record: { setup: s.setup, seed: 0, choices: [] }, states: [s], redo: [] };
@@ -93,6 +93,13 @@ describe('a window with nothing to do before the same player\'s next question', 
     const after = passEmptyWindow(g);
     expect(current(after).decision).toMatchObject({ kind: 'blockers', player: 'p2' });
     expect(after.record.choices.at(-1)).toMatchObject({ choice: { kind: 'pass' }, player: 'p2', auto: true });
+  });
+
+  it('passes too when the next question is the other player\'s: a defender who can\'t block hands back to the attacker', () => {
+    const g = attacked(['Mountain']);
+    const after = passEmptyWindow(g);
+    expect(current(after).step).toBe('blockers');
+    expect(current(after).decision).toEqual({ kind: 'priority', player: 'p1' });
   });
 
   it('stays when the defender has something they could do', () => {

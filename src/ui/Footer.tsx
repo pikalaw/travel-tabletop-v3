@@ -15,6 +15,13 @@ const UndoIcon = () => (
   </svg>
 );
 
+/** The look icon: an eye. */
+const EyeIcon = () => (
+  <svg class="icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
 /** Words for a decision Undo would take back: "Undo Claire's block". */
 const UNDO_WORDS: Partial<Record<Choice['kind'], string>> = { cast: 'cast', play: 'land', activate: 'ability', attack: 'attack', block: 'block', pass: 'pass', keep: 'keep', mulligan: 'mulligan', targets: 'targets', order: 'order', discard: 'discard' };
 
@@ -66,7 +73,7 @@ export function Footer(f: FooterProps) {
         {f.canUndo && <button class={undoClass} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision. Taking back the other player's asks first." data-testid="bar-undo">{undoLabel}</button>}
         {priority && <button class="btn" onClick={f.onPassAhead} data-tip={aheadTip} data-testid="bar-pass-ahead">»</button>}
         {priority && <button class="btn" onClick={() => f.onPass(true)} data-tip="Pass without showing your hand. Nothing flips." aria-label="Pass" data-testid="bar-pass">›</button>}
-        <button class="btn primary" onClick={f.onLook} data-tip="Take the phone and show your hand, to act." data-testid="look">Look</button>
+        <button class="btn primary" onClick={f.onLook} aria-label="Look" data-tip="Look: take the phone and show your hand, to act." data-testid="look"><EyeIcon /></button>
       </div>
     );
   }

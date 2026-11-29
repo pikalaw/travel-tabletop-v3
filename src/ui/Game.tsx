@@ -283,7 +283,10 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     let i = g.record.choices.length - 1;
     while (i >= 0 && (g.record.choices[i]!.auto || g.record.choices[i]!.player !== actor)) i--;
     setSince(i >= 0 ? g.states[i + 1]!.events.length : null);
-    onChange(look(session));
+    const next = look(session);
+    // Nothing to do, and the next question is the other player's: say why the device hands back.
+    if (acting(next) !== actor) setToast(`${playerName(current(g), actor)} has nothing to do here and passes.`);
+    onChange(next);
   }
 
   // ----- undo, with confirmation when it takes back the other player's decision
