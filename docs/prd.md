@@ -213,7 +213,7 @@ Example breakdown, shown on a tap: "Sokka 4/6 = 2/4 printed + 1/1 counter + 1/1 
 
 ## Board layout
 
-The battlefields get the full width of the screen. Nothing is dropped on a pile any more, so the graveyards, exiles and libraries shrink to icons. Lands, which nobody taps by hand, shrink to a thin strip. Both orientations are required. Portrait comes first and is specified here; landscape, for phones and tablets, follows in a later milestone and gets its own layout then. From the top of a phone held upright:
+The battlefields get the full width of the screen. Nothing is dropped on a pile any more, so the graveyards, exiles and libraries shrink to icons. Lands, which nobody taps by hand, shrink to a thin strip. Both orientations are supported: portrait is specified first, and landscape, for tablets and phones turned sideways, after the table (see Landscape). From the top of a phone held upright:
 
 | Band                   | What it shows                                                                                                                                                                                                                                                                                                                                                           |
 |------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -226,6 +226,15 @@ The battlefields get the full width of the screen. Nothing is dropped on a pile 
 | Your stats bar         | As the opponent's                                                                                                                                                                                                                                                                                                                                                       |
 | Your hand              | Folded away while blinded or during a hand-off; castable cards glow gold, the rest are dimmed                                                                                                                                                                                                                                                                           |
 | Footer                 | The priority and prompt bar: what passing does ("Pass: combat damage"), Pass, and during a hand-off the hand-off bar with the menu, Undo, » (pass ahead), Pass and Look. Every footer has the menu (☰), the hand-off bar and the game's end included                                                                                                                    |
+
+**Landscape.** On a screen wider than tall and at least 700 px wide (an iPad held sideways, or a large phone), the board keeps the same parts but takes the left of the screen, and a side column takes the right:
+
+- **The board, on the left.** The opponent's half, your half and your hand, top to bottom, as in portrait. Each half puts its stats bar and lands strip on one line, so the battlefields get the height, and cards grow to fill it (up to about 240 px tall on an iPad). The hand's cards are bigger too, and overlap only when they don't fit.
+- **The side column, on the right** (about a quarter of the width): the centre band at the top (the turn line, or the stack as a list, top item first, each item with its controller, targets and ability text); then the log, docked and always open, newest last, with the lines since the last Look marked; then the prompt; then the footer, its words on one line and its buttons under them. The band is still the drop zone while a card is dragged, and it grows to a large target.
+- **The full view** puts the picture on the left and the text, actions and rulings on the right. Sheets are centred, no wider than a phone's.
+- **Setup** lists the packets in columns across the width, with the game name beside Start.
+
+Turning the device switches layouts at once, mid-game. A tablet held upright keeps the portrait layout, with bigger cards.
 
 **The pile icons** open their sheet on a tap, as v2's pile viewers do. An icon glows when something inside is legal for you to use now (a flashback card in your graveyard, an airbended card in exile). When an effect targets a card in one of them, its sheet opens by itself with the legal choices outlined.
 

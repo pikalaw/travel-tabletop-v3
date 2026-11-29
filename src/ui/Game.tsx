@@ -22,6 +22,7 @@ import { beats, cardImage, playerName, siblings, type Beat } from './model';
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
 import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
 import { CardList, Sheet } from './Sheets';
+import { useLandscape } from './layout';
 
 const EMPTY: Marks = { selectable: new Set(), selected: new Set(), glow: new Set(), paying: new Set(), blocks: new Map(), fresh: new Set(), pulse: new Map() };
 
@@ -63,6 +64,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const [modes, setModes] = useState<number[]>([]);
   const [x, setX] = useState(0);
   const [logOpen, setLogOpen] = useState(false);
+  // Landscape: the log is docked in the side column, with the prompt and the footer under it.
+  const landscape = useLandscape();
   /** Where the log's "since you last acted" lines start, for the player who just looked. */
   const [since, setSince] = useState<number | null>(null);
 
@@ -294,20 +297,25 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   ) : undefined;
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
+  const footer = (
+    <Footer s={s} handoffTo={off ? actor : null} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
+      onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
+      onLook={takeLook} onRematch={onRematch} onExit={onExit} />
+  );
   const pileIds = pile ? s.zones[`${pile.p}.${pile.pile}`] : [];
 
   return (
     <div class="game" data-facing={bottom} style={colorVars(colors)} ref={root}>
-      <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers} {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})} />
+      <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers}
+        {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
+        {...(landscape ? { side: <><LogPanel s={s} since={since} docked />{prompt}{footer}</> } : {})} />
       {turnFlash !== null && turnPlayer(s, turnFlash) && (
         <div class={`turn-flash ${turnPlayer(s, turnFlash)}`} data-testid="turn-flash" aria-live="polite">
           <span>Turn {turnFlash}</span><b>{playerName(s, turnPlayer(s, turnFlash)!)}</b>
         </div>
       )}
-      {prompt}
-      <Footer s={s} handoffTo={off ? actor : null} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
-        onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
-        onLook={takeLook} onRematch={onRematch} onExit={onExit} />
+      {!landscape && prompt}
+      {!landscape && footer}
       {toast && <div class="toast" data-testid="toast" onClick={() => setToast(null)}>{toast}</div>}
       {viewing && viewAt !== null && states[viewAt]?.objects[viewing] && (
         <CardView s={states[viewAt]!} id={viewing} actor={null} siblings={[viewing]} onAction={() => undefined} onNavigate={(id) => view(id, viewAt)} onClose={() => setViewing(null)} />
@@ -321,7 +329,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
       {menu === 'menu' && (
         <Sheet title="Menu" onClose={() => setMenu(null)}>
           <div class="menu">
-            <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>
+            {!landscape && <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>}
             <button class="btn" disabled={!canRedo(session.game)} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
             {d && !off && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}
@@ -351,7 +359,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
           </div>
         </Sheet>
       )}
-      {logOpen && <LogPanel s={s} since={since} onClose={() => setLogOpen(false)} />}
+      {logOpen && !landscape && <LogPanel s={s} since={since} onClose={() => setLogOpen(false)} />}
       {menu === 'undo' && lastManual && (
         <Sheet title="Undo" onClose={() => setMenu(null)}>
           <p>Undo {playerName(s, lastManual.player)}'s {lastManual.choice.kind}?</p>

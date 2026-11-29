@@ -225,10 +225,24 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
   // "You may look at the top card of your library any time" (Hakoda): it sits at the end of the hand, marked, only while the hand shows.
   const top = libraryTopSeen(s, p);
   const ids = [...s.zones[`${p}.hand`], ...(top ? [top] : [])];
-  // Cards overlap just enough to fit the width (80 px each at this height), keeping at least 34 px of each in view.
-  const overlap = ids.length > 1 ? Math.min(46, Math.max(4, (ids.length * 80 - (window.innerWidth - 20)) / (ids.length - 1))) : 0;
+  // Cards overlap just enough to fit the hand's width, keeping at least 34 px of each in view.
+  const row = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ width: window.innerWidth, card: 80 });
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const card = el.querySelector<HTMLElement>('.card')?.offsetWidth ?? 80;
+      setFit((f) => (f.width === el.clientWidth && f.card === card ? f : { width: el.clientWidth, card }));
+    };
+    measure();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, []);
+  const overlap = ids.length > 1 ? Math.min(fit.card - 34, Math.max(4, (ids.length * fit.card - (fit.width - 20)) / (ids.length - 1))) : 0;
   return (
-    <div class={`hand ${p}`} data-testid="hand" onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+    <div class={`hand ${p}`} data-testid="hand" ref={row} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
       {ids.map((id) => {
         const pick = marks.selectable.has(id);
         const cls = ['card', marks.fresh.has(id) ? 'fresh' : '', marks.glow.has(id) ? 'can' : 'no', pick ? 'pickable' : '', marks.selected.has(id) ? 'picked' : '', ghost?.id === id ? 'lifting' : ''].filter(Boolean).join(' ');
@@ -288,10 +302,12 @@ function Arrows({ s, from, root }: { s: GameState; from: ObjectId | null; root: 
   );
 }
 
-export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band }: {
+export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, side }: {
   s: GameState; ahead: Partial<Record<PlayerId, PassAhead>>; bottom: PlayerId; handShown: boolean; handFolded: boolean; marks: Marks; h: BoardHandlers;
   /** Replaces the band's contents (ordering triggers). */
   band?: ComponentChildren;
+  /** Landscape: the rest of the side column under the band (the log, the prompt, the footer). */
+  side?: ComponentChildren;
 }) {
   const top = other(bottom);
   const rings = targetRings(s);
@@ -300,20 +316,35 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
   const root = useRef<HTMLDivElement>(null);
   // Tapping a stack item also points the arrow at its targets.
   const h: BoardHandlers = { ...handlers, onCard: (id) => { if (s.zones.stack.includes(id)) setArrowFrom(id); handlers.onCard(id); } };
+  const opp = (
+    <div class={`half opp ${top}`}>
+      <StatsBar s={s} p={top} mine={false} handHidden marks={marks} rings={rings} h={h} ahead={ahead[top]} />
+      <LandsStrip s={s} p={top} marks={marks} h={h} />
+      <Field s={s} p={top} marks={marks} rings={rings} h={h} />
+    </div>
+  );
+  const bandEl = <Band s={s} lit={lifted} marks={marks} h={h}>{band}</Band>;
+  const me = (
+    <div class={`half me ${bottom}`}>
+      <Field s={s} p={bottom} marks={marks} rings={rings} h={h} />
+      <LandsStrip s={s} p={bottom} marks={marks} h={h} />
+      <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} />
+    </div>
+  );
+  const hand = handShown && !handFolded ? <Hand s={s} p={bottom} marks={marks} h={h} onLift={setLifted} /> : <div class={`hand folded ${bottom}`} data-testid="hand-folded" />;
+  // Landscape: the two halves and the hand on the left; the band and the rest of the side column on the right.
+  if (side) {
+    return (
+      <div class={`board landscape facing-${bottom}`} ref={root}>
+        <div class="main" key={bottom}>{opp}{me}{hand}</div>
+        <div class="side">{bandEl}{side}</div>
+        <Arrows s={s} from={arrowFrom} root={root} />
+      </div>
+    );
+  }
   return (
     <div class={`board facing-${bottom}`} key={bottom} ref={root}>
-      <div class={`half opp ${top}`}>
-        <StatsBar s={s} p={top} mine={false} handHidden marks={marks} rings={rings} h={h} ahead={ahead[top]} />
-        <LandsStrip s={s} p={top} marks={marks} h={h} />
-        <Field s={s} p={top} marks={marks} rings={rings} h={h} />
-      </div>
-      <Band s={s} lit={lifted} marks={marks} h={h}>{band}</Band>
-      <div class={`half me ${bottom}`}>
-        <Field s={s} p={bottom} marks={marks} rings={rings} h={h} />
-        <LandsStrip s={s} p={bottom} marks={marks} h={h} />
-        <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} />
-      </div>
-      {handShown && !handFolded ? <Hand s={s} p={bottom} marks={marks} h={h} onLift={setLifted} /> : <div class={`hand folded ${bottom}`} data-testid="hand-folded" />}
+      {opp}{bandEl}{me}{hand}
       <Arrows s={s} from={arrowFrom} root={root} />
     </div>
   );
