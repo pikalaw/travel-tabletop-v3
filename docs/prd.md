@@ -238,6 +238,8 @@ The battlefields get the full width of the screen. Nothing is dropped on a pile 
 
 Turning the device switches layouts at once, mid-game. A tablet held upright keeps the portrait layout, with bigger cards.
 
+**The device's own bars.** Installed on an iPhone or iPad, the app runs under iOS's status bar and above its home indicator. Every screen keeps clear of both, using the space the device reports for them, so nothing is covered in either orientation; where nothing overlaps (most Android phones), that space is zero.
+
 **The pile icons** open their sheet on a tap, as v2's pile viewers do. An icon glows when something inside is legal for you to use now (a flashback card in your graveyard, an airbended card in exile). When an effect targets a card in one of them, its sheet opens by itself with the legal choices outlined.
 
 **Lands as creatures.** An earthbent land is a creature, so while it is one it sits on the battlefield row with a power/toughness badge, and leaves its strip; it returns to the strip when it's a land again.

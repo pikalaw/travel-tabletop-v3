@@ -33,3 +33,23 @@ for (const seed of [31, 32]) {
     await expect(page.locator('.game')).toHaveJSProperty('scrollLeft', 0);
   });
 }
+
+test("nothing sits under the device's own bars: the status bar on top, the home indicator below", async ({ page }) => {
+  // iOS reports these through env(safe-area-inset-*); every screen reads them as --safe-*.
+  const bars = async () => { await page.addStyleTag({ content: ':root { --safe-top: 24px; --safe-bottom: 20px; }' }); };
+  const clear = async (sel: string) => {
+    const b = (await page.locator(sel).first().boundingBox())!;
+    expect(b.y, `${sel} starts below the status bar`).toBeGreaterThanOrEqual(24);
+    expect(b.y + b.height, `${sel} ends above the home indicator`).toBeLessThanOrEqual(820 - 20 + 0.5);
+  };
+  await page.goto('./');
+  await bars();
+  await clear('.home h1');
+  await page.getByTestId('new-game').click();
+  await clear('.setup-head');
+  await clear('.setup-foot');
+  await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
+  await bars();
+  await clear('.half.opp .stats');
+  await clear('.side .foot');
+});
