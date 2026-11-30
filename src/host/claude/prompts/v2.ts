@@ -33,6 +33,12 @@ export const ANSWERING = `How to answer each kind of question (always with the c
 - attackers: "attackers" lists the ids of your attacking creatures, e.g. {"attackers": ["o12", "o15"]}, or [] for no attack.
 - blockers: "blocks" lists pairs, e.g. {"blocks": [{"blocker": "o20", "attacker": "o31"}]}, or [] for no blocks.
 - discard, bottom: "cards" lists exactly the number of card ids asked for.
+- legend, may, payOrElse, chooseColor, choose, castFree: "option" is the number you take, with "targets" if it lists them. When a choose lets you take several, give "options", e.g. {"options": [1, 3]}.
+- triggerOrder: "order" gives every listed number once, e.g. {"order": [2, 1]}: the first goes on the stack first, so it resolves last.
+- triggerTargets: "targets", one list per target slot.
+- arrange (scry, surveil): "top" lists the ids that stay on top, top card first; the rest go away.
+- pick: "cards" lists the ids you choose, as many as the question says.
+- distribute, damage: "amounts" pairs each id with a number, e.g. {"amounts": [{"id": "o12", "amount": 2}, {"id": "player", "amount": 1}]}, adding up to the total.
 Fill "reasoning" first, before the answer fields, so the answer follows from it; keep it to a sentence or two. You may add "say": a short line to your opponent, in your persona's voice, when you have something worth saying.`;
 
 export const NOTATION = `How the board is written: cards are named with their id in brackets, e.g. "Iguana Parrot [o12]". A creature shows its current power/toughness, keywords, counters, damage marked, and whether it is tapped, summoning sick, attacking or blocking. "Lands" lists your mana sources; untapped ones can pay for spells.`;

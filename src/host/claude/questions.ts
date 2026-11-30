@@ -2,12 +2,11 @@
  * The engine's questions put to Claude, and Claude's answers turned back into choices (v3.5
  * implementation plan, M1 task 2). M1 covers the questions most of a game is made of: priority (play
  * a land, cast or activate with targets, pass), attackers, blockers, mulligans, cards to put on the
- * bottom, discards. Every other kind is answered with a safe default, counted, so games still finish
- * (M2 covers them all). Since M2, a cast or activation is laid out whole: each set of modes and
+ * bottom, discards; M2 covers every other kind (task 3), and a safe default stays for fallbacks. Since M2, a cast or activation is laid out whole: each set of modes and
  * each additional-cost option is its own option, with the range of X, the target slots, and what
  * the cost takes, so Claude answers an action in one call.
  */
-import { activatedOf, attackCandidates, characteristics, blockCandidates, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions, whyNot } from '../../engine/engine';
+import { activatedOf, answer, attackCandidates, characteristics, blockCandidates, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions, whyNot } from '../../engine/engine';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../../engine/types';
 import { nextNeed, type Intent } from '../steps';
 import { cardRef, costText, targetRef } from './view';
@@ -29,7 +28,17 @@ export type Question =
   | { kind: 'mulligan'; options: Option[] }
   | { kind: 'attackers'; candidates: ObjectId[] }
   | { kind: 'blockers'; candidates: { blocker: ObjectId; attackers: ObjectId[] }[] }
-  | { kind: 'cards'; reason: 'discard' | 'bottom'; count: number; from: ObjectId[] };
+  | { kind: 'cards'; reason: 'discard' | 'bottom'; count: number; from: ObjectId[] }
+  /** Numbered options, one taken (legend rule, may, pay-or-else, colour, choose, cast-for-free), or with `many`, up to that many. */
+  | { kind: 'options'; decision: string; head: string; about?: ObjectId[]; options: Option[]; many?: { max: number; exclusive?: (string | null)[] } }
+  /** Claude's triggers that go on the stack together: `triggers[k]` is the engine's index of item k + 1. */
+  | { kind: 'order'; triggers: number[]; items: string[] }
+  | { kind: 'targets'; head: string; slots: TargetSlot[] }
+  /** Scry (`bottom`) or surveil (`graveyard`): which looked-at cards stay on top, in order. */
+  | { kind: 'arrange'; cards: ObjectId[]; to: 'bottom' | 'graveyard' }
+  | { kind: 'pick'; head: string; options: ObjectId[]; shown: ObjectId[]; min: number; max: number; orNone: boolean; maxPower?: number }
+  /** Amounts to give out: counters (distribute), or an attacker's combat damage (`damage`, blockers in order, then the player with trample). */
+  | { kind: 'amounts'; head: string; to: (ObjectId | 'player')[]; total: number; damage?: { proposed: Record<string, number> } };
 
 /** What Claude answers, as its `choose` tool's input. */
 export interface Answer {
@@ -42,6 +51,14 @@ export interface Answer {
   attackers?: string[];
   blocks?: { blocker: string; attacker: string }[];
   cards?: string[];
+  /** For a choose with several options taken: their numbers. */
+  options?: number[];
+  /** Trigger order: the numbers of the listed triggers, the first put on the stack first. */
+  order?: number[];
+  /** Arrange: the ids kept on top, top card first. */
+  top?: string[];
+  /** Distribute or damage: what each id (or "player") gets. */
+  amounts?: { id: string; amount: number }[];
   say?: string;
 }
 
@@ -159,8 +176,48 @@ export function ask(s: GameState): Question | null {
     case 'blockers': return { kind: 'blockers', candidates: blockCandidates(s) };
     case 'discard': return { kind: 'cards', reason: 'discard', count: d.count, from: [...s.zones[`${d.player}.hand`]] };
     case 'bottom': return { kind: 'cards', reason: 'bottom', count: d.count, from: [...s.zones[`${d.player}.hand`]] };
-    default: return null;
+    case 'legend': return { kind: 'options', decision: d.kind, head: `you control more than one legendary permanent named ${d.name}: keep one, the rest go to the graveyard`, options: d.objects.map((id) => ({ label: `Keep ${cardRef(s, id)}`, choice: { kind: 'legend', keep: id } })) };
+    case 'may': return { kind: 'options', decision: d.kind, head: `you may: ${d.text}`, options: [{ label: 'Yes', choice: { kind: 'yes' } }, { label: 'No', choice: { kind: 'no' } }] };
+    case 'payOrElse': {
+      const cost = `${d.cost}${d.waterbend ? `${d.cost ? ' and ' : ''}waterbend ${d.waterbend}` : ''}`;
+      const head = d.reward ? `you may pay ${cost}; if you do: ${d.reward}` : `pay ${cost}, or else: ${d.otherwise ?? 'the effect happens'}`;
+      return { kind: 'options', decision: d.kind, head, options: answerable(s, [{ label: `Pay ${cost}`, choice: { kind: 'yes' } }, { label: "Don't pay", choice: { kind: 'no' } }]) };
+    }
+    case 'chooseColor': return { kind: 'options', decision: d.kind, head: `choose a colour for ${cardRef(s, d.object)}`, options: d.options.map((color) => ({ label: color, choice: { kind: 'color', color } })) };
+    case 'choose': return {
+      kind: 'options', decision: d.kind, head: d.text, ...(d.cards?.length ? { about: d.cards } : {}),
+      options: d.options.map((label, index) => ({ label, choice: d.max !== undefined ? { kind: 'options', indices: [index] } : { kind: 'option', index } })),
+      ...(d.max !== undefined ? { many: { max: d.max, ...(d.exclusive ? { exclusive: d.exclusive } : {}) } } : {}),
+    };
+    case 'castFree': return { kind: 'options', decision: d.kind, head: `you may cast one of these without paying its mana cost${d.exileAfter ? ' (then it is exiled)' : ''}`, options: [{ label: "Don't cast", choice: { kind: 'no' } }, ...d.options.flatMap((id) => freeCastOptions(s, d.player, id))] };
+    case 'triggerOrder': return { kind: 'order', triggers: d.triggers, items: d.triggers.map((i) => { const t = s.pendingTriggers[i]!; return `${t.sourceName}: ${t.ability.text}`; }) };
+    case 'triggerTargets': {
+      const t = s.pendingTriggers[d.trigger]!;
+      return { kind: 'targets', head: `${t.sourceName}: ${t.ability.text}`, slots: triggerTargetOptions(s).map((o) => ({ text: o.text, count: o.count, upTo: o.upTo, legal: o.legal })) };
+    }
+    case 'arrange': return { kind: 'arrange', cards: d.cards, to: d.to };
+    case 'pick': return { kind: 'pick', head: d.text, options: d.options, shown: d.from.filter((id) => !d.options.includes(id)), min: d.min, max: d.max, orNone: !!d.orNone, ...(d.maxPower !== undefined ? { maxPower: d.maxPower } : {}) };
+    case 'distribute': return { kind: 'amounts', head: d.text, to: d.options, total: d.total };
+    case 'damage': {
+      const proposed = proposedSplit(s, s.objects[d.attacker]!);
+      return { kind: 'amounts', head: `assign ${d.power} combat damage from ${cardRef(s, d.attacker)} among the creatures blocking it${d.trample ? ', and the defending player (trample)' : ''}`, to: [...d.blockers, ...(d.trample ? ['player' as const] : [])], total: d.power, damage: { proposed } };
+    }
   }
+}
+
+/** The options the engine would accept as they stand (a payment it can't make is left out). */
+const answerable = (s: GameState, options: Option[]) => options.filter((o) => !('refused' in answer(s, o.choice)));
+
+/** A card that may be cast without paying its mana cost: one option per set of modes, with its target slots (X is 0, no cost to choose). */
+function freeCastOptions(s: GameState, p: PlayerId, id: ObjectId): Option[] {
+  const m = spellOf(s, id)?.modes;
+  const sets = m ? modeSets(m.options.length, m.min, m.max) : [undefined];
+  return sets.flatMap((modes) => {
+    const slots = targetOptions(s, p, { kind: 'cast', object: id, ...(modes ? { modes } : {}), x: 0 });
+    if (slots.some((t) => !t.upTo && typeof t.count === 'number' && t.legal.length < t.count)) return [];
+    const choice: Choice = { kind: 'cast', object: id, ...(modes ? { modes } : {}) };
+    return [{ label: `Cast ${cardRef(s, id)}${modeWords(s, id, modes)}`, choice, ...(slots.length ? { slots: slots.map((t) => ({ text: t.text, count: t.count, upTo: t.upTo, legal: t.legal })) } : {}) }];
+  });
 }
 
 /** What an option's cost takes, as a line under it: "sacrifice 1: …", "tap creatures with total power 3 or more: …". */
@@ -191,6 +248,36 @@ export function questionText(s: GameState, q: Question): string {
       return ['Question (blockers): choose blocks (each blocker blocks one attacker), or none.', ...q.candidates.map((c) => `  ${cardRef(s, c.blocker)} can block: ${c.attackers.map((a) => cardRef(s, a)).join(', ')}`)].join('\n');
     case 'cards':
       return `Question (${q.reason}): choose exactly ${q.count} card${q.count > 1 ? 's' : ''} from your hand to ${q.reason === 'discard' ? 'discard' : 'put on the bottom of your library'}.\n  Your hand: ${q.from.map((id) => cardRef(s, id)).join(', ')}`;
+    case 'options': {
+      const how = q.many ? ` Choose up to ${q.many.max} of the options, as "options"${q.many.exclusive?.some(Boolean) ? ' (options marked with the same letter exclude each other)' : ''}.` : ' Choose one option.';
+      const mark = (i: number) => (q.many?.exclusive?.[i] ? ` (${q.many.exclusive[i]})` : '');
+      const ref = (x: Target) => targetRef(s, me, x) + (x === 'p1' || x === 'p2' ? ` [${x}]` : '');
+      return [`Question (${q.decision}): ${q.head}.${how}`, ...(q.about ? [`  About: ${q.about.map((id) => cardRef(s, id)).join(', ')}`] : []),
+        ...q.options.map((o, i) => `  ${i + 1}. ${o.label}${mark(i)}${o.slots?.map((sl, k) => `\n     target ${k + 1}, ${sl.text}: ${sl.legal.map(ref).join(', ') || 'none'}`).join('') ?? ''}`)].join('\n');
+    }
+    case 'order':
+      return ['Question (triggerOrder): these triggers of yours go on the stack together. Give all their numbers as "order": the first goes on the stack first, so it resolves last.', ...q.items.map((x, i) => `  ${i + 1}. ${x}`)].join('\n');
+    case 'targets': {
+      const ref = (x: Target) => targetRef(s, me, x) + (x === 'p1' || x === 'p2' ? ` [${x}]` : '');
+      return [`Question (triggerTargets): choose targets for ${q.head}`, ...q.slots.map((sl, k) => `  target ${k + 1}, ${sl.text}: ${sl.legal.map(ref).join(', ') || 'none'}`)].join('\n');
+    }
+    case 'arrange':
+      return `Question (arrange): you look at the top ${q.cards.length} card${q.cards.length > 1 ? 's' : ''} of your library (${q.to === 'bottom' ? 'scry' : 'surveil'}). Give "top": the ids that stay on top, top card first; the rest go to ${q.to === 'bottom' ? 'the bottom of your library' : 'your graveyard'}.\n  Cards: ${q.cards.map((id) => cardRef(s, id)).join(', ')}`;
+    case 'pick': {
+      const n = q.min === q.max ? `exactly ${q.min}` : q.min ? `${q.min} to ${q.max}` : `up to ${q.max}`;
+      const power = (id: ObjectId) => (q.maxPower !== undefined ? ` (power ${characteristics(s, s.objects[id]!).power})` : '');
+      return [`Question (pick): ${q.head}. Give "cards": ${n} of these${q.orNone ? ', or none' : ''}${q.maxPower !== undefined ? `, with total power ${q.maxPower} or less` : ''}.`,
+        `  Choose from: ${q.options.map((id) => cardRef(s, id) + power(id)).join(', ')}`, ...(q.shown.length ? [`  Also shown: ${q.shown.map((id) => cardRef(s, id)).join(', ')}`] : [])].join('\n');
+    }
+    case 'amounts': {
+      const name = (x: ObjectId | 'player') => (x === 'player' ? 'the defending player [player]' : cardRef(s, x));
+      const left = (x: ObjectId) => { const c = characteristics(s, s.objects[x]!); return ` (needs ${Math.max(0, c.toughness - s.objects[x]!.damage)} more to be lethal)`; };
+      if (q.damage) {
+        return [`Question (damage): ${q.head}. Give "amounts": each id with its damage, ${q.total} in all. In the order listed, each blocker must be assigned lethal damage before the next one${q.to.includes('player') ? ' or the player' : ''} gets any.`,
+          ...q.to.map((x, i) => `  ${i + 1}. ${name(x)}${x === 'player' ? '' : left(x)}`), `  The app's split: ${Object.entries(q.damage.proposed).map(([k, v]) => `${k === 'player' ? 'player' : k} ${v}`).join(', ')}`].join('\n');
+      }
+      return [`Question (distribute): ${q.head}. Give "amounts": each id with how many it gets, exactly ${q.total} in all.`, `  Among: ${q.to.map(name).join(', ')}`].join('\n');
+    }
   }
 }
 
@@ -221,6 +308,40 @@ export function toChoice(q: Question, a: Answer): Choice | { error: string } {
     case 'attackers': return { kind: 'attack', attackers: a.attackers ?? [] };
     case 'blockers': return { kind: 'block', blocks: a.blocks ?? [] };
     case 'cards': return { kind: q.reason, cards: a.cards ?? [] };
+    case 'options': {
+      if (q.many) {
+        const nums = a.options ?? (a.option !== undefined ? [a.option] : []);
+        if (nums.some((n) => !q.options[n - 1])) return { error: `Choose options from 1 to ${q.options.length}` };
+        return { kind: 'options', indices: nums.map((n) => (q.options[n - 1]!.choice as { indices: number[] }).indices[0]!) };
+      }
+      const o = a.option !== undefined ? q.options[a.option - 1] : undefined;
+      if (!o) return { error: `Choose an option from 1 to ${q.options.length}` };
+      if (!o.slots) return o.choice;
+      const targets = a.targets ?? [];
+      if (targets.length !== o.slots.length) return { error: `This option needs ${o.slots.length} list${o.slots.length > 1 ? 's' : ''} of targets` };
+      return { ...o.choice, targets } as Choice;
+    }
+    case 'order': {
+      const order = a.order ?? [];
+      if (order.length !== q.triggers.length || new Set(order).size !== order.length || order.some((n) => !Number.isInteger(n) || n < 1 || n > q.triggers.length)) return { error: `Give "order": each number from 1 to ${q.triggers.length} once` };
+      return { kind: 'order', triggers: order.map((n) => q.triggers[n - 1]!) };
+    }
+    case 'targets': {
+      const targets = a.targets ?? [];
+      if (targets.length !== q.slots.length) return { error: `Give ${q.slots.length} list${q.slots.length > 1 ? 's' : ''} of targets` };
+      return { kind: 'targets', targets };
+    }
+    case 'arrange': {
+      const top = a.top ?? [];
+      if (top.some((id) => !q.cards.includes(id))) return { error: 'Give "top": ids of the looked-at cards' };
+      return { kind: 'arrange', top, away: q.cards.filter((id) => !top.includes(id)) };
+    }
+    case 'pick': return { kind: 'pick', cards: a.cards ?? [] };
+    case 'amounts': {
+      const amounts: Record<string, number> = {};
+      for (const { id, amount } of a.amounts ?? []) amounts[id] = (amounts[id] ?? 0) + amount;
+      return q.damage ? { kind: 'damage', assign: amounts } : { kind: 'distribute', amounts };
+    }
   }
 }
 

@@ -23,11 +23,21 @@ function answersFor(q: Question): Answer[] {
     case 'attackers': return [{ attackers: [] }, ...q.candidates.map((id) => ({ attackers: [id] }))];
     case 'blockers': return [{ blocks: [] }];
     case 'cards': return [{ cards: q.from.slice(0, q.count) }];
+    case 'options':
+      if (q.many) return [{ options: [] }, { options: [1] }];
+      return q.options.map((o, i) => ({ option: i + 1, ...(o.slots ? { targets: o.slots.map((sl) => (sl.upTo ? [] : sl.legal.slice(0, sl.count === 'x' ? 0 : sl.count) as string[])) } : {}) }));
+    case 'order': return [{ order: q.triggers.map((_, i) => i + 1) }, { order: q.triggers.map((_, i) => q.triggers.length - i) }];
+    case 'targets': return [{ targets: q.slots.map((sl) => (sl.upTo ? [] : sl.legal.slice(0, sl.count === 'x' ? 0 : sl.count) as string[])) }];
+    case 'arrange': return [{ top: q.cards }, { top: [] }, { top: [...q.cards].reverse() }];
+    case 'pick': return [{ cards: q.orNone || q.maxPower !== undefined ? [] : q.options.slice(0, q.min) }, ...(q.min > 0 && q.maxPower === undefined ? [{ cards: q.options.slice(0, q.max) }] : [])];
+    case 'amounts': return q.damage
+      ? [{ amounts: Object.entries(q.damage.proposed).map(([id, amount]) => ({ id, amount })) }]
+      : [{ amounts: [{ id: q.to[0]!, amount: q.total }] }];
   }
 }
 
 describe('questions for Claude', () => {
-  const states = [21, 22, 23].flatMap((seed) => randomGameStates(seed));
+  const states = [21, 22, 23, 1, 8, 9, 11, 12].flatMap((seed) => randomGameStates(seed));
 
   it('a safe default is always accepted, for every kind of decision', () => {
     const kinds = new Set<string>();

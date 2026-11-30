@@ -42,7 +42,9 @@ function answerFor(q: string, rand: (n: number) => number, wrong: boolean): Reco
   const after = q.slice(q.lastIndexOf('Question ('));
   if (wrong) return { reasoning, option: 999, attackers: ['o0'], blocks: [{ blocker: 'o0', attacker: 'o0' }], cards: [] };
   switch (kind) {
-    case 'priority': case 'mulligan': {
+    case 'priority': case 'mulligan': case 'legend': case 'may': case 'payOrElse': case 'chooseColor': case 'castFree':
+    case 'choose': {
+      if (kind === 'choose' && /Choose up to \d+ of the options/.test(after)) return { reasoning, options: [] };
       // An option, and the lines under it: "X: 0 to N", target slots, what its cost takes.
       const options = [...after.matchAll(/^ {2}(\d+)\. .*(?:\n {5}.*)*/gm)];
       const pick = options[rand(options.length)]!;
@@ -76,6 +78,22 @@ function answerFor(q: string, rand: (n: number) => number, wrong: boolean): Reco
     case 'discard': case 'bottom': {
       const count = Number(/exactly (\d+)/.exec(after)?.[1] ?? 1);
       return { reasoning, cards: ids(after.split('Your hand:')[1] ?? '').slice(0, count) };
+    }
+    case 'triggerOrder': return { reasoning, order: [...after.matchAll(/^ {2}(\d+)\. /gm)].map((m) => Number(m[1])) };
+    case 'triggerTargets': return { reasoning, targets: [...after.matchAll(/^ {2}target \d+, (.*?): (.*)$/gm)].map((m) => (/^up to/.test(m[1]!) ? [] : ids(m[2]!).slice(0, Number(/^(\d+) /.exec(m[1]!)?.[1] ?? 1)))) };
+    case 'arrange': return { reasoning, top: rand(2) ? ids(after.split('Cards:')[1] ?? '') : [] };
+    case 'pick': {
+      const n = /exactly (\d+)|Give "cards": (\d+) to/.exec(after);
+      return { reasoning, cards: /or none|up to|total power/.test(after) ? [] : ids(after.split('Choose from:')[1]?.split('\n')[0] ?? '').slice(0, Number(n?.[1] ?? n?.[2] ?? 1)) };
+    }
+    case 'damage': {
+      const split = /The app's split: (.*)/.exec(after)?.[1] ?? '';
+      return { reasoning, amounts: [...split.matchAll(/(o\d+|player) (\d+)/g)].map((m) => ({ id: m[1]!, amount: Number(m[2]) })) };
+    }
+    case 'distribute': {
+      const total = Number(/exactly (\d+) in all/.exec(after)?.[1] ?? 0);
+      const first = ids(after.split('Among:')[1] ?? '')[0];
+      return { reasoning, amounts: first ? [{ id: first, amount: total }] : [] };
     }
     default: return { reasoning, option: 1 };
   }
