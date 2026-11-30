@@ -1,0 +1,113 @@
+/**
+ * The prompt for Claude's seat (v3.5 implementation plan, M1 task 3; scratchpad, "Prompt structure
+ * and caching"). Three parts, in the order the prompt cache reads them:
+ *
+ * 1. Tools, fixed for the whole game: `choose` (an answer to the question) and `say` (a chat line).
+ * 2. System text, fixed for the whole game, cache breakpoint 1: persona, rules primer, how the app
+ *    works, how to answer, board notation, and every card in both decks.
+ * 3. One append-only conversation: per decision, a message with the result of Claude's last choice,
+ *    the public events since, the board and the question; Claude's tool call after it. Breakpoint 2
+ *    sits on the newest block, so each call pays full price only for the new turn.
+ *
+ * Everything here is deterministic: the same game gives the same bytes, which cache hits need.
+ * `tool_choice` and every other setting stay the same all game, since changing one invalidates the
+ * cached messages.
+ */
+import type { GameSetup, Printed } from '../../engine/types';
+import type { Persona } from './personas';
+import * as v1 from './prompts/v1';
+import { costText } from './view';
+
+export type Block =
+  | { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
+  | { type: 'tool_use'; id: string; name: string; input: unknown; cache_control?: { type: 'ephemeral' } }
+  | { type: 'tool_result'; tool_use_id: string; content: string; cache_control?: { type: 'ephemeral' } };
+
+export interface Message { role: 'user' | 'assistant'; content: Block[] }
+
+/** Claude's conversation for one game: append-only, saved with the game later (scratchpad D19). */
+export interface Conversation { messages: Message[] }
+
+export const TOOLS = [
+  {
+    name: 'choose',
+    description: 'Answer the current question. Fill only the fields that question uses.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        reasoning: { type: 'string', description: 'A few words on why: your plan, or what you are playing around.' },
+        option: { type: 'integer', description: 'The number of the option you take (priority, mulligan).' },
+        targets: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'One list of ids per target slot of the chosen option.' },
+        attackers: { type: 'array', items: { type: 'string' }, description: 'Ids of the creatures that attack.' },
+        blocks: { type: 'array', items: { type: 'object', properties: { blocker: { type: 'string' }, attacker: { type: 'string' } }, required: ['blocker', 'attacker'] }, description: 'Each blocker with the attacker it blocks.' },
+        cards: { type: 'array', items: { type: 'string' }, description: 'Ids of the cards chosen (discard, bottom).' },
+        say: { type: 'string', description: 'Optional: a short line to your opponent.' },
+      },
+      required: ['reasoning'],
+    },
+  },
+  {
+    name: 'say',
+    description: 'Reply to your opponent in the chat, without making a move.',
+    input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+  },
+] as const;
+
+/** One card of the reference: name, cost, type line, power/toughness, rules text. */
+function cardLine(c: Printed): string {
+  const type = [...c.supertypes, ...c.types].join(' ') + (c.subtypes.length ? ` — ${c.subtypes.join(' ')}` : '');
+  const pt = c.power !== undefined ? ` · ${c.power}/${c.toughness}` : '';
+  const cost = costText(c.manaCost);
+  return `${c.name}${cost ? ` · ${cost}` : ''} · ${type}${c.token ? ' (token)' : ''}${pt}${c.text ? ` · ${c.text.replace(/\s*\n\s*/g, ' / ')}` : ''}`;
+}
+
+/** Every distinct card that can appear in this game, both decks and their tokens, sorted by name. */
+export function cardReference(setup: GameSetup): string {
+  const byName = new Map<string, Printed>();
+  for (const c of Object.values(setup.cards)) if (!byName.has(c.name)) byName.set(c.name, c);
+  return [...byName.keys()].sort().map((n) => cardLine(byName.get(n)!)).join('\n');
+}
+
+/** The system text: fixed for the game, so it's cached once and read on every call. */
+export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt = v1): Block[] {
+  const opp = me === 'p1' ? 'p2' : 'p1';
+  const text = [
+    `${persona.text} Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`,
+    prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION,
+    `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`,
+  ].join('\n\n');
+  return [{ type: 'text', text, cache_control: { type: 'ephemeral' } }];
+}
+
+/** The text of one turn's message: what happened, any chat, the board, the question. */
+export function turnText(parts: { events: string[]; chat?: string[]; board: string; question: string }): string {
+  return [
+    parts.events.length ? `Since your last decision:\n${parts.events.map((e) => `- ${e}`).join('\n')}` : 'Since your last decision: nothing new.',
+    parts.chat?.length ? `Chat:\n${parts.chat.join('\n')}` : '',
+    parts.board,
+    parts.question,
+  ].filter(Boolean).join('\n\n');
+}
+
+/**
+ * The conversation with the next question added: the result of Claude's last tool call (if any)
+ * goes first, as the API requires, then the turn's text.
+ */
+export function withTurn(c: Conversation, text: string, lastResult?: { toolUseId: string; result: string }): Conversation {
+  const content: Block[] = lastResult ? [{ type: 'tool_result', tool_use_id: lastResult.toolUseId, content: lastResult.result }] : [];
+  content.push({ type: 'text', text });
+  return { messages: [...c.messages, { role: 'user', content }] };
+}
+
+/** The conversation with Claude's reply added, exactly as the API returned it. */
+export const withReply = (c: Conversation, content: Block[]): Conversation => ({ messages: [...c.messages, { role: 'assistant', content }] });
+
+/** The request body: breakpoint 1 on the system text, breakpoint 2 on the newest block. */
+export function request(model: string, systemBlocks: Block[], c: Conversation, maxTokens = 1024) {
+  const messages = c.messages.map((m, i) => {
+    if (i !== c.messages.length - 1) return m;
+    const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: { type: 'ephemeral' as const } } : b));
+    return { ...m, content };
+  });
+  return { model, max_tokens: maxTokens, system: systemBlocks, tools: TOOLS, tool_choice: { type: 'any' as const }, messages };
+}
