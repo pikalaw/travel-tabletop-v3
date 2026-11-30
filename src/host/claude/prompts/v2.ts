@@ -28,7 +28,7 @@ export const ANSWERING = `How to answer each kind of question (always with the c
   - target lines: "targets", one list per target slot, each with the bracketed ids you choose, e.g. {"option": 3, "targets": [["o41"]]}. "up to X" means at most the x you give. Players are [p1] and [p2].
   - "sacrifice N" or "discard N": "sacrifice" or "discard", that many ids from the line.
   - "tap 1 untapped creature" or "tap creatures with total power N or more": "tap", the ids of the creatures you tap.
-  Passing means letting the game go on (to the next step, or letting the top of the stack resolve).
+  Passing means letting the game go on (to the next step, or letting the top of the stack resolve). "Resign the game" ends it at once, your opponent winning: take it only when you can't win, say when your opponent has lethal damage you can't stop and nothing you could draw would save you, and say something gracious with it.
   "Pass this combat" and "Pass until end of turn" pass now and in every later window of that stretch, announced to your opponent as "no responses" would be at a table; the app saves you the waiting. The announcement ends as soon as your opponent casts or activates something, or one of their abilities triggers, and you are asked again. But you give up acting in the windows where nothing new happens: no flash blocker after they attack, no trick after blocks, no instant at their end step. Announce it when nothing you hold matters in that stretch; it reveals no more than a person saying it would.
 - mulligan: {"option": 1} keeps the hand, {"option": 2} mulligans.
 - attackers: "attackers" lists the ids of your attacking creatures, e.g. {"attackers": ["o12", "o15"]}, or [] for no attack.

@@ -91,4 +91,20 @@ describe("Claude's seat, with the stand-in", () => {
     expect(m[2]!.content.map((b) => b.type)).toEqual(['text']);
     expect(seat.pending).toEqual([{ toolUseId: 'toolu_say', result: 'said' }, { toolUseId: 'toolu_choose', result: 'accepted' }]);
   });
+
+  it('resigns through the controller: the game ends at once, the opponent winning', async () => {
+    const setup = randomGameStates(46, 1)[0]!.setup;
+    const seat = newSeat(randomGameStates(46, 1)[0]!, 'p2', persona('teacher'));
+    // A brain that keeps every hand and resigns at its first priority.
+    const brain: Brain = async (body) => {
+      const q = ([...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string }).text;
+      const resign = /^ {2}(\d+)\. Resign/m.exec(q)?.[1];
+      const input = resign ? { reasoning: 'Test.', option: Number(resign) } : { reasoning: 'Test.', option: 1, attackers: [], blocks: [], cards: [] };
+      return { content: [{ type: 'tool_use', id: `toolu_${seat.records.length}`, name: 'choose', input }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
+    };
+    const players: Record<PlayerId, (s: GameState) => unknown> = { p1: randomPlayer, p2: (s) => decide(seat, s, brain) };
+    const g = await playMatch(setup, 46, players as never, 3000);
+    expect(current(g).result).toMatchObject({ winner: 'p1', reason: expect.stringMatching(/resigns/) });
+    expect(seat.records.at(-1)!.choice).toEqual({ kind: 'concede', player: 'p2' });
+  }, 120_000);
 });

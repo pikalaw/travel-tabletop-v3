@@ -46,7 +46,7 @@ function answerFor(q: string, rand: (n: number) => number, wrong: boolean): Reco
     case 'choose': {
       if (kind === 'choose' && /Choose up to \d+ of the options/.test(after)) return { reasoning, options: [] };
       // An option, and the lines under it: "X: 0 to N", target slots, what its cost takes.
-      const options = [...after.matchAll(/^ {2}(\d+)\. .*(?:\n {5}.*)*/gm)];
+      const options = [...after.matchAll(/^ {2}(\d+)\. .*(?:\n {5}.*)*/gm)].filter((m) => !/^ {2}\d+\. Resign/.test(m[0]));
       const pick = options[rand(options.length)]!;
       const out: Record<string, unknown> = { reasoning, option: Number(pick[1]) };
       const xMax = /\n {5}X: 0 to (\d+)/.exec(pick[0]);

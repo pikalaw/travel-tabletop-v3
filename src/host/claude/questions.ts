@@ -168,6 +168,8 @@ function priorityOptions(s: GameState, p: PlayerId): Option[] {
       if (o) out.push(o);
     }
   }
+  // Resigning (D23): always last, so it is never the option a slip lands on.
+  out.push({ label: 'Resign the game (your opponent wins at once)', choice: { kind: 'concede', player: p } });
   return out;
 }
 
