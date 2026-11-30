@@ -31,6 +31,9 @@ export interface FooterProps {
   handoffTo: PlayerId | null;
   /** Claude's seat deciding (principle 7: Claude's colour while it thinks). */
   thinking?: PlayerId | null;
+  /** What stopped Claude's turn (no key, offline, out of funds), with a retry. */
+  claudeFailure?: string | null;
+  onRetry?: () => void;
   /** During a playback, what both players are watching: the footer is shared (principle 7). */
   watching?: string;
   /** A cast or activation is in progress: its prompt has the buttons. */
@@ -77,6 +80,15 @@ export function Footer(f: FooterProps) {
         <span class="say"><b>Both</b>: watch {f.watching}</span>
         {menu}
         {f.canUndo && <button class={undoClass} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision. Taking back the other player's asks first." data-testid="bar-undo">{undoLabel}</button>}
+      </div>
+    );
+  }
+  if (f.thinking && f.claudeFailure) {
+    return (
+      <div class={`foot ${f.thinking} handoff`} data-testid="claude-failure">
+        <span class="say">{f.claudeFailure}</span>
+        {menu}
+        <button class="btn primary" onClick={f.onRetry} data-testid="claude-retry">Retry</button>
       </div>
     );
   }

@@ -9,11 +9,13 @@ import { GameScreen } from './Game';
 import { Games } from './Games';
 import { HelpSheet } from './Help';
 import { begin, canStartGame, gameInUrl, listGames, load, newGameId, ONGOING_MAX, save, setGameInUrl, type GameSpec } from './saved';
+import { Settings } from './Settings';
 import { Setup } from './Setup';
 
 type Screen =
   | { kind: 'home' }
   | { kind: 'setup' }
+  | { kind: 'settings' }
   | { kind: 'choose'; spec: Omit<GameSpec, 'first'>; chooser: PlayerId }
   | { kind: 'game'; spec: GameSpec; session: Session };
 
@@ -51,6 +53,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
 
   const play = (spec: GameSpec, session: Session) => { save(spec, session); setScreen({ kind: 'game', spec, session }); };
 
+  if (screen.kind === 'settings') return <Settings onBack={() => setScreen({ kind: 'home' })} />;
   if (screen.kind === 'setup') return <Setup onBack={() => setScreen({ kind: 'home' })} onStart={(spec) => play(spec, begin(spec))} />;
   if (screen.kind === 'choose') {
     const start = (first: PlayerId) => { const spec = { ...screen.spec, first }; play(spec, begin(spec)); };
@@ -75,7 +78,10 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
         onRematch={(chooser) => {
           if (!canStartGame()) { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); return; }
           const { first: _first, seed: _seed, ...rest } = screen.spec;
-          setScreen({ kind: 'choose', spec: { ...rest, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 }, chooser });
+          const next = { ...rest, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 };
+          // Claude lost and chooses: it plays first.
+          if (next.seats?.[chooser]?.kind === 'claude') { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
+          setScreen({ kind: 'choose', spec: next, chooser });
         }}
       />
     );
@@ -94,6 +100,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
       <div class="home-actions">
         <button class="btn primary" disabled={!canStart} onClick={() => setScreen({ kind: 'setup' })} data-testid="new-game">New game</button>
         <button class="btn" onClick={() => setHelp(true)} data-testid="help-button">How a turn works</button>
+        <button class="btn" onClick={() => setScreen({ kind: 'settings' })} data-testid="settings-button">Settings</button>
       </div>
       {help && <HelpSheet onClose={() => setHelp(false)} />}
       {!canStart && <p class="note" data-testid="too-many">{ONGOING_MAX} games are in progress: finish or delete one to start another.</p>}

@@ -1,6 +1,8 @@
 /**
  * Game setup (PRD, "Format" and "Picking packets"): each player names themselves and ticks exactly
- * three different packets; a seeded coin flip picks who chooses to play or draw.
+ * three different packets; a seeded coin flip picks who chooses to play or draw. Player 2 may be
+ * Claude (v3.5): a persona, and packets Claude picks (blind, D28), random, or picked for it; when
+ * Claude wins the flip it plays or draws as it said.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { packetPlayable } from '../cards/coverage';
@@ -12,6 +14,10 @@ import { other } from '../engine/types';
 import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';
 import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
+import { checkKey, failureText } from '../host/claude/failures';
+import { pickPackets, randomPick } from '../host/claude/packets';
+import { PERSONAS, persona as personaById } from '../host/claude/personas';
+import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/claude/brains';
 import { lastSetup, newGameId, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
@@ -22,6 +28,38 @@ export function packetColors(p: Packet): string[] {
 }
 
 const Pips = ({ colors }: { colors: string[] }) => <span class="pips">{colors.map((c) => <span key={c} class={`pip ${c}`} />)}</span>;
+
+type PacketWay = 'claude' | 'random' | 'you';
+interface Opponent { claude: boolean; persona: string; packets: PacketWay }
+
+/** Player 2: a person, or Claude with its persona and how its packets are chosen. */
+function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => void }) {
+  return (
+    <section class="seat-choice" data-testid="seat-choice">
+      <div class="segmented" role="radiogroup" aria-label="Player 2">
+        <button role="radio" aria-checked={!o.claude} class={`btn ${!o.claude ? 'on' : ''}`} onClick={() => onChange({ ...o, claude: false })} data-testid="seat-person">A person</button>
+        <button role="radio" aria-checked={o.claude} class={`btn ${o.claude ? 'on' : ''}`} onClick={() => onChange({ ...o, claude: true })} data-testid="seat-claude">Claude</button>
+      </div>
+      {o.claude && (
+        <>
+          <h3>Persona</h3>
+          <div class="choice-list" role="radiogroup" aria-label="Persona">
+            {PERSONAS.map((p) => (
+              <button key={p.id} role="radio" aria-checked={o.persona === p.id} class={`btn ${o.persona === p.id ? 'on' : ''}`} onClick={() => onChange({ ...o, persona: p.id })} data-testid={`persona-${p.id}`}>{p.name}</button>
+            ))}
+          </div>
+          <h3>Claude's packets</h3>
+          <div class="choice-list" role="radiogroup" aria-label="Claude's packets">
+            {([['claude', 'Claude picks'], ['random', 'Random'], ['you', 'You pick']] as const).map(([way, label]) => (
+              <button key={way} role="radio" aria-checked={o.packets === way} class={`btn ${o.packets === way ? 'on' : ''}`} onClick={() => onChange({ ...o, packets: way })} data-testid={`packets-${way}`}>{label}</button>
+            ))}
+          </div>
+          <p class="dim small">{o.packets === 'claude' ? "Claude picks three packets without seeing yours, when the game starts." : o.packets === 'random' ? 'Three packets at random, when the game starts.' : 'Tick three packets for Claude below.'}</p>
+        </>
+      )}
+    </section>
+  );
+}
 
 function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColor }: {
   who: PlayerId; name: string; picked: string[]; colors: Record<PlayerId, string>; otherName: string;
@@ -89,22 +127,67 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [colors, setColors] = useState<Record<PlayerId, string>>(() => colorsOf(last.colors));
   const [who, setWho] = useState<PlayerId>('p1');
   const [title, setTitle] = useState('');
-  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId } | null>(null);
+  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; claudePlays?: boolean; say?: string } | null>(null);
+  const [opponent, setOpponent] = useState<Opponent>({ claude: false, persona: PERSONAS[0]!.id, packets: 'claude' });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const toggle = (p: PlayerId, id: string) => setPackets((x) => ({ ...x, [p]: x[p].includes(id) ? x[p].filter((y) => y !== id) : [...x[p], id] }));
-  const ready = packets.p1.length === 3 && packets.p2.length === 3;
+  const claudeChooses = opponent.claude && opponent.packets !== 'you';
+  const ready = packets.p1.length === 3 && (claudeChooses || packets.p2.length === 3);
 
   const flipCoin = () => {
     // ?seed=N fixes the game's randomness, to replay a reported game or for browser tests.
     const fixed = Number(new URLSearchParams(location.search).get('seed'));
     const seed = Number.isInteger(fixed) && fixed > 0 ? fixed : crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
     const [n] = nextInt(seedRng(seed), 2);
-    rememberSetup({ names, packets, colors });
-    setFlip({ seed, winner: n === 0 ? 'p1' : 'p2' });
+    const winner: PlayerId = n === 0 ? 'p1' : 'p2';
+    rememberSetup({ names, packets: { ...packets, ...(claudeChooses ? { p2: [] } : {}) }, colors });
+    if (!opponent.claude) { setFlip({ seed, winner }); return; }
+    void againstClaude(seed, winner);
+  };
+
+  /** Before a game against Claude: the key works (D24), and Claude's packets are chosen. */
+  const againstClaude = async (seed: number, winner: PlayerId) => {
+    setProblem(null);
+    const brain = deviceBrain(localStorage);
+    const key = (() => { try { return localStorage.getItem(KEY_ITEM); } catch { return null; } })();
+    if (!brain) { setProblem('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    const testing = (() => { try { return !!localStorage.getItem(STANDIN_ITEM); } catch { return false; } })();
+    let claudePlays = true, say: string | undefined;
+    try {
+      if (opponent.packets === 'claude') {
+        setBusy('Claude is choosing its packets…');
+        const pick = await pickPackets(personaById(opponent.persona), brain, seed);
+        setPackets((x) => ({ ...x, p2: pick.packets }));
+        claudePlays = pick.play;
+        say = pick.say;
+      } else {
+        if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key); if (bad) { setProblem(bad); setBusy(null); return; } }
+        if (opponent.packets === 'random') setPackets((x) => ({ ...x, p2: randomPick(seed) }));
+      }
+    } catch (e) {
+      setProblem(failureText(e)); setBusy(null); return;
+    }
+    setBusy(null);
+    setFlip({ seed, winner, claudePlays, ...(say ? { say } : {}) });
   };
 
   if (flip) {
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed, ...(title.trim() ? { title: title.trim() } : {}) });
+    const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona } } } : {};
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    if (opponent.claude && flip.winner === 'p2') {
+      // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
+      const first: PlayerId = flip.claudePlays === false ? 'p1' : 'p2';
+      return (
+        <main class="setup flip" style={colorVars(colors)}>
+          <h2><span class="who p2">{names.p2}</span> wins the coin flip</h2>
+          <p class="dim">{names.p2} chooses to {first === 'p2' ? 'play first' : 'draw first'}.</p>
+          {flip.say && <p class="say-line" data-testid="claude-say">"{flip.say}"</p>}
+          <div class="choices"><button class="btn primary" onClick={() => start(first)} data-testid="start-game">Start</button></div>
+        </main>
+      );
+    }
     return (
       <main class="setup flip" style={colorVars(colors)}>
         <h2><span class={`who ${flip.winner}`}>{names[flip.winner]}</span> wins the coin flip</h2>
@@ -130,14 +213,17 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
           ))}
         </div>
       </header>
-      <Picker who={who} name={names[who]} picked={packets[who]} colors={colors} otherName={names[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
-        onName={(n) => setNames((x) => ({ ...x, [who]: n }))} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />
+      {who === 'p2' && <SeatChoice o={opponent} onChange={(o) => { setOpponent(o); if (o.claude && !opponent.claude) setNames((x) => ({ ...x, p2: 'Claude' })); }} />}
+      {(who === 'p1' || !claudeChooses) && <Picker who={who} name={names[who]} picked={packets[who]} colors={colors} otherName={names[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
+        onName={(n) => setNames((x) => ({ ...x, [who]: n }))} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
       {viewing && <PacketView packet={viewing} onClose={() => setViewing(null)} />}
       <footer class="setup-foot">
         <label class="game-name">Game name <span class="dim small">(optional)</span>
           <input value={title} maxLength={60} placeholder={titleOf({ names })} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} data-testid="game-title" />
         </label>
-        <button class="btn primary" disabled={!ready} onClick={flipCoin} data-testid="start">Start: flip a coin</button>
+        {busy && <p class="dim" data-testid="setup-busy"><span class="spinner" aria-hidden="true" /> {busy}</p>}
+        {problem && <p class="warn" data-testid="setup-problem">{problem}</p>}
+        <button class="btn primary" disabled={!ready || !!busy} onClick={flipCoin} data-testid="start">Start: flip a coin</button>
       </footer>
     </main>
   );

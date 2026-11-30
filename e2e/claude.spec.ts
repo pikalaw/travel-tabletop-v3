@@ -44,3 +44,39 @@ test('a whole game against Claude: the board faces the person, their hand shows,
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude')!) as { choices: { player: string; auto: boolean }[] });
   expect(saved.choices.filter((c) => c.player === 'p2' && !c.auto).length).toBeGreaterThan(5);
 });
+
+test('setting up a game against Claude: Settings keeps the key, setup picks Claude and its packets', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./?seed=5');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('tt3.claude.key', 'sk-ant-test-0000000000-abcd'); });
+  await page.goto('./?seed=5');
+  // Settings: the key shows masked, and Remove takes it away.
+  await page.getByTestId('settings-button').click();
+  await expect(page.getByTestId('key-masked')).toHaveText('sk-ant-tes…abcd');
+  await page.getByTestId('key-remove').click();
+  await expect(page.getByTestId('key-input')).toBeVisible();
+  await page.getByTestId('settings-back').click();
+  // Without a key, setup says so plainly instead of starting.
+  await page.getByTestId('new-game').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
+  await page.getByTestId('tab-p2').click();
+  await page.getByTestId('seat-claude').click();
+  await page.getByTestId('persona-trash-talker').click();
+  await page.getByTestId('packets-claude').click();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('setup-problem')).toContainText('API key');
+  // With the stand-in as Claude's brain, Claude picks its packets and the game starts.
+  await page.evaluate(() => localStorage.setItem('tt3.claude.standin', '1'));
+  await page.getByTestId('start').click();
+  const claudeWon = await page.getByTestId('start-game').isVisible({ timeout: 15_000 }).catch(() => false);
+  if (claudeWon) await page.getByTestId('start-game').click(); else await page.getByTestId('play-first').click();
+  await expect(page.locator('.game')).toHaveAttribute('data-facing', 'p1');
+  await playRandomly(page, 5, 60, false, true);
+  await expect(page.getByTestId('handoff')).toHaveCount(0);
+  const saved = await page.evaluate(() => { const ids = JSON.parse(localStorage.getItem('tt3.games')!) as { id: string }[]; return JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}`)!) as { spec: { seats: unknown; packets: { p2: string[] } } }; });
+  expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'trash-talker' } });
+  expect(saved.spec.packets.p2).toHaveLength(3);
+  expect(errors).toEqual([]);
+});

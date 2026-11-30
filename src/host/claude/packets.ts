@@ -68,8 +68,8 @@ function check(input: { options?: number[]; option?: number }): string | null {
   return null; // without "option", it plays first: its packets are what matters
 }
 
-/** Three random packets, the same for a seed: the fallback. */
-function randomPick(seed: number): string[] {
+/** Three random packets, the same for a seed: the fallback, and "Random" in setup. */
+export function randomPick(seed: number): string[] {
   let rng = seedRng(seed);
   const left = [...PICKABLE];
   const out: string[] = [];

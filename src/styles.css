@@ -400,3 +400,18 @@ button { font: inherit; color: inherit; }
 .help h3 { margin: 14px 0 6px; font-size: 15px; color: var(--gold); }
 .help .help-step { margin: 0 0 10px; line-height: 1.4; }
 .help .help-step p { margin: 3px 0 0; font-size: 13px; }
+
+/* v3.5: Claude as Player 2 in setup, and Settings */
+.seat-choice { padding: 10px 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.seat-choice h3 { margin: 6px 0 0; font-size: 14px; }
+.segmented, .choice-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.segmented .btn.on, .choice-list .btn.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.warn { color: #f0b4a0; }
+.ok { color: #a8e0b0; }
+.say-line { font-style: italic; }
+.settings { padding: 0 0 20px; }
+.settings section { padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.settings .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings input[type=password] { flex: 1 1 220px; min-width: 0; padding: 10px; font-size: 16px; }
+.settings code { padding: 8px 10px; background: rgba(255, 255, 255, .06); border-radius: 6px; }
+.setup-foot .spinner { display: inline-block; vertical-align: middle; --role: var(--gold); }

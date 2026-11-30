@@ -12,6 +12,7 @@ import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playback
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, type Driver } from '../host/claude/driver';
 import { deviceBrain } from '../host/claude/brains';
+import { failureText } from '../host/claude/failures';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
 import { colorVars } from './colors';
@@ -153,20 +154,22 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   latest.current = { session, onChange };
   const claudeDriver = useRef<Driver | null>(null);
   const askedAt = useRef(-1);
+  // A failure stops Claude's turn with a plain message until the person taps Retry: never a silent default.
+  const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
-    if (!claude || beat || pending) return;
+    if (!claude || beat || pending || failure) return;
     const at = session.game.states.length;
     if (askedAt.current === at) return;
     askedAt.current = at;
     const brain = deviceBrain(localStorage);
-    if (!brain) { setToast("Claude needs an API key: add it in Settings"); return; }
+    if (!brain) { setFailure('Claude needs your API key: add it in Settings, on the home screen.'); return; }
     claudeDriver.current ??= driver({ brain, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
     claudeDriver.current.answer(session, claude).then((m) => {
       const now = latest.current.session;
       if (now.game.states.length !== at) return; // the game moved on meanwhile (an undo): this answer is for a position that's gone
       const next = chooseFor(now, claude, m);
-      if ('refused' in next) setToast(next.refused); else latest.current.onChange(next);
-    }).catch((e: unknown) => { askedAt.current = -1; setToast(`Claude can't answer: ${e instanceof Error ? e.message : String(e)}`); });
+      if ('refused' in next) setFailure(`Claude's move was refused: ${next.refused}`); else latest.current.onChange(next);
+    }).catch((e: unknown) => { setFailure(failureText(e)); });
   });
 
   useEffect(() => {
@@ -343,6 +346,10 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   // ----- undo, with confirmation when it takes back the other player's decision
   const lastManual = [...session.game.record.choices].reverse().find((c) => !c.auto);
+  // Against Claude, Undo takes back only the person's moves since Claude last acted (D18): Claude's
+  // conversation has seen its own moves, and can't unsee them.
+  const person = alone(session);
+  const undoable = canUndo(session.game) && !(person && lastManual && lastManual.player !== person);
   const doUndo = () => { setPlay(null); setIntent(null); setMenu(null); onChange(undoLast(session)); };
   const askUndo = () => { if (lastManual && lastManual.player !== me) setMenu('undo'); else doUndo(); };
 
@@ -383,7 +390,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
   const footer = (
-    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
+    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure : null} onRetry={() => { askedAt.current = -1; setFailure(null); }} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );
