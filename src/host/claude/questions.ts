@@ -8,6 +8,7 @@
  */
 import { activatedOf, answer, attackCandidates, characteristics, blockCandidates, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions, whyNot } from '../../engine/engine';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../../engine/types';
+import { combatAhead, type Move } from '../controller';
 import { nextNeed, type Intent } from '../steps';
 import { cardRef, costText, targetRef } from './view';
 
@@ -21,7 +22,7 @@ export interface CostSlot { kind: 'sacrifice' | 'discard' | 'tap'; count: number
  * One numbered option. `choice` is the move; `slots`, `x` and `costs`, when present, say what else
  * Claude chooses with it: targets, a value of X from 0 to `x`, what the cost takes.
  */
-export interface Option { label: string; choice: Choice; slots?: TargetSlot[]; x?: number; costs?: CostSlot[] }
+export interface Option { label: string; choice: Move; slots?: TargetSlot[]; x?: number; costs?: CostSlot[] }
 
 export type Question =
   | { kind: 'priority'; options: Option[] }
@@ -147,7 +148,12 @@ const costWords = (s: GameState, id: ObjectId, cost: number | undefined) => {
 function priorityOptions(s: GameState, p: PlayerId): Option[] {
   const out: Option[] = [];
   for (const c of legalActions(s)) {
-    if (c.kind === 'pass') out.push({ label: 'Pass', choice: c });
+    if (c.kind === 'pass') {
+      out.push({ label: 'Pass', choice: c });
+      // Passing ahead out loud, as a person can: offered in every window, so announcing tells nothing about the hand.
+      if (combatAhead(s)) out.push({ label: 'Pass this combat (out loud: it ends if your opponent casts or activates something)', choice: { kind: 'passAhead', until: 'combat' } });
+      out.push({ label: 'Pass until end of turn (out loud: it ends if your opponent casts or activates something)', choice: { kind: 'passAhead', until: 'turn' } });
+    }
     else if (c.kind === 'play') out.push({ label: `Play ${cardRef(s, c.object)}`, choice: c });
     else if (c.kind === 'cast') {
       const cost = costText(s.setup.cards[s.objects[c.object]!.card]!.manaCost);
@@ -206,7 +212,7 @@ export function ask(s: GameState): Question | null {
 }
 
 /** The options the engine would accept as they stand (a payment it can't make is left out). */
-const answerable = (s: GameState, options: Option[]) => options.filter((o) => !('refused' in answer(s, o.choice)));
+const answerable = (s: GameState, options: Option[]) => options.filter((o) => o.choice.kind !== 'passAhead' && !('refused' in answer(s, o.choice)));
 
 /** A card that may be cast without paying its mana cost: one option per set of modes, with its target slots (X is 0, no cost to choose). */
 function freeCastOptions(s: GameState, p: PlayerId, id: ObjectId): Option[] {
@@ -282,11 +288,12 @@ export function questionText(s: GameState, q: Question): string {
 }
 
 /** Claude's answer as a choice, or what's wrong with it before the engine sees it. */
-export function toChoice(q: Question, a: Answer): Choice | { error: string } {
+export function toChoice(q: Question, a: Answer): Move | { error: string } {
   switch (q.kind) {
     case 'priority': case 'mulligan': {
       const o = a.option !== undefined ? q.options[a.option - 1] : undefined;
       if (!o) return { error: `Choose an option from 1 to ${q.options.length}` };
+      if (o.choice.kind === 'passAhead') return o.choice;
       const c = { ...o.choice } as Choice & { x?: number; targets?: string[][]; sacrificing?: string[]; discarding?: string[]; tapping?: string[] };
       if (o.x !== undefined) {
         const x = a.x ?? 0;

@@ -138,6 +138,15 @@ export function passAhead(g: Game, until: PassAhead['until']): Game | Refusal {
   return submit({ ...g, ahead: { ...g.ahead, [d.player]: { until, turn: s.turn, stack: [...s.zones.stack] } } }, { kind: 'pass' });
 }
 
+/**
+ * What a player answers: a choice, or a pass announcing passing ahead. The person's screens and
+ * Claude's seat both answer through `play`, so an announcement follows the same rule for either.
+ */
+export type Move = Choice | { kind: 'passAhead'; until: PassAhead['until'] };
+
+/** Answers with a move: `submit` for a choice, `passAhead` for an announcement. */
+export const play = (g: Game, m: Move): Game | Refusal => (m.kind === 'passAhead' ? passAhead(g, m.until) : submit(g, m));
+
 /** Index of the last choice a player made (not an automatic pass), or -1. */
 function lastManual(g: Game): number {
   const cs = g.record.choices;

@@ -2,7 +2,7 @@
 
 Runs of `scripts/measure-claude.ts` (v3.5 implementation plan, M1 task 6 onwards). Prices as of 2026-11-29. Each run's decisions, with what Claude saw, its reasoning and its answer, are in `docs/claude-runs/<run>.jsonl`.
 
-Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included, and with the pass-ahead lever; **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (kind not asked in M1) / retried / fallback.
+Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included; **wait/turn, pass-ahead** = the same with passing ahead simulated (meaningful for v1 runs only: from prompt v2, Claude passes ahead for real, so its saving is already in wait/turn); **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (kind not asked in M1) / retried / fallback.
 
 | Run | Model | Persona | Opponent | Games | Claude won | Cost/game | Cache | s/call | Wait/turn | Wait/turn, pass-ahead | Wait/game | Decisions a/s/d/r/f |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

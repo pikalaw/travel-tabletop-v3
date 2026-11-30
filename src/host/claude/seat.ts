@@ -8,7 +8,8 @@
  * the timing mask on those (scratchpad D5), and the measurement script simulates it.
  */
 import { answer } from '../../engine/engine';
-import type { Choice, GameState, PlayerId } from '../../engine/types';
+import type { GameState, PlayerId } from '../../engine/types';
+import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
 import { request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
@@ -30,7 +31,7 @@ export interface DecisionRecord {
   reasoning?: string;
   answer?: Answer;
   refusals?: string[];
-  choice: Choice;
+  choice: Move;
   say?: string;
   calls: number;
   ms: number;
@@ -55,7 +56,7 @@ export function newSeat(s: GameState, me: PlayerId, persona: Persona): Seat {
 }
 
 /** Questions with only one possible answer. */
-const onlyAnswer = (q: Question): Choice | null => (q.kind === 'priority' && q.options.length === 1 ? q.options[0]!.choice : null);
+const onlyAnswer = (q: Question): Move | null => (q.kind === 'priority' && q.options.length === 1 ? q.options[0]!.choice : null);
 
 /** Claude's tool call in a reply: its id and input, or null if it didn't use `choose`. */
 function chooseCall(content: Block[]): { id: string; input: Answer & { reasoning?: string } } | null {
@@ -64,15 +65,20 @@ function chooseCall(content: Block[]): { id: string; input: Answer & { reasoning
 }
 
 /** Why the engine (or the question) refuses this answer, or null with the choice. */
-function check(s: GameState, q: Question, a: Answer): { choice: Choice } | { why: string } {
+function check(s: GameState, q: Question, a: Answer): { choice: Move } | { why: string } {
   const c = toChoice(q, a);
   if ('error' in c) return { why: c.error };
+  if (c.kind === 'passAhead') {
+    if (c.until === 'combat' && !combatAhead(s)) return { why: 'Combat is over this turn' };
+    const r = answer(s, { kind: 'pass' });
+    return 'refused' in r ? { why: r.refused } : { choice: c };
+  }
   const r = answer(s, c);
   return 'refused' in r ? { why: r.refused } : { choice: c };
 }
 
 /** Claude's answer to the seat's current decision. Mutates the seat (conversation, records). */
-export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Choice> {
+export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Move> {
   const base = { turn: s.turn, step: s.step, kind: s.decision!.kind };
   const q = ask(s);
   if (!q) {

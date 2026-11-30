@@ -7,7 +7,7 @@ import { playMatch } from '../../src/host/claude/match';
 import { persona } from '../../src/host/claude/personas';
 import { decide, newSeat, type Seat } from '../../src/host/claude/seat';
 import { standIn } from '../../src/host/claude/standin';
-import { safeDefault } from '../../src/host/claude/questions';
+import { ask, safeDefault } from '../../src/host/claude/questions';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 import { POSITIONS } from '../../scripts/positions';
@@ -31,14 +31,15 @@ describe("Claude's seat, with the stand-in", () => {
   beforeAll(() => { vi.stubGlobal('fetch', spy); });
   afterAll(() => { vi.unstubAllGlobals(); });
 
-  it('plays whole games: it asks, skips single answers, defaults the kinds M1 leaves out', async () => {
-    let finished = 0;
+  it('plays whole games: it asks every decision, and passes ahead through the controller', async () => {
+    let finished = 0, ahead = 0;
     for (const seed of [41, 42, 43]) {
       const { seat, done } = await claudeGame(seed);
       if (done) finished++;
       const how = new Set(seat.records.map((r) => r.how));
       expect(how.has('asked')).toBe(true);
-      expect(how.has('skipped')).toBe(true);
+      expect(how.has('default')).toBe(false);
+      ahead += seat.records.filter((r) => r.choice.kind === 'passAhead').length;
       for (const r of seat.records.filter((x) => x.how === 'asked')) {
         expect(r.calls).toBe(1);
         expect(r.question).toMatch(/Question \(/);
@@ -46,6 +47,7 @@ describe("Claude's seat, with the stand-in", () => {
       }
     }
     expect(finished).toBeGreaterThan(0);
+    expect(ahead).toBeGreaterThan(0);
     expect(spy).not.toHaveBeenCalled();
   }, 300_000);
 
@@ -73,10 +75,11 @@ describe("Claude's seat, with the stand-in", () => {
     const land = POSITIONS.find((p) => p.name === 'land drop')!;
     const { s, ids } = land.build();
     const seat = newSeat(s, land.claude, persona('teacher'));
+    const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
     const replies: Block[][] = [
       [{ type: 'text', text: 'Let me think about my land.' }],
       [{ type: 'tool_use', id: 'toolu_say', name: 'say', input: { text: 'Good luck!' } },
-        { type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: 2 } }],
+        { type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: playLand } }],
     ];
     const brain: Brain = async () => ({ content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
     const choice = await decide(seat, s, brain);

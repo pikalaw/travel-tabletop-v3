@@ -29,6 +29,7 @@ export const ANSWERING = `How to answer each kind of question (always with the c
   - "sacrifice N" or "discard N": "sacrifice" or "discard", that many ids from the line.
   - "tap 1 untapped creature" or "tap creatures with total power N or more": "tap", the ids of the creatures you tap.
   Passing means letting the game go on (to the next step, or letting the top of the stack resolve).
+  "Pass this combat" and "Pass until end of turn" pass now and in every later window of that stretch, announced to your opponent as "no responses" would be at a table; the app saves you the waiting. The announcement ends as soon as your opponent casts or activates something, or one of their abilities triggers, and you are asked again. But you give up acting in the windows where nothing new happens: no flash blocker after they attack, no trick after blocks, no instant at their end step. Announce it when nothing you hold matters in that stretch; it reveals no more than a person saying it would.
 - mulligan: {"option": 1} keeps the hand, {"option": 2} mulligans.
 - attackers: "attackers" lists the ids of your attacking creatures, e.g. {"attackers": ["o12", "o15"]}, or [] for no attack.
 - blockers: "blocks" lists pairs, e.g. {"blocks": [{"blocker": "o20", "attacker": "o31"}]}, or [] for no blocks.

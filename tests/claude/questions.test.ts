@@ -1,12 +1,14 @@
 /** The questions put to Claude, and its answers back (v3.5 M1 task 2). */
 import { describe, expect, it } from 'vitest';
+import type { Move } from '../../src/host/controller';
 import { answer } from '../../src/engine/engine';
 import type { Choice, GameState } from '../../src/engine/types';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from '../../src/host/claude/questions';
 import { randomGameStates } from './games';
 
-const accepted = (s: GameState, c: Choice) => {
-  const r = answer(s, c);
+/** Whether the engine takes it; an announcement of passing ahead is a pass. */
+const accepted = (s: GameState, c: Choice | Move) => {
+  const r = answer(s, c.kind === 'passAhead' ? { kind: 'pass' } : c);
   return 'refused' in r ? r.refused : null;
 };
 
@@ -60,7 +62,7 @@ describe('questions for Claude', () => {
         expect('error' in c).toBe(false);
         offered++;
         // An attacker alone can be refused by its own rules ("can't attack alone"); everything else is accepted.
-        const why = accepted(s, c as Choice);
+        const why = accepted(s, c as Move);
         if (why && q.kind === 'attackers') { refusedAlone++; continue; }
         expect(why, `${q.kind}: ${JSON.stringify(c)}`).toBeNull();
       }

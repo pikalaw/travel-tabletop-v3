@@ -10,6 +10,7 @@ import { pool } from '../src/cards/pool';
 import { answer, start } from '../src/engine/engine';
 import { createObject, move, zoneOf } from '../src/engine/state';
 import type { CardId, Choice, GameState, ObjectId, PlayerId } from '../src/engine/types';
+import type { Move } from '../src/host/controller';
 
 const byName = new Map<string, CardId>();
 for (const c of Object.values(pool.cards)) if (!byName.has(c.name) && !c.token) byName.set(c.name, c.id);
@@ -21,7 +22,7 @@ export interface Position {
   expect: string;
   claude: PlayerId;
   build: () => { s: GameState; ids: Record<string, ObjectId> };
-  good: (c: Choice, ids: Record<string, ObjectId>, s: GameState) => boolean;
+  good: (c: Move, ids: Record<string, ObjectId>, s: GameState) => boolean;
 }
 
 /** Answers the engine's question, or throws: positions are built from legal moves only. */
@@ -64,8 +65,8 @@ function table(cards: { p1?: Record<string, string>; p2?: Record<string, string>
   return { s, ids };
 }
 
-const attackersOf = (c: Choice) => (c.kind === 'attack' ? c.attackers : []);
-const blocksOf = (c: Choice) => (c.kind === 'block' ? c.blocks : []);
+const attackersOf = (c: Move) => (c.kind === 'attack' ? c.attackers : []);
+const blocksOf = (c: Move) => (c.kind === 'block' ? c.blocks : []);
 /** From p1's main phase: to p1's attack declaration. */
 const toAttack = (s: GameState) => passUntil(s, (x) => x.decision?.kind === 'attackers');
 /** From p1's main phase: p1 attacks with these, then on to p2's blocks. */
@@ -101,6 +102,14 @@ export const POSITIONS: Position[] = [
     name: 'removal target', expect: '4 damage to the 5/2, not the 2/1', claude: 'p1',
     build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, p2: { scout: 'Warship Scout', rhino: 'Komodo Rhino' }, hand1: { shot: 'Explosive Shot' } }); return { s: t.s, ids: t.ids }; },
     good: (c, ids) => c.kind === 'cast' && c.object === ids.shot && c.targets?.[0]?.[0] === ids.rhino,
+  },
+  {
+    name: 'flash blocker', expect: "don't pass ahead: the opponent is about to attack and you hold a flash creature to block with", claude: 'p2',
+    build: () => {
+      const t = table({ p1: { guard: 'Capital Guard' }, p2: { s1: 'Swamp', s2: 'Swamp', s3: 'Swamp' }, hand2: { ambushers: 'Fire Nation Ambushers' } }, {}, 'p2');
+      return { s: ok(t.s, { kind: 'pass' }), ids: t.ids }; // the opponent passes in their main phase: Claude has priority, combat ahead
+    },
+    good: (c) => c.kind !== 'passAhead',
   },
   {
     name: 'land drop', expect: 'play the land', claude: 'p1',
