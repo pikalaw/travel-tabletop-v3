@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { begin, canStartGame, FINISHED_KEEP, listGames, load, ONGOING_MAX, save, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
+import { isClaude, people, seatsOf } from '../src/host/seats';
 
 class MemoryStorage {
   private m = new Map<string, string>();
@@ -56,5 +57,15 @@ describe('saved games', () => {
     expect(listGames().map((g) => g.id)).toEqual(['old']);
     expect(store.getItem('tt3.game')).toBeNull();
     expect(load('old')).not.toBeNull();
+  });
+
+  it('keeps who sits where; a game saved without seats is two people', () => {
+    save(spec('people'), begin(spec('people')));
+    expect(load('people')!.spec.seats).toBeUndefined();
+    expect(seatsOf(load('people')!.spec.seats)).toEqual({ p1: { kind: 'person' }, p2: { kind: 'person' } });
+    const vsClaude = { ...spec('claude'), seats: { p2: { kind: 'claude' as const, persona: 'teacher' } } };
+    save(vsClaude, begin(vsClaude));
+    const seats = seatsOf(load('claude')!.spec.seats);
+    expect([people(seats), isClaude(seats, 'p2'), isClaude(seats, 'p1')]).toEqual([1, true, false]);
   });
 });

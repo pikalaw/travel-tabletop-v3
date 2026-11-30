@@ -8,6 +8,7 @@ import { gameSetup } from '../cards/setup';
 import type { GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { startSession, type Session } from '../host/session';
+import type { Seats } from '../host/seats';
 import { BUILD_ID } from '../version';
 
 export interface GameSpec {
@@ -21,6 +22,8 @@ export interface GameSpec {
   colors?: Record<PlayerId, string>;
   /** The name the players gave the game; without one it's called by the players' names. */
   title?: string;
+  /** Who sits where (v3.5): missing, as in every earlier save, means two people. */
+  seats?: Partial<Seats>;
 }
 
 /** What the home screen lists about a saved game. */
