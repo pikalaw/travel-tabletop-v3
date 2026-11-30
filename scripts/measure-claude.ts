@@ -149,13 +149,16 @@ function report(run: string, results: GameResult[], o: { model: string; opponent
   const n = results.length || 1;
   const count = (how: DecisionRecord['how']) => all.filter((r) => r.how === how).length;
   const wins = results.filter((r) => r.winner === 'Claude').length;
-  const row = `| ${run} | ${o.model} | ${o.persona} | ${o.opponent} | ${results.length} | ${wins}/${results.length} | $${(cost / n).toFixed(3)} | ${(cacheShare * 100).toFixed(0)}% | ${secPerCall.toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitLever, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / n / 60).toFixed(1)} min | ${count('asked')}/${count('skipped')}/${count('default')}/${count('retried')}/${count('fallback')} |`;
+  const row = `| ${run} | ${o.model} | ${o.persona} | ${o.opponent} | ${results.length} | ${wins}/${results.length} | $${(cost / n).toFixed(3)} | ${(cacheShare * 100).toFixed(0)}% | ${secPerCall.toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitLever, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / n / 60).toFixed(1)} min | ${count('asked')}/${count('skipped')}/${count('default')}/${count('retried')}/${count('fallback')}${count('stepwise') ? ` (${count('stepwise')} step by step)` : ''} | ${all.filter((r) => r.choice.kind === 'passAhead').length} |`;
   const doc = join(root, 'docs', 'claude-measurements.md');
   if (!existsSync(doc)) writeFileSync(doc, HEADER);
   appendFileSync(doc, `${row}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${run}.jsonl`), results.flatMap((r) => r.records.map((rec) => JSON.stringify({ seed: r.seed, ...rec }))).join('\n') + '\n');
+  // The errors log: every decision with a refused answer, with what Claude saw and said.
+  const errors = results.flatMap((r) => r.records.filter((rec) => rec.refusals?.length).map((rec) => JSON.stringify({ seed: r.seed, ...rec })));
+  if (errors.length) writeFileSync(join(dir, `${run}.errors.jsonl`), errors.join('\n') + '\n');
   console.log(`\n${row}\nSpent $${o.spent.toFixed(3)} of $${o.budget}. Row added to docs/claude-measurements.md; decisions in docs/claude-runs/${run}.jsonl`);
 }
 
@@ -209,10 +212,10 @@ const HEADER = `# Claude's seat: measurements
 
 Runs of \`scripts/measure-claude.ts\` (v3.5 implementation plan, M1 task 6 onwards). Prices as of ${PRICES_AS_OF}. Each run's decisions, with what Claude saw, its reasoning and its answer, are in \`docs/claude-runs/<run>.jsonl\`.
 
-Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included; **wait/turn, pass-ahead** = the same with passing ahead simulated (meaningful for v1 runs only: from prompt v2, Claude passes ahead for real, so its saving is already in wait/turn); **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (kind not asked in M1) / retried / fallback.
+Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included; **wait/turn, pass-ahead** = the same with passing ahead simulated (meaningful for v1 runs only: from prompt v2, Claude passes ahead for real, so its saving is already in wait/turn); **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (no question for the kind) / answered on the retry / fallback (the safe default), with any answered step by step after two refusals; **passed ahead** = announcements (from v2). Decisions with a refused answer are also in \`docs/claude-runs/<run>.errors.jsonl\`.
 
-| Run | Model | Persona | Opponent | Games | Claude won | Cost/game | Cache | s/call | Wait/turn | Wait/turn, pass-ahead | Wait/game | Decisions a/s/d/r/f |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Run | Model | Persona | Opponent | Games | Claude won | Cost/game | Cache | s/call | Wait/turn | Wait/turn, pass-ahead | Wait/game | Decisions a/s/d/r/f | Passed ahead |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 `;
 
 void main().catch((e: unknown) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

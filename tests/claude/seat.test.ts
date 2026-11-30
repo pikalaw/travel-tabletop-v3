@@ -10,6 +10,7 @@ import { standIn } from '../../src/host/claude/standin';
 import { ask, safeDefault } from '../../src/host/claude/questions';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
+import { board, lands } from '../cards/harness';
 import { POSITIONS } from '../../scripts/positions';
 import type { Brain } from '../../src/host/claude/seat';
 import type { Block } from '../../src/host/claude/prompt';
@@ -57,7 +58,8 @@ describe("Claude's seat, with the stand-in", () => {
     expect(retried.length).toBeGreaterThan(0);
     for (const r of retried) {
       expect(r.refusals!.length).toBeGreaterThan(0);
-      expect(r.calls).toBe(r.how === 'retried' ? 2 : r.refusals!.length);
+      expect(r.calls).toBeGreaterThanOrEqual(2);
+      if (r.how === 'retried') expect(r.calls).toBe(2);
     }
   }, 300_000);
 
@@ -107,4 +109,32 @@ describe("Claude's seat, with the stand-in", () => {
     expect(current(g).result).toMatchObject({ winner: 'p1', reason: expect.stringMatching(/resigns/) });
     expect(seat.records.at(-1)!.choice).toEqual({ kind: 'concede', player: 'p2' });
   }, 120_000);
+
+  it('falls back step by step after two refusals: the option, then X, then the target', async () => {
+    const { s, ids } = board({ p1: lands(4, 'Mountain'), p2: ['Capital Guard'], hand1: ["Roku's Mastery"] });
+    const seat = newSeat(s, 'p1', persona('teacher'));
+    const roku = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.includes("Roku's Mastery")) + 1;
+    const inputs: Record<string, unknown>[] = [
+      { reasoning: 'All in.', option: roku, x: 9, targets: [[ids.p2[0]!]] },
+      { reasoning: 'All in again.', option: roku, x: 9, targets: [[ids.p2[0]!]] },
+      { reasoning: 'Step 1.', option: roku },
+      { reasoning: 'Step 2.', x: 2 },
+      { reasoning: 'Step 3.', targets: [[ids.p2[0]!]] },
+    ];
+    const asked: string[] = [];
+    const brain: Brain = async (body) => {
+      asked.push(([...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string }).text);
+      return { content: [{ type: 'tool_use', id: `toolu_${asked.length}`, name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
+    };
+    const choice = await decide(seat, s, brain);
+    expect(choice).toEqual({ kind: 'cast', object: ids.hand1[0], x: 2, targets: [[ids.p2[0]]] });
+    expect(seat.records[0]).toMatchObject({ how: 'stepwise', calls: 5, refusals: [expect.stringMatching(/"x" from 0 to 2/), expect.stringMatching(/"x" from 0 to 2/)] });
+    expect(asked[2]).toMatch(/one step at a time/);
+    expect(asked[3]).toMatch(/only "x", a whole number from 0 to 2/);
+    expect(asked[4]).toMatch(/target 1 \(target creature\)/);
+    // Each step's tool call is answered before the next step; the last one is answered with the next question.
+    const m = seat.conversation.messages;
+    for (let i = 1; i + 1 < m.length; i += 2) expect(m[i + 1]!.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: (m[i]!.content[0] as { id: string }).id });
+    expect(seat.pending).toEqual([{ toolUseId: 'toolu_5', result: 'accepted' }]);
+  });
 });

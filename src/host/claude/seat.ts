@@ -1,8 +1,9 @@
 /**
  * Claude's seat (v3.5 implementation plan, M1 task 5): turns each of the seat's decisions into a
  * question, asks the brain (the API, or the stand-in in tests), checks the answer with the engine,
- * and keeps a record of every decision. M1's handling of a refused answer: one retry with the
- * engine's reason, then the safe default, both recorded (M2 adds the step-by-step fallback).
+ * and keeps a record of every decision. A refused answer gets one retry with the reason; refused
+ * again, a question with numbered options is asked step by step (D6): the option, then its X, each
+ * target, what its cost takes, one call each; failing that, the safe default. All of it recorded.
  *
  * Questions with a single possible answer (only Pass) are answered without a call; the app will put
  * the timing mask on those (scratchpad D5), and the measurement script simulates it.
@@ -24,8 +25,8 @@ export interface DecisionRecord {
   turn: number;
   step: string;
   kind: string;
-  /** asked: Claude answered; skipped: only one answer; default: M1 doesn't ask this kind; retried / fallback: a refusal happened. */
-  how: 'asked' | 'skipped' | 'default' | 'retried' | 'fallback';
+  /** asked: Claude answered; skipped: only one answer; default: no question for this kind; retried: answered on the retry; stepwise: answered step by step after two refusals; fallback: the safe default after refusals. */
+  how: 'asked' | 'skipped' | 'default' | 'retried' | 'stepwise' | 'fallback';
   question?: string;
   options?: number;
   reasoning?: string;
@@ -95,41 +96,120 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
   const text = turnText({ events: eventsSince(s, seat.eventsSeen), board: seatView(s, seat.me), question });
   seat.eventsSeen = s.events.length;
   const rec: DecisionRecord = { ...base, how: 'asked', question, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
-  seat.conversation = withTurn(seat.conversation, text, seat.pending);
-  seat.pending = [];
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // One call: the text goes out after the results of Claude's last tool calls; every call in the reply gets a result next time.
+  let results = seat.pending;
+  const once = async (message: string) => {
+    seat.conversation = withTurn(seat.conversation, message, results);
     const reply = await brain(request(seat.persona.model, seat.system, seat.conversation));
     rec.calls++; rec.ms += reply.ms; rec.cost += reply.cost; rec.usage!.push(reply.usage);
     seat.conversation = withReply(seat.conversation, reply.content);
     const call = chooseCall(reply.content);
-    const verdict = call ? check(s, q, call.input) : { why: 'Answer with the choose tool' };
-    if (call) {
-      rec.answer = call.input;
-      if (call.input.reasoning) rec.reasoning = call.input.reasoning;
-      if (call.input.say) rec.say = call.input.say;
-    }
+    if (call?.input.reasoning && !rec.reasoning) rec.reasoning = call.input.reasoning;
+    if (call?.input.say) rec.say = rec.say ? `${rec.say} ${call.input.say}` : call.input.say;
     const said = sayText(reply.content);
     if (said) rec.say = rec.say ? `${rec.say} ${said}` : said;
-    // Every tool call gets a result: `choose` its verdict, `say` a plain "said".
-    const results = (verdict: string) => toolUses(reply.content).map((t) => ({ toolUseId: t.id, result: t.name === 'choose' ? verdict : 'said' }));
-    if ('choice' in verdict) {
-      rec.choice = verdict.choice;
-      seat.pending = results('accepted');
-      seat.records.push(rec);
-      return verdict.choice;
-    }
+    // `choose` gets its verdict, `say` a plain "said".
+    const answered = (verdict: string) => { results = toolUses(reply.content).map((u) => ({ toolUseId: u.id, result: u.name === 'choose' ? verdict : 'said' })); };
+    return { input: call?.input, answered };
+  };
+  const done = (how: DecisionRecord['how'], choice: Move, answered: (v: string) => void) => {
+    rec.how = how; rec.choice = choice; answered('accepted');
+    seat.pending = results; seat.records.push(rec);
+    return choice;
+  };
+
+  let message = text;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { input, answered } = await once(message);
+    if (input) rec.answer = input;
+    const verdict = input ? check(s, q, input) : { why: 'Answer with the choose tool' };
+    if ('choice' in verdict) return done(attempt ? 'retried' : 'asked', verdict.choice, answered);
     (rec.refusals ??= []).push(verdict.why);
-    if (attempt === 0) {
-      // Retry once with the reason: as the refused call's result, or as text when there was no call.
-      rec.how = 'retried';
-      seat.conversation = withTurn(seat.conversation, `Your answer was refused: ${verdict.why}. Answer the same question again.`, results(`refused: ${verdict.why}`));
-    } else {
-      seat.pending = results(`refused: ${verdict.why}; the app chose for you`);
+    answered(`refused: ${verdict.why}`);
+    rec.how = 'retried';
+    // Retry once with the reason: as the refused call's result, or as text when there was no call.
+    message = `Your answer was refused: ${verdict.why}. Answer the same question again.`;
+  }
+
+  // The step-by-step fallback (D6): the option first, then each thing it needs, one call each.
+  const steps = stepwise(q, rec.refusals!.at(-1)!);
+  if (steps) {
+    const a: Answer = {};
+    let ok = true;
+    for (const step of steps(a)) {
+      const { input, answered } = await once(step.ask);
+      const why = input ? step.take(input, a) : 'Answer with the choose tool';
+      if (why) { (rec.refusals ??= []).push(why); answered(`refused: ${why}`); ok = false; break; }
+      answered('noted');
+    }
+    if (ok) {
+      const verdict = check(s, q, a);
+      if ('choice' in verdict) {
+        rec.answer = a;
+        rec.how = 'stepwise'; rec.choice = verdict.choice;
+        seat.pending = results.map((r) => ({ ...r, result: 'accepted' })); seat.records.push(rec);
+        return verdict.choice;
+      }
+      (rec.refusals ??= []).push(verdict.why);
     }
   }
+  seat.pending = results.map((r) => (r.result === 'said' ? r : { ...r, result: `refused: ${rec.refusals!.at(-1)}; the app chose for you` }));
   rec.how = 'fallback';
   seat.records.push(rec);
   return rec.choice; // the safe default
+}
+
+/** One step of the fallback: what to ask, and how to take Claude's answer into the whole one (an error, or null). */
+interface Step { ask: string; take: (input: Answer, into: Answer) => string | null }
+
+/**
+ * The steps of the fallback for a question with numbered options, or null where there is nothing
+ * to split (attackers, blocks, amounts, an order: those go straight to the safe default). The steps
+ * after the option depend on which option Claude takes, so they're generated as it answers.
+ */
+function stepwise(q: Question, why: string): ((a: Answer) => Iterable<Step>) | null {
+  if (q.kind !== 'priority' && q.kind !== 'options') return null;
+  const ids = (list: string[]) => list.join(', ');
+  return function* (a: Answer) {
+    yield {
+      ask: `Your answer was refused twice (${why}). Let's take it one step at a time. First, only the number of the option you take: give "option" and nothing else.\n${q.options.map((o, i) => `  ${i + 1}. ${o.label}`).join('\n')}`,
+      take: (input, into) => {
+        if (input.option === undefined || !q.options[input.option - 1]) return `Give "option", from 1 to ${q.options.length}`;
+        into.option = input.option;
+        return null;
+      },
+    };
+    const o = q.options[a.option! - 1]!;
+    if (o.x !== undefined) {
+      const max = o.x;
+      yield {
+        ask: `Option ${a.option}: now only "x", a whole number from 0 to ${max}.`,
+        take: (input, into) => (input.x !== undefined && Number.isInteger(input.x) && input.x >= 0 && input.x <= max ? (into.x = input.x, null) : `Give "x", from 0 to ${max}`),
+      };
+    }
+    for (const [k, sl] of (o.slots ?? []).entries()) {
+      yield {
+        ask: `Option ${a.option}, target ${k + 1} (${sl.text}): give "targets" with one list holding only this target's ids, from: ${ids(sl.legal)}.`,
+        take: (input, into) => {
+          const chosen = input.targets?.[0];
+          if (!chosen || chosen.some((id) => !sl.legal.includes(id))) return `Give "targets": [[ids from ${ids(sl.legal)}]]`;
+          (into.targets ??= []).push(chosen);
+          return null;
+        },
+      };
+    }
+    for (const c of o.costs ?? []) {
+      yield {
+        ask: `Option ${a.option}: give "${c.kind}" with the ids its cost ${c.kind === 'tap' ? 'taps' : c.kind === 'sacrifice' ? 'sacrifices' : 'discards'}, from: ${ids(c.options)}.`,
+        take: (input, into) => {
+          const chosen = input[c.kind];
+          if (!chosen || chosen.some((id) => !c.options.includes(id))) return `Give "${c.kind}" with ids from ${ids(c.options)}`;
+          into[c.kind] = chosen;
+          return null;
+        },
+      };
+    }
+  };
 }
 
 const toolUses = (content: Block[]) => content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
