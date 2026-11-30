@@ -1,0 +1,10 @@
+# Claude's seat: measurements
+
+Runs of `scripts/measure-claude.ts` (v3.5 implementation plan, M1 task 6 onwards). Prices as of 2026-11-29. Each run's decisions, with what Claude saw, its reasoning and its answer, are in `docs/claude-runs/<run>.jsonl`.
+
+Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included, and with the pass-ahead lever; **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (kind not asked in M1) / retried / fallback.
+
+| Run | Model | Persona | Opponent | Games | Claude won | Cost/game | Cache | s/call | Wait/turn | Wait/turn, pass-ahead | Wait/game | Decisions a/s/d/r/f |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30T16-10-03-v1-haiku-5-5-simple | claude-haiku-5-5 | teacher | simple | 3 | 3/3 | $0.017 | 96% | 1.4 s | 6.4 s | 5.4 s | 2.0 min | 122/100/15/0/0 |
+| 2026-11-30T16-14-59-v1-sonnet-5-5-simple | claude-sonnet-5-5 | teacher | simple | 3 | 3/3 | $0.293 | 96% | 2.5 s | 12.4 s | 9.7 s | 3.8 min | 115/110/22/1/0 |
