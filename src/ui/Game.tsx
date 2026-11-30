@@ -29,6 +29,8 @@ const EMPTY: Marks = { selectable: new Set(), selected: new Set(), glow: new Set
 
 /** How long the new-turn banner shows. */
 const TURN_FLASH_MS = 1800;
+/** How long the game-over banner shows. */
+const END_FLASH_MS = 3000;
 
 export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   session: Session; colors: Record<PlayerId, string>; onChange: (x: Session) => void; onExit: () => void; onRematch: (chooser: PlayerId) => void;
@@ -110,6 +112,23 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const beat = play?.beats[play.k];
   playedAt.current = beat ? beat.at : null;
+
+  // The game ending announces itself the same way ("Game over · Claire wins"), once both have
+  // watched the final playback. Only when it ends here, not when a finished game is reopened.
+  const ended = !!s.result;
+  const wasEnded = useRef(ended);
+  const [endFlash, setEndFlash] = useState(false);
+  useEffect(() => {
+    if (ended && !wasEnded.current) setEndFlash(true);
+    if (!ended) setEndFlash(false); // undone
+    wasEnded.current = ended;
+  }, [ended]);
+  const showEnd = endFlash && !beat;
+  useEffect(() => {
+    if (!showEnd) return undefined;
+    const t = setTimeout(() => setEndFlash(false), END_FLASH_MS);
+    return () => clearTimeout(t);
+  }, [showEnd]);
   // New steps not yet picked up by the playback effect: hold the board's side until it starts.
   const pending = states.length > seen.current;
   const shownBottom = useRef(liveBottom);
@@ -347,7 +366,12 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
       <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers}
         {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
         {...(landscape ? { side: <><LogPanel s={s} since={since} docked />{prompt}{footer}</> } : {})} />
-      {turnFlash !== null && turnPlayer(s, turnFlash) && (
+      {showEnd && s.result && (
+        <div class={`turn-flash end ${s.result.winner ?? 'draw'}`} data-testid="end-flash" aria-live="polite">
+          <span>Game over</span><b>{s.result.winner ? `${playerName(s, s.result.winner)} wins` : 'A draw'}</b><i>{s.result.reason}</i>
+        </div>
+      )}
+      {!showEnd && turnFlash !== null && turnPlayer(s, turnFlash) && ( /* the game-over banner replaces it */
         <div class={`turn-flash ${turnPlayer(s, turnFlash)}`} data-testid="turn-flash" aria-live="polite">
           <span>Turn {turnFlash}</span><b>{playerName(s, turnPlayer(s, turnFlash)!)}</b>
         </div>

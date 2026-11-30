@@ -121,4 +121,12 @@ describe('the device session', () => {
     expect(current(r.game).result).toEqual({ winner: 'p1', reason: 'Claire resigns' });
     expect(current(r.game).decision).toBeNull();
   });
+
+  it('the game\'s end is shared: resigning blinds both hands (principle 2)', () => {
+    const x = look(atMain());
+    expect(visibleHand(x)).toBe('p1');
+    const r = resignGame(x, 'p1');
+    if ('refused' in r) throw new Error(r.refused);
+    expect(visibleHand(r)).toBeNull();
+  });
 });

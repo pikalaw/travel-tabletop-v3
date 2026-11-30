@@ -41,7 +41,7 @@ test('a land is played; a reload returns to the game, blinded; Back goes home', 
   await expect(page.getByTestId('missing-game')).toBeVisible();
 });
 
-test('a player resigns from the menu, and the other wins', async ({ page }) => {
+test('a player resigns from the menu, and the other wins; a banner announces it, once', async ({ page }) => {
   await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
@@ -51,6 +51,17 @@ test('a player resigns from the menu, and the other wins', async ({ page }) => {
   await page.getByTestId('confirm-resign').click();
   await expect(page.locator('.foot')).toContainText('Claire wins');
   await expect(page.locator('.foot')).toContainText('Lawrence resigns');
+  // The game-over banner sweeps in, in the winner's colour, and fades by itself.
+  await expect(page.getByTestId('end-flash')).toContainText('Claire wins');
+  await expect(page.getByTestId('end-flash')).toContainText('Lawrence resigns');
+  await expect(page.getByTestId('end-flash')).toHaveClass(/p2/);
+  await expect(page.getByTestId('end-flash')).toHaveCount(0, { timeout: 5000 });
+  // Reopened from the home screen, the finished game shows its result, with no banner.
+  await page.getByTestId('home').click();
+  await page.locator('[data-testid^="open-"]').first().click();
+  await expect(page.locator('.foot')).toContainText('Claire wins');
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('end-flash')).toHaveCount(0);
 });
 
 const BEGINNER_BOX = ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial', 'bb-waterbending', 'bb-allies', 'bb-spells', 'bb-earthbending', 'bb-counters', 'bb-big-creatures', 'bb-aang-tutorial'];

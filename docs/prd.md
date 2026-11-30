@@ -332,7 +332,7 @@ A card that can't be cast shows no glow; the full view says why ("needs {R}{R}: 
 - The full-screen card view, with its gestures and its scroll-to-shrink.
 - Rulings.
 - Card text with abilities.
-- The log, in the menu; its ✕ or the menu closes it. Lines since a player last tapped Look are marked, which replaces v2's "while you were away" list, and each turn opens with a banner in its player's colour ("Turn 6 · Claire"), as in v2. A new turn also announces itself on the board: "Turn 6 · Claire" sweeps across in her colour for under two seconds, without stopping play.
+- The log, in the menu; its ✕ or the menu closes it. Lines since a player last tapped Look are marked, which replaces v2's "while you were away" list, and each turn opens with a banner in its player's colour ("Turn 6 · Claire"), as in v2. A new turn also announces itself on the board: "Turn 6 · Claire" sweeps across in her colour for under two seconds, without stopping play. The game's end announces itself the same way, once the final playback has been watched: "Game over · Claire wins", with the reason, in the winner's colour (gold for a draw), for three seconds; it replaces a turn banner still on screen, and doesn't show again when a finished game is reopened.
 - Long-press tips.
 - Backups.
 - The finished-games list.

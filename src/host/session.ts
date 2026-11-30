@@ -91,7 +91,7 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
 /** The player holding the device resigns. */
 export function resignGame(x: Session, p: PlayerId): Session | Refusal {
   const g = resign(x.game, p);
-  return 'refused' in g ? g : { ...x, game: g };
+  return 'refused' in g ? g : remember(x, settle({ ...x, game: g }, x.game, null)); // the game's end is shared: both hands blinded
 }
 
 /**

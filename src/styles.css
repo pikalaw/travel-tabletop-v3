@@ -295,6 +295,10 @@ button { font: inherit; color: inherit; }
 .turn-flash { position: absolute; left: 0; right: 0; top: 38%; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 0; color: #fff; background: linear-gradient(90deg, transparent, rgba(var(--tint), .92) 15%, rgba(var(--tint), .92) 85%, transparent); box-shadow: 0 0 30px rgba(var(--tint), .6); animation: turn-sweep 1.8s ease-in-out forwards; }
 .turn-flash span { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; opacity: .85; }
 .turn-flash b { font-size: 28px; letter-spacing: .5px; }
+/* The game-over banner: the same sweep, in the winner's colour (gold for a draw), held longer. */
+.turn-flash.end { animation-duration: 3s; }
+.turn-flash.draw { --tint: 201, 166, 90; }
+.turn-flash i { font-style: normal; font-size: 13px; opacity: .9; padding: 0 16px; text-align: center; }
 @keyframes turn-sweep { 0% { opacity: 0; transform: translateX(-40%) scaleY(.6); } 18% { opacity: 1; transform: none; } 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(30%); } }
 
 /* ----- landscape (src/ui/layout.ts): the board on the left; the turn line or stack, the log, the
