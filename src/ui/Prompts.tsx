@@ -7,7 +7,7 @@ import type { Dispatch, StateUpdater } from 'preact/hooks';
 import { activatedOf, blockCandidates, characteristics, insteadCost, triggerTargetOptions } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
-import type { Intent, Need } from './flow';
+import type { Intent, Need } from '../host/steps';
 import { formatCost, nameOf, playerName } from './model';
 import { CardList } from './Sheets';
 

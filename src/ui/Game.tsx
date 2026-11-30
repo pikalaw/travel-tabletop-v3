@@ -12,7 +12,8 @@ import { acting, choose, handingOff, look, newInHand, redoLast, resignGame, undo
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
 import { colorVars } from './colors';
-import { nextNeed, toChoice, withDrop, type Intent, type Need } from './flow';
+import { nextNeed, toChoice, type Intent, type Need } from '../host/steps';
+import { withDrop } from './flow';
 import { Footer } from './Footer';
 import { HelpSheet } from './Help';
 import { LogPanel, turnPlayer } from './LogPanel';
