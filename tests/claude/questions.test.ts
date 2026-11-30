@@ -1,0 +1,64 @@
+/** The questions put to Claude, and its answers back (v3.5 M1 task 2). */
+import { describe, expect, it } from 'vitest';
+import { answer } from '../../src/engine/engine';
+import type { Choice, GameState } from '../../src/engine/types';
+import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from '../../src/host/claude/questions';
+import { randomGameStates } from './games';
+
+const accepted = (s: GameState, c: Choice) => {
+  const r = answer(s, c);
+  return 'refused' in r ? r.refused : null;
+};
+
+/** For each question, the simplest legal answer per option: the first targets for each slot. */
+function answersFor(q: Question): Answer[] {
+  switch (q.kind) {
+    case 'priority': case 'mulligan':
+      return q.options.map((o, i) => ({ option: i + 1, ...(o.slots ? { targets: o.slots.map((sl) => (sl.upTo ? [] : sl.legal.slice(0, sl.count) as string[])) } : {}) }));
+    case 'attackers': return [{ attackers: [] }, ...q.candidates.map((id) => ({ attackers: [id] }))];
+    case 'blockers': return [{ blocks: [] }];
+    case 'cards': return [{ cards: q.from.slice(0, q.count) }];
+  }
+}
+
+describe('questions for Claude', () => {
+  const states = [21, 22, 23].flatMap((seed) => randomGameStates(seed));
+
+  it('a safe default is always accepted, for every kind of decision', () => {
+    const kinds = new Set<string>();
+    for (const s of states) {
+      if (!s.decision) continue;
+      kinds.add(s.decision.kind);
+      expect(accepted(s, safeDefault(s)), `${s.decision.kind}`).toBeNull();
+    }
+    expect(kinds.size).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('every option offered can be answered legally, and every question reads', () => {
+    let offered = 0, refusedAlone = 0;
+    for (const s of states) {
+      const q = ask(s);
+      if (!q) continue;
+      expect(questionText(s, q).length).toBeGreaterThan(10);
+      for (const a of answersFor(q)) {
+        const c = toChoice(q, a);
+        expect('error' in c).toBe(false);
+        offered++;
+        // An attacker alone can be refused by its own rules ("can't attack alone"); everything else is accepted.
+        const why = accepted(s, c as Choice);
+        if (why && q.kind === 'attackers') { refusedAlone++; continue; }
+        expect(why, `${q.kind}: ${JSON.stringify(c)}`).toBeNull();
+      }
+    }
+    expect(offered).toBeGreaterThan(200);
+    expect(refusedAlone).toBeLessThan(offered / 10);
+  }, 120_000);
+
+  it('a wrong option number or missing targets is caught before the engine', () => {
+    const s = states.find((x) => ask(x)?.kind === 'priority' && (ask(x) as { options: { slots?: unknown }[] }).options.some((o) => o.slots))!;
+    const q = ask(s)!;
+    expect(toChoice(q, { option: 999 })).toMatchObject({ error: expect.stringContaining('Choose an option') });
+    const withTargets = (q as { options: { slots?: unknown }[] }).options.findIndex((o) => o.slots) + 1;
+    expect(toChoice(q, { option: withTargets })).toMatchObject({ error: expect.stringContaining('targets') });
+  }, 120_000);
+});
