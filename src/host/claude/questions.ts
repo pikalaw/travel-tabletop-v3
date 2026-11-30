@@ -100,7 +100,7 @@ export function questionText(s: GameState, q: Question): string {
     case 'priority': case 'mulligan': {
       const head = q.kind === 'mulligan' ? 'Question (mulligan): keep this opening hand, or mulligan?' : 'Question (priority): you have priority. Choose one option.';
       const lines = q.options.map((o, i) => {
-        const t = o.slots?.map((sl, k) => `\n     target ${k + 1}: ${sl.upTo ? 'up to ' : ''}${sl.count} of ${sl.text}: ${sl.legal.map((x) => targetRef(s, me, x) + (x === 'p1' || x === 'p2' ? ` [${x}]` : '')).join(', ') || 'none'}`).join('') ?? '';
+        const t = o.slots?.map((sl, k) => `\n     target ${k + 1}, ${sl.text}: ${sl.legal.map((x) => targetRef(s, me, x) + (x === 'p1' || x === 'p2' ? ` [${x}]` : '')).join(', ') || 'none'}`).join('') ?? '';
         return `  ${i + 1}. ${o.label}${t}`;
       });
       return [head, ...lines].join('\n');
