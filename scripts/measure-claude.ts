@@ -7,6 +7,7 @@
  *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
  *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
  *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7)
+ *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *
  * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
  *
@@ -31,6 +32,7 @@ import { PRICES_AS_OF } from '../src/host/claude/prices';
 import { PROMPT } from '../src/host/claude/prompt';
 import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
 import { standIn } from '../src/host/claude/standin';
+import { pickPackets, type PacketPick } from '../src/host/claude/packets';
 import { randomPlayer, simplePlayer } from './opponents';
 import { POSITIONS } from './positions';
 
@@ -97,13 +99,24 @@ async function main() {
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${PROMPT.VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
   const results: GameResult[] = [];
+  const claudePicks = a['claude-picks'] === true;
+  const picks: PacketPick[] = [];
   console.log(`Run ${run}: ${games} game(s), ${dry ? 'stand-in' : model}, persona ${persona.id}, against ${opponentName}, budget $${budget}`);
 
   for (let k = 0; k < games; k++) {
     const seed = firstSeed + k;
     const claude: PlayerId = seed % 2 ? 'p2' : 'p1'; // alternate seats, and so who plays first
     const decks = decksFor(seed);
-    const setup = gameSetup({ p1: { name: claude === 'p1' ? 'Claude' : 'Lawrence', packets: decks.p1 }, p2: { name: claude === 'p2' ? 'Claude' : 'Lawrence', packets: decks.p2 } }, seed % 4 < 2 ? 'p1' : 'p2');
+    let first: PlayerId = seed % 4 < 2 ? 'p1' : 'p2';
+    if (claudePicks) {
+      // Claude picks its packets blind (D28); when the coin flip (here, the seed) goes its way, it plays or draws as it said.
+      const pick = await pickPackets({ ...persona, model }, brain, seed);
+      decks[claude] = pick.packets;
+      picks.push(pick);
+      if (first === claude && !pick.play) first = claude === 'p1' ? 'p2' : 'p1';
+      console.log(`  Claude picks ${pick.packets.join(', ')} and would ${pick.play ? 'play' : 'draw'} (${pick.how}, $${pick.cost.toFixed(3)})${pick.say ? `: "${pick.say}"` : ''}`);
+    }
+    const setup = gameSetup({ p1: { name: claude === 'p1' ? 'Claude' : 'Lawrence', packets: decks.p1 }, p2: { name: claude === 'p2' ? 'Claude' : 'Lawrence', packets: decks.p2 } }, first);
     let seat: ReturnType<typeof newSeat> | null = null;
     const activeAt = new Map<DecisionRecord, PlayerId>();
     const players = {
@@ -133,6 +146,7 @@ async function main() {
     if (error) break;
   }
   report(run, results, { model: dry ? `${model} (stand-in)` : model, opponent: opponentName, persona: persona.id, budget, spent: meter.spent });
+  if (picks.length) writeFileSync(join(root, 'docs', 'claude-runs', `${run}.picks.jsonl`), picks.map((x) => JSON.stringify(x)).join('\n') + '\n');
 }
 
 function report(run: string, results: GameResult[], o: { model: string; opponent: string; persona: string; budget: number; spent: number }) {

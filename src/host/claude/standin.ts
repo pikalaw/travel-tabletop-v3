@@ -79,6 +79,12 @@ function answerFor(q: string, rand: (n: number) => number, wrong: boolean): Reco
       const count = Number(/exactly (\d+)/.exec(after)?.[1] ?? 1);
       return { reasoning, cards: ids(after.split('Your hand:')[1] ?? '').slice(0, count) };
     }
+    case 'packets': {
+      const n = [...after.matchAll(/^ {2}(\d+)\. /gm)].length;
+      const picked = new Set<number>();
+      while (picked.size < Math.min(3, n)) picked.add(rand(n) + 1);
+      return { reasoning, options: [...picked], option: rand(2) + 1 };
+    }
     case 'triggerOrder': return { reasoning, order: [...after.matchAll(/^ {2}(\d+)\. /gm)].map((m) => Number(m[1])) };
     case 'triggerTargets': return { reasoning, targets: [...after.matchAll(/^ {2}target \d+, (.*?): (.*)$/gm)].map((m) => (/^up to/.test(m[1]!) ? [] : ids(m[2]!).slice(0, Number(/^(\d+) /.exec(m[1]!)?.[1] ?? 1)))) };
     case 'arrange': return { reasoning, top: rand(2) ? ids(after.split('Cards:')[1] ?? '') : [] };
