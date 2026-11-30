@@ -43,12 +43,24 @@ function answerFor(q: string, rand: (n: number) => number, wrong: boolean): Reco
   if (wrong) return { reasoning, option: 999, attackers: ['o0'], blocks: [{ blocker: 'o0', attacker: 'o0' }], cards: [] };
   switch (kind) {
     case 'priority': case 'mulligan': {
-      const options = [...after.matchAll(/^ {2}(\d+)\. .*(?:\n {5}target .*)*/gm)];
+      // An option, and the lines under it: "X: 0 to N", target slots, what its cost takes.
+      const options = [...after.matchAll(/^ {2}(\d+)\. .*(?:\n {5}.*)*/gm)];
       const pick = options[rand(options.length)]!;
-      const option = Number(pick[1]);
-      const slots = [...pick[0].matchAll(/target \d+: (up to )?(\d+) of [^:]*: (.*)/g)];
-      if (!slots.length) return { reasoning, option };
-      return { reasoning, option, targets: slots.map((m) => (m[1] ? [] : ids(m[3]!).slice(0, Number(m[2])))) };
+      const out: Record<string, unknown> = { reasoning, option: Number(pick[1]) };
+      const xMax = /\n {5}X: 0 to (\d+)/.exec(pick[0]);
+      const x = xMax ? rand(Number(xMax[1]) + 1) : 0;
+      if (xMax) out.x = x;
+      const slots = [...pick[0].matchAll(/\n {5}target \d+, (.*?): (.*)/g)];
+      if (slots.length) {
+        out.targets = slots.map((m) => {
+          if (/^up to/.test(m[1]!)) return [];
+          const n = /^(\d+) /.exec(m[1]!);
+          return ids(m[2]!).slice(0, n ? Number(n[1]) : 1);
+        });
+      }
+      for (const m of pick[0].matchAll(/\n {5}(sacrifice|discard) (\d+): (.*)/g)) out[m[1]!] = ids(m[3]!).slice(0, Number(m[2]));
+      for (const m of pick[0].matchAll(/\n {5}tap (?:(\d+) untapped creature|creatures with total power \d+ or more): (.*)/g)) out.tap = m[1] ? ids(m[2]!).slice(0, Number(m[1])) : ids(m[2]!);
+      return out;
     }
     case 'attackers': return { reasoning, attackers: ids(after).filter(() => rand(2) === 0) };
     case 'blockers': {

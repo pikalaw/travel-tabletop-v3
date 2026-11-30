@@ -28,7 +28,7 @@ import { call, ClaudeError, Meter } from '../src/host/claude/client';
 import { playMatch, type Player } from '../src/host/claude/match';
 import { PERSONAS, persona as personaById, type Persona } from '../src/host/claude/personas';
 import { PRICES_AS_OF } from '../src/host/claude/prices';
-import { VERSION } from '../src/host/claude/prompts/v1';
+import { PROMPT } from '../src/host/claude/prompt';
 import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
 import { standIn } from '../src/host/claude/standin';
 import { randomPlayer, simplePlayer } from './opponents';
@@ -95,7 +95,7 @@ async function main() {
   const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
   if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget);
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${PROMPT.VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
   const results: GameResult[] = [];
   console.log(`Run ${run}: ${games} game(s), ${dry ? 'stand-in' : model}, persona ${persona.id}, against ${opponentName}, budget $${budget}`);
 
@@ -161,7 +161,7 @@ function report(run: string, results: GameResult[], o: { model: string; opponent
 
 /** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
 async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${PROMPT.VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   const scores: string[] = [];
   let right = 0, total = 0;

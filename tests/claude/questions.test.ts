@@ -14,7 +14,12 @@ const accepted = (s: GameState, c: Choice) => {
 function answersFor(q: Question): Answer[] {
   switch (q.kind) {
     case 'priority': case 'mulligan':
-      return q.options.map((o, i) => ({ option: i + 1, ...(o.slots ? { targets: o.slots.map((sl) => (sl.upTo ? [] : sl.legal.slice(0, sl.count) as string[])) } : {}) }));
+      return q.options.flatMap((o, i) => (o.x !== undefined ? [0, o.x] : [undefined]).map((x) => ({
+        option: i + 1,
+        ...(x !== undefined ? { x } : {}),
+        ...(o.slots ? { targets: o.slots.map((sl) => (sl.upTo ? [] : sl.legal.slice(0, sl.count === 'x' ? x ?? 0 : sl.count) as string[])) } : {}),
+        ...Object.fromEntries((o.costs ?? []).map((c) => [c.kind, c.kind === 'tap' && c.power !== undefined ? c.options : c.options.slice(0, c.count)])),
+      })));
     case 'attackers': return [{ attackers: [] }, ...q.candidates.map((id) => ({ attackers: [id] }))];
     case 'blockers': return [{ blocks: [] }];
     case 'cards': return [{ cards: q.from.slice(0, q.count) }];

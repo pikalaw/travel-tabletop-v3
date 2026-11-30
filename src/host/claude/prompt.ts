@@ -17,7 +17,10 @@
  */
 import type { GameSetup, Printed } from '../../engine/types';
 import type { Persona } from './personas';
-import * as v1 from './prompts/v1';
+import * as v2 from './prompts/v2';
+
+/** The prompt version Claude's seat plays from. */
+export const PROMPT = v2;
 import { costText } from './view';
 
 export type Block =
@@ -41,6 +44,10 @@ export const TOOLS = [
         reasoning: { type: 'string', description: 'A few words on why: your plan, or what you are playing around.' },
         option: { type: 'integer', description: 'The number of the option you take (priority, mulligan).' },
         targets: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'One list of ids per target slot of the chosen option.' },
+        x: { type: 'integer', description: 'The value of X, in the range the option gives.' },
+        sacrifice: { type: 'array', items: { type: 'string' }, description: "Ids of what the option's cost sacrifices." },
+        discard: { type: 'array', items: { type: 'string' }, description: "Ids of the cards the option's cost discards." },
+        tap: { type: 'array', items: { type: 'string' }, description: "Ids of the creatures the option's cost taps (or that crew)." },
         attackers: { type: 'array', items: { type: 'string' }, description: 'Ids of the creatures that attack.' },
         blocks: { type: 'array', items: { type: 'object', properties: { blocker: { type: 'string' }, attacker: { type: 'string' } }, required: ['blocker', 'attacker'], additionalProperties: false }, description: 'Each blocker with the attacker it blocks.' },
         cards: { type: 'array', items: { type: 'string' }, description: 'Ids of the cards chosen (discard, bottom).' },
@@ -74,7 +81,7 @@ export function cardReference(setup: GameSetup): string {
 }
 
 /** The system text: fixed for the game, so it's cached once and read on every call. */
-export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt = v1): Block[] {
+export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt = PROMPT): Block[] {
   const opp = me === 'p1' ? 'p2' : 'p1';
   const text = [
     `${persona.text} Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`,
