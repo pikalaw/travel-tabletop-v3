@@ -1,0 +1,169 @@
+/**
+ * Measures Claude's seat (v3.5 implementation plan, M1 task 6): plays whole games of Claude against a
+ * scripted opponent, in the engine alone, and reports cost, cache share, call time, and what a person
+ * would wait. Appends a row to docs/claude-measurements.md and writes every decision to
+ * docs/claude-runs/<run>.jsonl, the material for hill-climbing the prompts.
+ *
+ *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
+ *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
+ *
+ * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
+ *
+ * Waiting time, as a person would feel it in the app (scratchpad D5, D21): a real call waits its own
+ * duration; a window Claude answers without a call (one possible answer, or a kind M1 doesn't ask)
+ * still waits, behind the timing mask, a duration drawn from the real calls so far. The candidate
+ * lever "Claude passes ahead out loud" is simulated by counting, in each of the person's turns, only
+ * the first window where Claude could only pass. Both are reported.
+ */
+import { existsSync, mkdirSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { packetPlayable } from '../src/cards/coverage';
+import { pool } from '../src/cards/pool';
+import { gameSetup } from '../src/cards/setup';
+import type { GameState, PlayerId } from '../src/engine/types';
+import { current } from '../src/host/controller';
+import { call, ClaudeError, Meter } from '../src/host/claude/client';
+import { playMatch, type Player } from '../src/host/claude/match';
+import { PERSONAS, persona as personaById } from '../src/host/claude/personas';
+import { PRICES_AS_OF } from '../src/host/claude/prices';
+import { VERSION } from '../src/host/claude/prompts/v1';
+import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
+import { standIn } from '../src/host/claude/standin';
+import { randomPlayer, simplePlayer } from './opponents';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function args(): Record<string, string | true> {
+  const out: Record<string, string | true> = {};
+  const a = process.argv.slice(2);
+  for (let i = 0; i < a.length; i++) {
+    if (!a[i]!.startsWith('--')) continue;
+    const k = a[i]!.slice(2), v = a[i + 1];
+    if (v && !v.startsWith('--')) { out[k] = v; i++; } else out[k] = true;
+  }
+  return out;
+}
+
+const PLAYABLE = pool.packets.filter(packetPlayable);
+
+/** Two random three-packet decks for a seed, the same every time. */
+function decksFor(seed: number): Record<PlayerId, string[]> {
+  let r = seed >>> 0 || 1;
+  const order = [...PLAYABLE].sort(() => { r = (r * 1103515245 + 12345) % 2147483648; return (r % 3) - 1; });
+  return { p1: order.slice(0, 3).map((p) => p.id), p2: order.slice(3, 6).map((p) => p.id) };
+}
+
+function key(): string {
+  if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+  const f = join(root, '.claude-key');
+  if (existsSync(f)) return readFileSync(f, 'utf8').trim();
+  throw new Error('No key: set ANTHROPIC_API_KEY or write it to .claude-key (git-ignored), or run with --standin');
+}
+
+interface GameResult { seed: number; winner: string; turns: number; records: DecisionRecord[]; waitMask: number; waitLever: number; error?: string }
+
+/** A person's wait, in seconds, over the game, from Claude's decision records (see the header). */
+function waits(records: DecisionRecord[], claude: PlayerId, turnsOf: (r: DecisionRecord) => PlayerId, callMs: number[]): { mask: number; lever: number } {
+  const sample = (i: number) => (callMs.length ? callMs[i % callMs.length]! : 3000);
+  let mask = 0, lever = 0;
+  const leveredTurns = new Set<number>();
+  records.forEach((r, i) => {
+    const ms = r.calls ? r.ms : sample(i);
+    mask += ms;
+    // Pass ahead out loud: in the person's turn, after Claude's first pass-only window, the rest cost nothing.
+    const passOnly = r.how === 'skipped' && turnsOf(r) !== claude;
+    if (passOnly && leveredTurns.has(r.turn)) return;
+    if (passOnly) leveredTurns.add(r.turn);
+    lever += ms;
+  });
+  return { mask: mask / 1000, lever: lever / 1000 };
+}
+
+async function main() {
+  const a = args();
+  const games = Number(a.games ?? 2);
+  const firstSeed = Number(a.seed ?? 1);
+  const opponentName = String(a.opponent ?? 'simple');
+  const persona = a.persona ? personaById(String(a.persona)) : PERSONAS[0]!;
+  const model = String(a.model ?? persona.model);
+  const budget = Number(a.budget ?? 5);
+  const dry = a.standin === true;
+  const meter = new Meter(budget);
+  const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
+  const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
+  const results: GameResult[] = [];
+  console.log(`Run ${run}: ${games} game(s), ${dry ? 'stand-in' : model}, persona ${persona.id}, against ${opponentName}, budget $${budget}`);
+
+  for (let k = 0; k < games; k++) {
+    const seed = firstSeed + k;
+    const claude: PlayerId = seed % 2 ? 'p2' : 'p1'; // alternate seats, and so who plays first
+    const decks = decksFor(seed);
+    const setup = gameSetup({ p1: { name: claude === 'p1' ? 'Claude' : 'Lawrence', packets: decks.p1 }, p2: { name: claude === 'p2' ? 'Claude' : 'Lawrence', packets: decks.p2 } }, seed % 4 < 2 ? 'p1' : 'p2');
+    let seat: ReturnType<typeof newSeat> | null = null;
+    const activeAt = new Map<DecisionRecord, PlayerId>();
+    const players = {
+      [claude]: async (s: GameState) => {
+        seat ??= newSeat(s, claude, { ...persona, model });
+        const before = seat.records.length;
+        const c = await decide(seat, s, brain);
+        for (const r of seat.records.slice(before)) activeAt.set(r, s.active);
+        return c;
+      },
+      [claude === 'p1' ? 'p2' : 'p1']: opponent,
+    } as Record<PlayerId, Player>;
+    let error: string | undefined;
+    let g;
+    try { g = await playMatch(setup, seed, players, 4000); } catch (e) {
+      if (!(e instanceof ClaudeError)) throw e;
+      error = `${e.kind}: ${e.message}`;
+    }
+    const records = (seat as ReturnType<typeof newSeat> | null)?.records ?? [];
+    const end = g ? current(g) : null;
+    const callMs = results.flatMap((x) => x.records).concat(records).filter((r) => r.calls).map((r) => r.ms / r.calls);
+    const w = waits(records, claude, (r) => activeAt.get(r) ?? claude, callMs);
+    const winner = end?.result ? (end.result.winner === claude ? 'Claude' : end.result.winner ? 'opponent' : 'draw') : 'unfinished';
+    results.push({ seed, winner, turns: end?.turn ?? 0, records, waitMask: w.mask, waitLever: w.lever, ...(error ? { error } : {}) });
+    const cost = records.reduce((n, r) => n + r.cost, 0);
+    console.log(`  game ${k + 1} (seed ${seed}, Claude ${claude}): ${winner} after ${end?.turn ?? 0} turns · ${records.filter((r) => r.calls).length} decisions asked · $${cost.toFixed(3)} · wait ${w.mask.toFixed(0)} s (${w.lever.toFixed(0)} s with pass-ahead)${error ? ` · stopped: ${error}` : ''}`);
+    if (error) break;
+  }
+  report(run, results, { model: dry ? `${model} (stand-in)` : model, opponent: opponentName, persona: persona.id, budget, spent: meter.spent });
+}
+
+function report(run: string, results: GameResult[], o: { model: string; opponent: string; persona: string; budget: number; spent: number }) {
+  const all = results.flatMap((r) => r.records);
+  const asked = all.filter((r) => r.calls);
+  const usage = asked.flatMap((r) => r.usage ?? []);
+  const sum = (f: (u: (typeof usage)[number]) => number) => usage.reduce((n, u) => n + f(u), 0);
+  const inTokens = sum((u) => u.input_tokens) + sum((u) => u.cache_read_input_tokens ?? 0) + sum((u) => u.cache_creation_input_tokens ?? 0);
+  const cacheShare = inTokens ? sum((u) => u.cache_read_input_tokens ?? 0) / inTokens : 0;
+  const cost = all.reduce((n, r) => n + r.cost, 0);
+  const calls = asked.reduce((n, r) => n + r.calls, 0);
+  const secPerCall = calls ? asked.reduce((n, r) => n + r.ms, 0) / calls / 1000 : 0;
+  const turns = results.reduce((n, r) => n + r.turns, 0) || 1;
+  const n = results.length || 1;
+  const count = (how: DecisionRecord['how']) => all.filter((r) => r.how === how).length;
+  const wins = results.filter((r) => r.winner === 'Claude').length;
+  const row = `| ${run} | ${o.model} | ${o.persona} | ${o.opponent} | ${results.length} | ${wins}/${results.length} | $${(cost / n).toFixed(3)} | ${(cacheShare * 100).toFixed(0)}% | ${secPerCall.toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitLever, 0) / turns).toFixed(1)} s | ${(results.reduce((x, r) => x + r.waitMask, 0) / n / 60).toFixed(1)} min | ${count('asked')}/${count('skipped')}/${count('default')}/${count('retried')}/${count('fallback')} |`;
+  const doc = join(root, 'docs', 'claude-measurements.md');
+  if (!existsSync(doc)) writeFileSync(doc, HEADER);
+  appendFileSync(doc, `${row}\n`);
+  const dir = join(root, 'docs', 'claude-runs');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${run}.jsonl`), results.flatMap((r) => r.records.map((rec) => JSON.stringify({ seed: r.seed, ...rec }))).join('\n') + '\n');
+  console.log(`\n${row}\nSpent $${o.spent.toFixed(3)} of $${o.budget}. Row added to docs/claude-measurements.md; decisions in docs/claude-runs/${run}.jsonl`);
+}
+
+const HEADER = `# Claude's seat: measurements
+
+Runs of \`scripts/measure-claude.ts\` (v3.5 implementation plan, M1 task 6 onwards). Prices as of ${PRICES_AS_OF}. Each run's decisions, with what Claude saw, its reasoning and its answer, are in \`docs/claude-runs/<run>.jsonl\`.
+
+Columns: **cost** per game; **cache** = share of input tokens read from the cache; **s/call** = average seconds per API call; **wait/turn** = what a person waits per game turn for Claude, timing mask included, and with the pass-ahead lever; **wait/game** in minutes; **decisions** = asked / skipped (one answer) / default (kind not asked in M1) / retried / fallback.
+
+| Run | Model | Persona | Opponent | Games | Claude won | Cost/game | Cache | s/call | Wait/turn | Wait/turn, pass-ahead | Wait/game | Decisions a/s/d/r/f |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+`;
+
+void main().catch((e: unknown) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
