@@ -14,3 +14,4 @@ Runs of `scripts/measure-claude.ts --positions` (v3.5 implementation plan, M1 ta
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-30T16-09-21-v1-haiku-5-5-positions | claude-haiku-5-5 | teacher | 15/21 | 3/3 | 3/3 | 3/3 | 3/3 | 0/3 | 0/3 | 3/3 |
 | 2026-11-30T16-13-50-v1-sonnet-5-5-positions | claude-sonnet-5-5 | teacher | 21/21 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| 2026-11-30T17-10-43-v1-opus-5-5-positions | claude-opus-5-5 | teacher | 21/21 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |

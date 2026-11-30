@@ -8,3 +8,4 @@ Columns: **cost** per game; **cache** = share of input tokens read from the cach
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-30T16-10-03-v1-haiku-5-5-simple | claude-haiku-5-5 | teacher | simple | 3 | 3/3 | $0.017 | 96% | 1.4 s | 6.4 s | 5.4 s | 2.0 min | 122/100/15/0/0 |
 | 2026-11-30T16-14-59-v1-sonnet-5-5-simple | claude-sonnet-5-5 | teacher | simple | 3 | 3/3 | $0.293 | 96% | 2.5 s | 12.4 s | 9.7 s | 3.8 min | 115/110/22/1/0 |
+| 2026-11-30T17-11-57-v1-opus-5-5-simple | claude-opus-5-5 | teacher | simple | 2 | 1/2 | $0.498 | 95% | 3.0 s | 13.8 s | 10.1 s | 4.3 min | 69/96/6/0/0 |
