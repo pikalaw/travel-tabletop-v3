@@ -259,47 +259,68 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
   );
 }
 
+type Pair = readonly [ObjectId, ObjectId];
+
 /**
- * One arrow at a time (PRD, "Showing targets"): from a stack item to each of its targets, for the
- * top item by default or the item last tapped. Positions come from the laid-out board.
+ * Lines between cards on the laid-out board, from the first card of each pair to the second, from
+ * the edge facing it. Measured from the cards' positions, and again whenever the layout moves:
+ * images loading, the board's flip animation, a resize, or a row scrolled sideways.
  */
-function Arrows({ s, from, root }: { s: GameState; from: ObjectId | null; root: { current: HTMLDivElement | null } }) {
+function Lines({ pairs, root, cls, testid, head }: { pairs: readonly Pair[]; root: { current: HTMLDivElement | null }; cls: string; testid: string; head?: boolean }) {
   const [lines, setLines] = useState<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
-  const item = from && s.zones.stack.includes(from) ? from : s.zones.stack[s.zones.stack.length - 1];
-  const targets = item ? (s.objects[item]!.targets ?? []).flat() : [];
-  const key = `${s.seq}:${item}:${targets.join()}`;
+  const key = pairs.map((p) => p.join('>')).join();
   const measure = useRef<() => void>(() => undefined);
   measure.current = () => {
     const el = root.current;
-    if (!el || !item || !targets.length) { setLines((l) => (l.length ? [] : l)); return; }
+    if (!el || !pairs.length) { setLines((l) => (l.length ? [] : l)); return; }
     const box = el.getBoundingClientRect();
     const at = (id: string) => el.querySelector(`[data-target="${id}"]`)?.getBoundingClientRect();
-    const a = at(item);
-    if (!a) { setLines([]); return; }
-    setLines(targets.flatMap((t) => {
-      const b = at(t);
-      if (!b) return [];
+    setLines(pairs.flatMap(([from, to]) => {
+      const a = at(from), b = at(to);
+      if (!a || !b) return [];
       const down = b.top > a.bottom;
-      return [{ x1: a.left + a.width / 2 - box.left, y1: (down ? a.bottom : a.top) - box.top, x2: b.left + b.width / 2 - box.left, y2: (down ? b.top + Math.min(12, b.height / 2) : b.bottom - Math.min(12, b.height / 2)) - box.top }];
+      const inset = head ? Math.min(12, b.height / 2) : 0;
+      return [{ x1: a.left + a.width / 2 - box.left, y1: (down ? a.bottom : a.top) - box.top, x2: b.left + b.width / 2 - box.left, y2: (down ? b.top + inset : b.bottom - inset) - box.top }];
     }));
   };
   useLayoutEffect(() => measure.current(), [key]);
-  // Card images load after the first layout and move things, and the flip animation transforms the board: measure again then, and on resize.
   useLayoutEffect(() => {
     const el = root.current;
     const again = () => measure.current();
     el?.addEventListener('load', again, true);
     el?.addEventListener('animationend', again);
+    el?.addEventListener('scroll', again, true);
     window.addEventListener('resize', again);
-    return () => { el?.removeEventListener('load', again, true); el?.removeEventListener('animationend', again); window.removeEventListener('resize', again); };
+    return () => { el?.removeEventListener('load', again, true); el?.removeEventListener('animationend', again); el?.removeEventListener('scroll', again, true); window.removeEventListener('resize', again); };
   }, []);
-  if (!lines.length || !item) return null;
+  if (!lines.length) return null;
   return (
-    <svg class={`arrow ${s.objects[item]!.controller}`} data-testid="arrow">
-      <defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>
-      {lines.map((l, i) => <line key={i} {...l} marker-end="url(#head)" />)}
+    <svg class={cls} data-testid={testid}>
+      {head && <defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>}
+      {lines.map((l, i) => <line key={i} {...l} {...(head ? { 'marker-end': 'url(#head)' } : {})} />)}
     </svg>
   );
+}
+
+/**
+ * One arrow at a time (PRD, "Showing targets"): from a stack item to each of its targets, for the
+ * top item by default or the item last tapped.
+ */
+function Arrows({ s, from, root }: { s: GameState; from: ObjectId | null; root: { current: HTMLDivElement | null } }) {
+  const item = from && s.zones.stack.includes(from) ? from : s.zones.stack[s.zones.stack.length - 1];
+  const pairs = item ? (s.objects[item]!.targets ?? []).flat().map((t) => [item, t] as const) : [];
+  return item ? <Lines pairs={pairs} root={root} cls={`arrow ${s.objects[item]!.controller}`} testid="arrow" head /> : null;
+}
+
+/**
+ * Block lines (PRD, "Showing blocks"): each blocker joined to the attacker it blocks, in the blocking
+ * player's colour, while blocks are being declared and from then until combat damage is played back.
+ */
+function BlockLines({ s, marks, root }: { s: GameState; marks: Marks; root: { current: HTMLDivElement | null } }) {
+  const declared = s.zones.battlefield.flatMap((id) => (s.objects[id]!.attacking !== undefined ? (s.objects[id]!.blockedBy ?? []).map((b) => [b, id] as const) : []));
+  const pairs = marks.blocks.size ? [...marks.blocks] : declared;
+  const blocker = pairs[0] && s.objects[pairs[0][0]];
+  return blocker ? <Lines pairs={pairs} root={root} cls={`block-lines ${blocker.controller}`} testid="block-lines" /> : null;
 }
 
 export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, side }: {
@@ -339,6 +360,7 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
         <div class="main" key={bottom}>{opp}{me}{hand}</div>
         <div class="side">{bandEl}{side}</div>
         <Arrows s={s} from={arrowFrom} root={root} />
+        <BlockLines s={s} marks={marks} root={root} />
       </div>
     );
   }
@@ -346,6 +368,7 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
     <div class={`board facing-${bottom}`} key={bottom} ref={root}>
       {opp}{bandEl}{me}{hand}
       <Arrows s={s} from={arrowFrom} root={root} />
+      <BlockLines s={s} marks={marks} root={root} />
     </div>
   );
 }

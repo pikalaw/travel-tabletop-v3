@@ -253,3 +253,22 @@ test('pass ahead offers "this combat" only until combat is over', async ({ page 
   await expect(page.getByTestId('pass-turn')).toBeVisible();
   await expect(page.getByTestId('pass-combat')).toHaveCount(0);
 });
+
+test('a line joins each blocker to its attacker, from the declaration until combat damage', async ({ page }) => {
+  test.setTimeout(240_000);
+  await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
+  for (let i = 0; i < 400; i++) {
+    if (await page.getByTestId('block').isVisible() && await page.locator('.half.me .field .card.pickable').count()) break;
+    await playRandomly(page, 41 + i, 1, true);
+  }
+  await expect(page.getByTestId('block')).toBeVisible();
+  await expect(page.getByTestId('block-lines')).toHaveCount(0);
+  await tapPoint(page.locator('.half.me .field .card.pickable').first()).then((p) => page.locator('.half.me .field .card.pickable').first().click({ position: p }));
+  const attacker = page.locator('.half.opp .field .card.pickable').first();
+  await attacker.click({ position: await tapPoint(attacker) });
+  await expect(page.getByTestId('block-lines').locator('line')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/block-lines.png' });
+  // Declared: the line stays through the windows after blocks.
+  await page.getByTestId('block').click();
+  await expect(page.getByTestId('block-lines').locator('line')).toHaveCount(1);
+});

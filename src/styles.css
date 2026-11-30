@@ -231,6 +231,9 @@ button { font: inherit; color: inherit; }
 .arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
 .arrow line { stroke: var(--role); stroke-width: 2.5; stroke-dasharray: 6 4; opacity: .9; }
 .arrow marker path { fill: var(--role); }
+/* Block lines: a blocker joined to the attacker it blocks, in the blocking player's colour. */
+.block-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
+.block-lines line { stroke: var(--role); stroke-width: 3; stroke-linecap: round; opacity: .75; }
 .sick { position: absolute; left: 3px; top: 3px; background: rgba(0, 0, 0, .8); color: #b9c7ff; border: 1px solid rgba(185, 199, 255, .5); border-radius: 7px; padding: 0 5px; font-size: 10px; font-weight: 800; font-style: italic; z-index: 1; }
 .hand .card.fresh { transform: translateY(-6px); }
 .new-tab { position: absolute; left: 50%; top: -7px; transform: translateX(-50%); background: var(--gold); color: #17130a; font-size: 9px; font-weight: 800; letter-spacing: .5px; padding: 1px 6px; border-radius: 6px; z-index: 2; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
