@@ -3,9 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { attackCandidates, legalActions } from '../src/engine/engine';
 import type { Choice } from '../src/engine/types';
 import { current, newGame } from '../src/host/controller';
-import { acting, choose, handingOff, look, newInHand, resignGame, startSession, visibleHand, type Session } from '../src/host/session';
+import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, resignGame, startSession, visibleHand, type Session } from '../src/host/session';
+import { sharedMoment } from '../src/host/moments';
+import { randomAnswer } from './random-player';
+import { safeDefault } from '../src/host/claude/questions';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
+
+/** A plain answer, when a random one is refused as a whole. */
+const plain = (s: Parameters<typeof safeDefault>[0]) => safeDefault(s);
 
 function ok(x: Session | { refused: string }): Session {
   if ('refused' in x) throw new Error(x.refused);
@@ -129,4 +135,31 @@ describe('the device session', () => {
     if ('refused' in r) throw new Error(r.refused);
     expect(visibleHand(r)).toBeNull();
   });
+
+  it('with one person against Claude, nothing blinds: the board faces the person, their hand shows, Claude answers its own questions', () => {
+    for (const seed of [1, 2, 3]) {
+      let x = startSession(newGame(setup(deck('mountain', ['goblin', 'ogre'], 40), deck('forest', ['bear', 'rhino'], 40)), seed), { p2: { kind: 'claude', persona: 'teacher' } });
+      let claudeAsked = 0, playbacks = 0;
+      for (let i = 0; i < 600 && current(x.game).decision; i++) {
+        const s = current(x.game);
+        expect([alone(x), x.facing, visibleHand(x), handingOff(x), playbackFacing(x, s)]).toEqual(['p1', 'p1', 'p1', false, 'p1']);
+        const p = acting(x)!;
+        const c = randomAnswer(s);
+        if (p === 'p2') {
+          claudeAsked++;
+          expect(choose(x, c), 'the person never answers for Claude').toEqual({ refused: 'Claude is deciding' });
+          const tried = chooseFor(x, 'p2', c);
+          const next = 'refused' in tried ? ok(chooseFor(x, 'p2', plain(s))) : tried;
+          if (sharedMoment(next.game.states, x.game.states.length - 1, next.game.states.length - 1)) playbacks++;
+          x = next;
+        } else {
+          expect(chooseFor(x, 'p1', c)).toEqual({ refused: 'Only for a Claude seat' });
+          const next = choose(x, c);
+          x = 'refused' in next ? ok(choose(x, plain(s))) : next;
+        }
+      }
+      expect(claudeAsked).toBeGreaterThan(10);
+      expect(playbacks).toBeGreaterThan(0);
+    }
+  }, 120_000);
 });

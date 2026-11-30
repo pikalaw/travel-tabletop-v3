@@ -132,7 +132,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   // New steps not yet picked up by the playback effect: hold the board's side until it starts.
   const pending = states.length > seen.current;
   const shownBottom = useRef(liveBottom);
-  const bottom = beat ? playbackFacing(states[beat.at]!) : pending ? shownBottom.current : liveBottom;
+  const bottom = beat ? playbackFacing(session, states[beat.at]!) : pending ? shownBottom.current : liveBottom;
   shownBottom.current = bottom;
   const controls: Controls = {
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),

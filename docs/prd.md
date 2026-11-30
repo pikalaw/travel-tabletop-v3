@@ -53,6 +53,8 @@ Two players share one phone. Seven principles decide everything the app does wit
 6. **A pass needs no hidden information.** It costs one tap on the hand-off bar, without Look, so the phone can stay flat on the table. Passing ahead is said out loud to both players.
 7. **The footer's colour says who should hold the phone:** a player's colour for their question, neutral gold for a shared moment both watch. Undo that would take back the other player's decision asks first and names them ("Undo Claire's block").
 
+**One person against Claude (v3.5).** A seat is a person or Claude; with two people the principles above read exactly as written. With one, the other seat Claude's, nobody else may be watching the device, so: a question for Claude's seat goes to Claude, never to a hand-off (1); nothing blinds, the board faces the person all game and their hand stays shown, while Claude's cards never show and Claude sees only what its seat may (2); every Claude window takes a short random delay, so its timing says nothing about its hand (3); and Claude plays under a person's rules: only legal options, its choices in the decision log like anyone's.
+
 **Rules simplifications.** These change how the rules are presented, not who sees what, so they are not exceptions to the principles:
 
 - **Windows open only where instants matter** (the table below); the engine passes for both players in every other step. The pool's 55 instants and 5 flash cards are nearly all combat tricks, removal and three counterspells; almost nothing wants upkeep or the draw step.

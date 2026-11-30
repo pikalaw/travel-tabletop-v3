@@ -9,9 +9,14 @@
  * players watch blinds it again: a hand-off, a pass from the hand-off bar, a playback of what just
  * happened (host/moments.ts), a new turn. Visiting players hand back to the active player's side.
  * A playback faces the player whose turn it is (`playbackFacing`).
+ *
+ * With one person at the device (a game against Claude, v3.5), nobody else may be watching, so
+ * nothing blinds (principle 2): the board faces the person all game, their hand stays shown, and a
+ * question for Claude's seat goes to Claude (`chooseFor`), never to a hand-off (principle 1).
  */
 import type { Choice, GameState, ObjectId, PlayerId, Refusal } from '../engine/types';
-import { current, passAhead, passEmptyWindow, redo, resign, submit, undo, type Game, type PassAhead } from './controller';
+import { current, passAhead, passEmptyWindow, play, redo, resign, submit, undo, type Game, type Move, type PassAhead } from './controller';
+import { isClaude, people, seatsOf, type Seats } from './seats';
 import { sharedMoment } from './moments';
 
 export interface Session {
@@ -22,6 +27,15 @@ export interface Session {
   revealed: boolean;
   /** Each player's hand as it was when the device last left them: cards not in it are new to them. */
   seen?: Partial<Record<PlayerId, ObjectId[]>>;
+  /** Who sits where; missing, as in v3, means two people. */
+  seats?: Partial<Seats>;
+}
+
+/** The one person at the device when the other seat is Claude's, or null when two people share it. */
+export function alone(x: Session): PlayerId | null {
+  const seats = seatsOf(x.seats);
+  if (people(seats) !== 1) return null;
+  return isClaude(seats, 'p1') ? 'p2' : 'p1';
 }
 
 /**
@@ -47,6 +61,7 @@ export const acting = (x: Session): PlayerId | null => current(x.game).decision?
 
 /** True when the player who must act isn't the one holding an unblinded device. */
 export const handingOff = (x: Session): boolean => {
+  if (alone(x)) return false; // one person holds the device all game; Claude's questions go to Claude
   const p = acting(x);
   return p !== null && (p !== x.facing || !x.revealed);
 };
@@ -57,13 +72,15 @@ export const handingOff = (x: Session): boolean => {
  * hands are blinded then, and the turn is public. When the playback ends the board faces whoever
  * acts next, as at any other time.
  */
-export const playbackFacing = (shown: GameState): PlayerId => shown.active;
+export const playbackFacing = (x: Session, shown: GameState): PlayerId => alone(x) ?? shown.active;
 
 /** Whose hand may be drawn face up right now: only the facing player's, and only when they act or nobody does. */
-export const visibleHand = (x: Session): PlayerId | null => (x.revealed && !handingOff(x) ? x.facing : null);
+export const visibleHand = (x: Session): PlayerId | null => alone(x) ?? (x.revealed && !handingOff(x) ? x.facing : null);
 
-export function startSession(game: Game): Session {
-  return { game, facing: current(game).active, revealed: false };
+export function startSession(game: Game, seats?: Partial<Seats>): Session {
+  const x: Session = { game, facing: current(game).active, revealed: false, ...(seats ? { seats } : {}) };
+  const person = alone(x);
+  return person ? { ...x, facing: person, revealed: true } : x;
 }
 
 /** The acting player takes the device and unblinds. */
@@ -91,10 +108,20 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
   if (!p) return { refused: 'Nothing to decide' };
   if (fromBar && choice.kind !== 'pass') return { refused: 'Only a pass can be made without looking' };
   if (!fromBar && handingOff(x)) return { refused: 'Tap Look first' };
+  if (isClaude(seatsOf(x.seats), p)) return { refused: 'Claude is deciding' };
   const g = opts.ahead && choice.kind === 'pass' ? passAhead(x.game, opts.ahead) : submit(x.game, choice);
   if ('refused' in g) return g;
   const after = settle({ ...x, game: g }, x.game, fromBar ? null : p);
   return remember(x, fromBar ? after : shorten(after, p));
+}
+
+/** Claude's seat answers its own decision (principle 1): a choice, or a pass announcing passing ahead. */
+export function chooseFor(x: Session, p: PlayerId, m: Move): Session | Refusal {
+  if (!isClaude(seatsOf(x.seats), p)) return { refused: 'Only for a Claude seat' };
+  if (acting(x) !== p) return { refused: "It isn't Claude's decision" };
+  const g = play(x.game, m);
+  if ('refused' in g) return g;
+  return settle({ ...x, game: g }, x.game, null);
 }
 
 /** The player holding the device resigns. */
@@ -109,6 +136,7 @@ export function resignGame(x: Session, p: PlayerId): Session | Refusal {
  * blinds; at a new turn, or when a visiting player is done, it turns to the active player's side.
  */
 function settle(x: Session, before: Game, by: PlayerId | null): Session {
+  if (alone(x)) return x; // nobody else watches: nothing blinds, and the board stays the person's
   const s = current(x.game);
   const newTurn = s.turn > 0 && s.turn !== current(before).turn;
   const shared = newTurn || sharedMoment(x.game.states, before.states.length - 1, x.game.states.length - 1);

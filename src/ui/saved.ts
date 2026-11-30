@@ -7,7 +7,7 @@
 import { gameSetup } from '../cards/setup';
 import type { GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
-import { startSession, type Session } from '../host/session';
+import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
 import { BUILD_ID } from '../version';
 
@@ -89,7 +89,7 @@ const setupOf = (spec: GameSpec) => gameSetup({
 }, spec.first);
 
 export function begin(spec: GameSpec): Session {
-  return startSession(newGame(setupOf(spec), spec.seed));
+  return startSession(newGame(setupOf(spec), spec.seed), spec.seats);
 }
 
 /** Saves a game and its line in the index; a game that just finished pushes out the oldest beyond FINISHED_KEEP. */
@@ -115,7 +115,9 @@ export function load(id: string): { spec: GameSpec; session: Session } | null {
     const game = restore({ setup: setupOf(saved.spec), seed: saved.spec.seed, choices: saved.choices });
     // Announcements saved by builds before they remembered the stack are dropped.
     const ahead = Object.fromEntries(Object.entries(saved.ahead ?? {}).filter(([, a]) => Array.isArray(a?.stack)));
-    return { spec: saved.spec, session: { game: { ...game, ahead }, ...(saved.seen ? { seen: saved.seen } : {}), facing: saved.facing, revealed: false } };
+    const resumed: Session = { game: { ...game, ahead }, ...(saved.seen ? { seen: saved.seen } : {}), facing: saved.facing, revealed: false, ...(saved.spec.seats ? { seats: saved.spec.seats } : {}) };
+    // Against Claude nothing is ever blinded, so a reload comes back shown (principle 2).
+    return { spec: saved.spec, session: alone(resumed) ? { ...resumed, revealed: true } : resumed };
   } catch {
     return null;
   }
