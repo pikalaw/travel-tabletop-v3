@@ -1,0 +1,133 @@
+/**
+ * Claude's view of the game (v3.5 implementation plan, M1 task 1): the game state as the compact
+ * board text one seat may see. Only public facts and the seat's own hand: the other hand and both
+ * libraries appear as counts, never their cards or their order. Deterministic, so the same state
+ * always gives the same text (the prompt cache depends on it).
+ *
+ * Cards are named with their object id in brackets ("Iguana Parrot [o12]"), the handle Claude's
+ * answers use; their rules text lives in the card reference, not here.
+ */
+import { characteristics, summoningSick } from '../../engine/characteristics';
+import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../../engine/types';
+import { other } from '../../engine/types';
+
+const STEPS: Record<Step, string> = {
+  untap: 'untap', upkeep: 'upkeep', draw: 'draw', main1: 'first main phase', beginCombat: 'beginning of combat',
+  attackers: 'declare attackers', blockers: 'declare blockers', firstStrikeDamage: 'first-strike damage',
+  damage: 'combat damage', endCombat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup',
+};
+
+const name = (s: GameState, p: PlayerId) => s.setup.players[p].name;
+
+/** "{1}{R}", from parsed symbols. */
+export function costText(cost: readonly ManaSymbol[]): string {
+  return cost.map((m) => {
+    switch (m.kind) {
+      case 'generic': return `{${m.amount}}`;
+      case 'color': return `{${m.color}}`;
+      case 'hybrid': return `{${m.colors.join('/')}}`;
+      case 'colorless': return '{C}';
+      case 'x': return '{X}';
+    }
+  }).join('');
+}
+
+/** A card by name and id: "Iguana Parrot [o12]". */
+export function cardRef(s: GameState, id: ObjectId): string {
+  const o = s.objects[id];
+  return o ? `${characteristics(s, o).name} [${id}]` : `[${id}]`;
+}
+
+/** A target in words: a card, or "you" / the other player's name. */
+export function targetRef(s: GameState, me: PlayerId, t: Target): string {
+  if (t === 'p1' || t === 'p2') return t === me ? 'you' : name(s, t);
+  return cardRef(s, t);
+}
+
+/** One permanent: name and id, then what a player sees on the table. */
+function permanent(s: GameState, me: PlayerId, o: GameObject): string {
+  const c = characteristics(s, o);
+  const bits: string[] = [];
+  if (c.types.includes('Creature')) bits.push(`${c.power}/${c.toughness}`);
+  const kws = c.keywords.filter((k) => k !== 'Basic');
+  if (kws.length) bits.push(kws.join(', ').toLowerCase());
+  const counters = Object.entries(o.counters).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k} counter${n > 1 ? 's' : ''}`);
+  bits.push(...counters);
+  if (o.damage > 0) bits.push(`${o.damage} damage marked`);
+  if (o.tapped) bits.push('tapped');
+  if (c.types.includes('Creature') && summoningSick(s, o)) bits.push('summoning sick');
+  if (o.attacking !== undefined) bits.push(`attacking ${o.attacking === me ? 'you' : name(s, o.attacking)}`);
+  if (o.blocking?.length) bits.push(`blocking ${o.blocking.map((b) => cardRef(s, b)).join(', ')}`);
+  if (o.attachedTo) bits.push(`attached to ${cardRef(s, o.attachedTo)}`);
+  if (o.chosenColor) bits.push(`chose ${o.chosenColor}`);
+  if (o.controller !== o.owner) bits.push(`owned by ${o.owner === me ? 'you' : name(s, o.owner)}`);
+  return `${c.name} [${o.id}]${bits.length ? ` (${bits.join('; ')})` : ''}`;
+}
+
+const pool = (s: GameState, p: PlayerId): string => {
+  const ps = s.players[p];
+  const all = (['W', 'U', 'B', 'R', 'G', 'C'] as (Color | 'C')[]).flatMap((k) => Array<string>(ps.pool[k] + ps.combatPool[k]).fill(`{${k}}`));
+  return all.join('');
+};
+
+/** One player's side of the table; the seat's own hand only when it's the seat's. */
+function side(s: GameState, me: PlayerId, p: PlayerId): string[] {
+  const ps = s.players[p];
+  const mine = p === me;
+  const head = `${mine ? `You (${name(s, p)})` : name(s, p)}: ${ps.life} life · hand ${s.zones[`${p}.hand`].length} · library ${s.zones[`${p}.library`].length}`;
+  const extras = [
+    Object.entries(ps.counters).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k} counter${n > 1 ? 's' : ''}`).join(', '),
+    pool(s, p) ? `mana pool ${pool(s, p)}` : '',
+    s.active === p ? `lands played this turn ${ps.landsPlayed}` : '',
+  ].filter(Boolean);
+  const lines = [extras.length ? `${head} · ${extras.join(' · ')}` : head];
+  if (mine) {
+    const hand = s.zones[`${p}.hand`].map((id) => {
+      const o = s.objects[id]!;
+      const printed = s.setup.cards[o.card]!;
+      return `${cardRef(s, id)} ${costText(printed.manaCost)}`.trim();
+    });
+    lines.push(`  Hand: ${hand.length ? hand.join(' · ') : 'empty'}`);
+  }
+  const mineHere = s.zones.battlefield.map((id) => s.objects[id]!).filter((o) => o.controller === p);
+  const lands = mineHere.filter((o) => characteristics(s, o).types.includes('Land') && !characteristics(s, o).types.includes('Creature'));
+  const rest = mineHere.filter((o) => !lands.includes(o));
+  lines.push(`  Lands: ${lands.length ? lands.map((o) => permanent(s, me, o)).join(' · ') : 'none'}`);
+  lines.push(`  Other permanents: ${rest.length ? rest.map((o) => permanent(s, me, o)).join(' · ') : 'none'}`);
+  const pile = (z: 'graveyard' | 'exile') => s.zones[`${p}.${z}`].map((id) => {
+    const playable = s.objects[id]!.permissions?.some((x) => x.player === me);
+    return `${cardRef(s, id)}${playable ? ' (you may play it)' : ''}`;
+  });
+  const gy = pile('graveyard'), ex = pile('exile');
+  if (gy.length) lines.push(`  Graveyard (newest last): ${gy.join(' · ')}`);
+  if (ex.length) lines.push(`  Exile: ${ex.join(' · ')}`);
+  return lines;
+}
+
+/** The stack, top first, with each item's controller and targets. */
+function stack(s: GameState, me: PlayerId): string[] {
+  const ids = [...s.zones.stack].reverse();
+  if (!ids.length) return ['Stack: empty'];
+  return ['Stack (top first):', ...ids.map((id) => {
+    const o = s.objects[id]!;
+    const who = o.controller === me ? 'yours' : name(s, o.controller);
+    const what = o.ability ? `${o.ability.sourceName}'s ${o.ability.kind} ability: ${o.ability.def.text}` : cardRef(s, id);
+    const targets = (o.targets ?? []).flat();
+    return `  ${what} [${id}] (${who})${targets.length ? ` targeting ${targets.map((t) => targetRef(s, me, t)).join(', ')}` : ''}`;
+  })];
+}
+
+/** The whole board as the seat `me` may see it. */
+export function seatView(s: GameState, me: PlayerId): string {
+  const opp = other(me);
+  const whose = s.active === me ? 'your turn' : `${name(s, s.active)}'s turn`;
+  return [
+    `Turn ${s.turn}, ${whose}, ${STEPS[s.step]}.`,
+    ...side(s, me, me),
+    ...side(s, me, opp),
+    ...stack(s, me),
+  ].join('\n');
+}
+
+/** The public events since index `from` of the game's event list. */
+export const eventsSince = (s: GameState, from: number): string[] => s.events.slice(from).map((e) => e.text);
