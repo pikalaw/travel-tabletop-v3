@@ -40,8 +40,9 @@ function passUntil(s: GameState, until: (s: GameState) => boolean): GameState {
 }
 
 /**
- * p1's first main phase on turn 1, both hands kept, with these cards put in place: `p1:` and `p2:`
- * permanents (not summoning sick), `hand1:`/`hand2:` cards (the only cards in hand), and life totals.
+ * p1's first main phase, as if on turn 7, with these cards put in place: `p1:` and `p2:` permanents
+ * (not summoning sick), `hand1:`/`hand2:` cards (Claude's only cards in hand; the opponent also
+ * holds three it can't see), and life totals.
  */
 function table(cards: { p1?: Record<string, string>; p2?: Record<string, string>; hand1?: Record<string, string>; hand2?: Record<string, string> }, life: Partial<Record<PlayerId, number>> = {}, claude: PlayerId = 'p1') {
   const names = [...Object.values(cards.p1 ?? {}), ...Object.values(cards.p2 ?? {}), ...Object.values(cards.hand1 ?? {}), ...Object.values(cards.hand2 ?? {}), 'Plains', 'Forest'];
@@ -52,6 +53,11 @@ function table(cards: { p1?: Record<string, string>; p2?: Record<string, string>
   s = passUntil(s, (x) => x.step === 'main1' && x.decision?.kind === 'priority' && x.decision.player === 'p1');
   s = structuredClone(s);
   for (const p of ['p1', 'p2'] as const) for (const id of [...s.zones[zoneOf(p, 'hand')]]) move(s, id, zoneOf(p, 'library'), { bottom: true });
+  // A game under way, not turn 1 with a board already out (which Claude found odd): p1's fourth turn,
+  // and the opponent holding three cards Claude can't see.
+  s.turn = 7;
+  const opponent = claude === 'p1' ? 'p2' : 'p1';
+  for (let i = 0; i < 3; i++) createObject(s, idOf('Forest'), opponent, zoneOf(opponent, 'hand'));
   const ids: Record<string, ObjectId> = {};
   const put = (p: PlayerId, where: 'battlefield' | 'hand', named: Record<string, string> = {}) => {
     for (const [key, card] of Object.entries(named)) {

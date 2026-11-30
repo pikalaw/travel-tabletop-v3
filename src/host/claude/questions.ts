@@ -303,9 +303,10 @@ export function toChoice(q: Question, a: Answer): Move | { error: string } {
         c.x = x;
       }
       if (o.slots) {
-        const targets = a.targets ?? [];
-        if (targets.length !== o.slots.length) return { error: `This option needs ${o.slots.length} list${o.slots.length > 1 ? 's' : ''} of targets` };
-        c.targets = targets;
+        // An "up to" slot may be left out: it takes no targets (Crashing Wave with X = 0).
+        const targets = o.slots.map((sl, k) => a.targets?.[k] ?? (sl.upTo ? [] : undefined));
+        if (targets.some((t) => !t) || (a.targets?.length ?? 0) > o.slots.length) return { error: `This option needs ${o.slots.length} list${o.slots.length > 1 ? 's' : ''} of targets` };
+        c.targets = targets as string[][];
       }
       for (const cs of o.costs ?? []) {
         const chosen = a[cs.kind];

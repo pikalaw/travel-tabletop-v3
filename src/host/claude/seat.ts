@@ -191,7 +191,7 @@ function stepwise(q: Question, why: string): ((a: Answer) => Iterable<Step>) | n
       yield {
         ask: `Option ${a.option}, target ${k + 1} (${sl.text}): give "targets" with one list holding only this target's ids, from: ${ids(sl.legal)}.`,
         take: (input, into) => {
-          const chosen = input.targets?.[0];
+          const chosen = input.targets?.[0] ?? (sl.upTo ? [] : undefined); // an "up to" slot may take none
           if (!chosen || chosen.some((id) => !sl.legal.includes(id))) return `Give "targets": [[ids from ${ids(sl.legal)}]]`;
           (into.targets ??= []).push(chosen);
           return null;

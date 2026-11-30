@@ -72,10 +72,12 @@ describe('questions for Claude', () => {
   }, 120_000);
 
   it('a wrong option number or missing targets is caught before the engine', () => {
-    const s = states.find((x) => ask(x)?.kind === 'priority' && (ask(x) as { options: { slots?: unknown }[] }).options.some((o) => o.slots))!;
+    // An option whose targets are required (not "up to", which may be left empty).
+    const required = (o: { slots?: { upTo: boolean }[] }) => !!o.slots?.some((sl) => !sl.upTo);
+    const s = states.find((x) => ask(x)?.kind === 'priority' && (ask(x) as { options: { slots?: { upTo: boolean }[] }[] }).options.some(required))!;
     const q = ask(s)!;
     expect(toChoice(q, { option: 999 })).toMatchObject({ error: expect.stringContaining('Choose an option') });
-    const withTargets = (q as { options: { slots?: unknown }[] }).options.findIndex((o) => o.slots) + 1;
+    const withTargets = (q as { options: { slots?: { upTo: boolean }[] }[] }).options.findIndex(required) + 1;
     expect(toChoice(q, { option: withTargets })).toMatchObject({ error: expect.stringContaining('targets') });
   }, 120_000);
 });

@@ -59,4 +59,13 @@ describe('whole actions for Claude', () => {
     expect(questionText(s, q)).toMatch(/tap creatures with total power 2 or more: .*\(power 2\)/);
     expect(legal(s, q, { option: n, tap: [ids.p1[2]!] })).toBeNull();
   });
+
+  it('an "up to X" slot may be left out: Crashing Wave with X = 0 targets nothing', () => {
+    const { s, ids } = board({ p1: lands(2, 'Island'), p2: ['Capital Guard'], hand1: ['Crashing Wave'] });
+    const q = priority(s);
+    const [{ n }] = named(q, 'Crashing Wave') as [{ o: Option; n: number }];
+    expect(legal(s, q, { option: n, x: 0 })).toBeNull();
+    expect(legal(s, q, { option: n, x: 0, targets: [[]] })).toBeNull();
+    expect(legal(s, q, { option: n, x: 0, targets: [[ids.p2[0]!]] })).not.toBeNull(); // more than X
+  });
 });

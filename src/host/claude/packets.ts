@@ -37,7 +37,7 @@ export function packetProfile(p: Packet): string {
 /** The question, in words: every pickable packet, numbered. */
 export function pickQuestion(): string {
   return [
-    'Question (packets): before the game, build your deck: choose 3 different packets of 20 cards each (your opponent picks theirs without seeing yours). Give "options": the 3 packet numbers. Also give "option": 1 to play first or 2 to draw first, if you win the coin flip.',
+    'Question (packets): before the game, build your deck: choose 3 different packets of 20 cards each (your opponent picks theirs without seeing yours). Answer with two fields: "options", the 3 packet numbers, and "option", 1 to play first or 2 to draw first if you win the coin flip; e.g. {"options": [4, 17, 30], "option": 1}.',
     ...PICKABLE.map((p, i) => `  ${i + 1}. ${packetProfile(p)}`),
   ].join('\n');
 }
@@ -64,8 +64,8 @@ export interface PacketPick {
 function check(input: { options?: number[]; option?: number }): string | null {
   const nums = input.options ?? [];
   if (nums.length !== 3 || new Set(nums).size !== 3 || nums.some((n) => !Number.isInteger(n) || n < 1 || n > PICKABLE.length)) return `Give "options": 3 different packet numbers from 1 to ${PICKABLE.length}`;
-  if (input.option !== 1 && input.option !== 2) return 'Give "option": 1 to play first or 2 to draw first';
-  return null;
+  if (input.option !== undefined && input.option !== 1 && input.option !== 2) return 'Give "option": 1 to play first or 2 to draw first';
+  return null; // without "option", it plays first: its packets are what matters
 }
 
 /** Three random packets, the same for a seed: the fallback. */
@@ -91,7 +91,7 @@ export async function pickPackets(persona: Persona, brain: Brain, seed: number):
     if (input.reasoning) pick.reasoning = input.reasoning;
     if (input.say) pick.say = input.say;
     const why = call ? check(input) : 'Answer with the choose tool';
-    if (!why) return { ...pick, packets: input.options!.map((n) => PICKABLE[n - 1]!.id), play: input.option === 1, how: attempt ? 'retried' : 'asked' };
+    if (!why) return { ...pick, packets: input.options!.map((n) => PICKABLE[n - 1]!.id), play: input.option !== 2, how: attempt ? 'retried' : 'asked' };
     (pick.refusals ??= []).push(why);
     const results = reply.content.filter((b) => b.type === 'tool_use').map((b) => ({ toolUseId: (b as { id: string }).id, result: `refused: ${why}` }));
     conversation = withTurn(conversation, `Your answer was refused: ${why}. Answer again.`, results);

@@ -30,6 +30,9 @@ describe("Claude's packets", () => {
     const bad = { reasoning: 'Oops.', options: [1, 1, 2], option: 1 };
     const retried = await pickPackets(persona('teacher'), replying(bad, { reasoning: 'Fixed.', options: [4, 5, 6], option: 1 }), 1);
     expect(retried).toMatchObject({ how: 'retried', calls: 2, play: true, refusals: [expect.stringMatching(/3 different packet numbers/)] });
+    // Valid packets without "option" are kept, playing first.
+    const noOrder = await pickPackets(persona('teacher'), replying({ reasoning: 'Fliers; play first.', options: [1, 2, 3] }), 1);
+    expect(noOrder).toMatchObject({ how: 'asked', play: true, packets: PICKABLE.slice(0, 3).map((p) => p.id) });
     const a = await pickPackets(persona('teacher'), replying(bad, bad), 7);
     const b = await pickPackets(persona('teacher'), replying(bad, bad), 7);
     expect(a.how).toBe('fallback');
