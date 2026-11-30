@@ -29,6 +29,8 @@ export interface FooterProps {
   s: GameState;
   /** Whose decision the device is being handed to, during a hand-off. */
   handoffTo: PlayerId | null;
+  /** Claude's seat deciding (principle 7: Claude's colour while it thinks). */
+  thinking?: PlayerId | null;
   /** During a playback, what both players are watching: the footer is shared (principle 7). */
   watching?: string;
   /** A cast or activation is in progress: its prompt has the buttons. */
@@ -75,6 +77,14 @@ export function Footer(f: FooterProps) {
         <span class="say"><b>Both</b>: watch {f.watching}</span>
         {menu}
         {f.canUndo && <button class={undoClass} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision. Taking back the other player's asks first." data-testid="bar-undo">{undoLabel}</button>}
+      </div>
+    );
+  }
+  if (f.thinking) {
+    return (
+      <div class={`foot ${f.thinking} thinking`} data-testid="thinking">
+        <span class="say"><span class="spinner" aria-hidden="true" /> <b class={`who ${f.thinking}`}>{playerName(s, f.thinking)}</b> is thinking…</span>
+        {menu}
       </div>
     );
   }

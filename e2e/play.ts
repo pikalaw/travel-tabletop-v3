@@ -38,7 +38,7 @@ export async function newGame(page: Page, seed: number, p1: string[], p2: string
  * Taps through `steps` screens at random; fails on a page error or a hand shown during a hand-off.
  * An `eager` player always looks rather than passing from the bar, and usually plays what it can.
  */
-export async function playRandomly(page: Page, seed: number, steps: number, eager = false) {
+export async function playRandomly(page: Page, seed: number, steps: number, eager = false, alone = false) {
   let r = seed;
   const rnd = (n: number) => { r = (r * 1103515245 + 12345) % 2147483648; return r % n; };
   const vis = (id: string) => page.getByTestId(id).first().isVisible();
@@ -58,13 +58,17 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
     if (await vis('beat-end')) {
       // While playback shows what happened, the prompt asks nothing; a tap on the board ends it, and opens nothing.
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
-      // A playback is shared: both hands are blinded and the footer is neither player's.
-      await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a playback').toHaveCount(0);
+      // A playback is shared: the footer is neither player's. With two people both hands are blinded and
+      // it faces the player whose turn it is; with one (against Claude) nobody else watches, so the
+      // person's hand stays shown and the board faces them (principle 2).
       await expect(page.getByTestId('shared-foot')).toBeVisible();
-      // It faces the player whose turn it is, whoever passed, so a turn's effects are all seen the same way up.
       const game = page.locator('.game');
       const [facing, turn] = await game.evaluate((el) => [(el as HTMLElement).dataset.facing, (el as HTMLElement).dataset.turn]); // one read: a beat can move on between two
-      if (await vis('beat-end')) expect(facing, 'a playback faces the turn').toBe(turn);
+      if (alone) expect(facing, 'against Claude the board faces the person').toBe('p1');
+      else {
+        await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a playback').toHaveCount(0);
+        if (await vis('beat-end')) expect(facing, 'a playback faces the turn').toBe(turn);
+      }
       const card = page.locator('.field .card').first();
       if (rnd(2) && (await card.count())) {
         await card.click({ position: await tapPoint(card) });
@@ -73,6 +77,7 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
       } else await page.getByTestId('beat-end').click(); // end the playback
       continue;
     }
+    if (await vis('thinking')) { await page.waitForTimeout(150); continue; } // Claude's turn: nothing for the person to tap
     if (await vis('handoff')) {
       await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a hand-off').toHaveCount(0);
       await expect(page.locator('.prompt'), 'no prompt shows during a hand-off').toHaveCount(0);

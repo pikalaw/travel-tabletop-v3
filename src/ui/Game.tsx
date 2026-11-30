@@ -8,7 +8,10 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, combatAhead, current } from '../host/controller';
-import { acting, choose, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
+import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
+import { isClaude, seatsOf } from '../host/seats';
+import { driver, type Driver } from '../host/claude/driver';
+import { deviceBrain } from '../host/claude/brains';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
 import { colorVars } from './colors';
@@ -36,7 +39,10 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 }) {
   const s = current(session.game);
   const d = s.decision;
-  const actor = acting(session);
+  // A decision for Claude's seat is Claude's to answer (principle 1): the person isn't asked.
+  const seats = seatsOf(session.seats);
+  const claude = alone(session) && d && isClaude(seats, d.player) ? d.player : null;
+  const actor = claude ? null : acting(session);
   const off = handingOff(session);
   const me = session.facing;
   const shown = visibleHand(session) === me;
@@ -140,6 +146,28 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
     end: () => setPlay(null),
     running: !!play?.auto, last: !!play && play.k + 1 >= play.beats.length,
   };
+
+  // ----- Claude's turn: its seat is asked once per decision, through the driver (host/claude/driver.ts),
+  // after any playback; its move is applied only if the game is still where it was asked.
+  const latest = useRef({ session, onChange });
+  latest.current = { session, onChange };
+  const claudeDriver = useRef<Driver | null>(null);
+  const askedAt = useRef(-1);
+  useEffect(() => {
+    if (!claude || beat || pending) return;
+    const at = session.game.states.length;
+    if (askedAt.current === at) return;
+    askedAt.current = at;
+    const brain = deviceBrain(localStorage);
+    if (!brain) { setToast("Claude needs an API key: add it in Settings"); return; }
+    claudeDriver.current ??= driver({ brain, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
+    claudeDriver.current.answer(session, claude).then((m) => {
+      const now = latest.current.session;
+      if (now.game.states.length !== at) return; // the game moved on meanwhile (an undo): this answer is for a position that's gone
+      const next = chooseFor(now, claude, m);
+      if ('refused' in next) setToast(next.refused); else latest.current.onChange(next);
+    }).catch((e: unknown) => { askedAt.current = -1; setToast(`Claude can't answer: ${e instanceof Error ? e.message : String(e)}`); });
+  });
 
   useEffect(() => {
     setAtk(new Set()); setBlocks(new Map()); setArmed(null); setChosen([]); setPicking([]);
@@ -355,7 +383,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
   const footer = (
-    <Footer s={s} handoffTo={off ? actor : null} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
+    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={canUndo(session.game)} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );
