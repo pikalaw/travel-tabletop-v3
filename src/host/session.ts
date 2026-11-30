@@ -8,8 +8,9 @@
  * taps Look gets the board for as long as they alone are asked (PRD, principle 2): anything both
  * players watch blinds it again: a hand-off, a pass from the hand-off bar, a playback of what just
  * happened (host/moments.ts), a new turn. Visiting players hand back to the active player's side.
+ * A playback faces the player whose turn it is (`playbackFacing`).
  */
-import type { Choice, ObjectId, PlayerId, Refusal } from '../engine/types';
+import type { Choice, GameState, ObjectId, PlayerId, Refusal } from '../engine/types';
 import { current, passAhead, passEmptyWindow, redo, resign, submit, undo, type Game, type PassAhead } from './controller';
 import { sharedMoment } from './moments';
 
@@ -49,6 +50,14 @@ export const handingOff = (x: Session): boolean => {
   const p = acting(x);
   return p !== null && (p !== x.facing || !x.revealed);
 };
+
+/**
+ * Which way the board faces while a step plays back (PRD, "Which way the board faces"): toward the
+ * player whose turn it is, so every effect of a turn is seen the same way up, whoever passed. Both
+ * hands are blinded then, and the turn is public. When the playback ends the board faces whoever
+ * acts next, as at any other time.
+ */
+export const playbackFacing = (shown: GameState): PlayerId => shown.active;
 
 /** Whose hand may be drawn face up right now: only the facing player's, and only when they act or nobody does. */
 export const visibleHand = (x: Session): PlayerId | null => (x.revealed && !handingOff(x) ? x.facing : null);

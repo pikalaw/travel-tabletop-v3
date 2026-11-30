@@ -61,6 +61,10 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
       // A playback is shared: both hands are blinded and the footer is neither player's.
       await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a playback').toHaveCount(0);
       await expect(page.getByTestId('shared-foot')).toBeVisible();
+      // It faces the player whose turn it is, whoever passed, so a turn's effects are all seen the same way up.
+      const game = page.locator('.game');
+      const [facing, turn] = await game.evaluate((el) => [(el as HTMLElement).dataset.facing, (el as HTMLElement).dataset.turn]); // one read: a beat can move on between two
+      if (await vis('beat-end')) expect(facing, 'a playback faces the turn').toBe(turn);
       const card = page.locator('.field .card').first();
       if (rnd(2) && (await card.count())) {
         await card.click({ position: await tapPoint(card) });

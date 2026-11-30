@@ -8,7 +8,7 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, combatAhead, current } from '../host/controller';
-import { acting, choose, handingOff, look, newInHand, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
+import { acting, choose, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
 import { colorVars } from './colors';
@@ -42,7 +42,8 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const shown = visibleHand(session) === me;
   // The board faces whoever must act: during a hand-off it turns to them at once (blinded, no hand
   // showing), so the bottom half, the footer and the acting player are always the same colour.
-  // During a playback (a shared moment) it keeps the side it had, and turns when the playback ends.
+  // During a playback (a shared moment) it faces the player whose turn it is (session.ts), and after
+  // it, whoever acts next.
   const liveBottom = off && actor ? actor : me;
 
   const [intent, setIntent] = useState<Intent | null>(null);
@@ -131,7 +132,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   // New steps not yet picked up by the playback effect: hold the board's side until it starts.
   const pending = states.length > seen.current;
   const shownBottom = useRef(liveBottom);
-  const bottom = beat || pending ? shownBottom.current : liveBottom;
+  const bottom = beat ? playbackFacing(states[beat.at]!) : pending ? shownBottom.current : liveBottom;
   shownBottom.current = bottom;
   const controls: Controls = {
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),
@@ -361,7 +362,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const pileIds = pile ? s.zones[`${pile.p}.${pile.pile}`] : [];
 
   return (
-    <div class="game" data-facing={bottom} style={colorVars(colors)} ref={root}>
+    <div class="game" data-facing={bottom} data-turn={(beat ? states[beat.at]! : s).active} style={colorVars(colors)} ref={root}>
       <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers}
         {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
         {...(landscape ? { side: <><LogPanel s={s} since={since} docked />{prompt}{footer}</> } : {})} />
