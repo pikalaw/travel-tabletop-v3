@@ -7,7 +7,6 @@ import { attackers as attacking, proposedSplit } from '../src/engine/combat';
 import { characteristics } from '../src/engine/characteristics';
 import { activatedOf, answer, attackCandidates, blockCandidates, castCost, costChoices, legalActions, targetOptions, triggerTargetOptions } from '../src/engine/engine';
 import { checkInvariants } from '../src/engine/invariants';
-import { legalTargets } from '../src/engine/targets';
 import { randomInt } from '../src/engine/state';
 import type { Choice, GameState } from '../src/engine/types';
 import { current, submit, type Game } from '../src/host/controller';
@@ -30,8 +29,7 @@ export function randomAnswer(s: GameState): Choice {
       const spell = s.setup.cards[o.card]?.script?.spell;
       if (c.kind === 'cast' && spell?.modes) {
         const m = n(spell.modes.options.length);
-        const mode = spell.modes.options[m]!;
-        const legal = (mode.targets ?? []).map((spec) => legalTargets(s, spec, { controller: d.player, source: c.object }));
+        const legal = targetOptions(s, d.player, { kind: 'cast', object: c.object, modes: [m] }).map((t) => t.legal);
         return { ...c, modes: [m], targets: legal.map((ts) => (ts.length ? [pick(ts)] : [])) };
       }
       // An additional-cost choice ("pay {4} or sacrifice …"): one at random, with a random sacrifice.
@@ -41,7 +39,7 @@ export function randomAnswer(s: GameState): Choice {
       const some_ = (k: { options: string[]; count: number } | undefined) => (k ? [...k.options].sort(() => n(3) - 1).slice(0, k.count) : undefined);
       const sacrificing = some_(choices.sacrifice), discarding = some_(choices.discard);
       const paying = { ...(cost !== undefined ? { cost } : {}), ...(sacrificing ? { sacrificing } : {}), ...(discarding ? { discarding } : {}) };
-      const opts = targetOptions(s, d.player, c.object, c.kind === 'activate' ? c.ability : undefined);
+      const opts = targetOptions(s, d.player, c);
       const x = s.setup.cards[o.card]!.manaCost.some((m) => m.kind === 'x') ? n(4) : undefined;
       return { ...c, ...paying, ...(opts.length ? { targets: opts.map((t) => (t.legal.length ? [pick(t.legal)] : [])) } : {}), ...(x !== undefined ? { x } : {}) };
     }
@@ -78,7 +76,7 @@ export function randomAnswer(s: GameState): Choice {
     case 'castFree': {
       const c = pick(legalActions(s));
       if (c.kind !== 'cast') return c;
-      const opts = targetOptions(s, d.player, c.object);
+      const opts = targetOptions(s, d.player, c);
       const spell = s.setup.cards[s.objects[c.object]!.card]?.script?.spell;
       if (spell?.modes) return { kind: 'no' };
       return { ...c, ...(opts.length ? { targets: opts.map((t) => (t.legal.length ? [pick(t.legal)] : [])) } : {}) };

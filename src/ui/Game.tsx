@@ -4,9 +4,7 @@
  * intent; only an answer the engine accepts changes the game.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { characteristics } from '../engine/characteristics';
-import { proposedSplit } from '../engine/combat';
-import { attackCandidates, blockCandidates, legalActions, paymentPreview, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNotCast } from '../engine/engine';
+import { attackCandidates, blockCandidates, characteristics, legalActions, paymentPreview, proposedSplit, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNot } from '../engine/engine';
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, combatAhead, current } from '../host/controller';
@@ -291,7 +289,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
       const o = s.objects[id]!;
       if (characteristics(s, o).types.includes('Land')) { send({ kind: 'play', object: id }); return; }
       const acts = legalActions(s);
-      if (!acts.some((c) => c.kind === 'cast' && c.object === id)) { setToast(`${nameOf(s, id)}: ${whyNotCast(s, actor, id) ?? "it can't be cast now"}`); return; }
+      if (!acts.some((c) => c.kind === 'cast' && c.object === id)) { setToast(`${nameOf(s, id)}: ${whyNot(s, actor, { kind: 'cast', object: id }) ?? "it can't be cast now"}`); return; }
       startIntent({ kind: 'cast', object: id, targets: [] }, at);
     },
   };

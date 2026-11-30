@@ -4,9 +4,7 @@
  * (modes, X, targets, a creature to tap), and last the confirm step with the cost and the sources
  * auto-payment will tap. The engine has the last word: a refused answer goes back to the player.
  */
-import type { TargetSpec } from '../engine/abilities';
-import { activatedOf, castCost, costChoices, spellAbility, tapCandidates, whyNotCast } from '../engine/engine';
-import { legalTargets } from '../engine/targets';
+import { activatedOf, castCost, costChoices, tapCandidates, targetOptions, whyNot } from '../engine/engine';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 
 /** A cast (with its modes and X) or an activation (with the creature it taps), and the targets chosen so far. */
@@ -39,46 +37,30 @@ export type Need =
 
 const scriptOf = (s: GameState, id: ObjectId) => s.setup.cards[s.objects[id]!.card]?.script;
 
-export function specsOf(s: GameState, i: Intent): TargetSpec[] {
-  if (i.kind === 'cast') return spellAbility(s, i.object, i.modes).specs;
-  return activatedOf(s, i.object)[i.ability ?? 0]?.targets ?? [];
-}
-
-export function describeSpec(spec: TargetSpec): string {
-  if ('any' in spec) return 'any target';
-  if ('players' in spec) return spec.players === 'opponent' ? 'target opponent' : 'target player';
-  const f = spec.objects;
-  const n = spec.count ?? 1;
-  if (n === 'x') return `up to X target ${(f.types ?? ['permanent']).join(' or ').toLowerCase()}s`;
-  const what = [f.tapped ? 'tapped' : '', f.attacking ? 'attacking' : '', f.notTypes?.includes('Land') ? 'nonland' : '', (f.types ?? f.subtypes ?? ['permanent']).join(' or ').toLowerCase()].filter(Boolean).join(' ');
-  const whose = f.controller === 'you' ? ' you control' : f.controller === 'opponent' ? ' an opponent controls' : '';
-  return `${spec.upTo ? `up to ${n} ` : n > 1 ? `${n} ` : ''}target ${what}${whose}`;
-}
-
 /** The next question the intent needs answered, or the confirm step. */
 export function nextNeed(s: GameState, p: PlayerId, i: Intent): Need {
-  const ctx = { controller: p, source: i.object, ...(i.x !== undefined ? { x: i.x } : {}) };
   if (i.kind === 'cast') {
     const spell = scriptOf(s, i.object)?.spell;
     if (spell?.modes && !i.modes) {
       return {
         kind: 'modes', min: spell.modes.min, max: spell.modes.max,
-        options: spell.modes.options.map((m) => ({ text: m.text, ok: (m.targets ?? []).every((t) => legalTargets(s, t, ctx).length > 0) })),
+        options: spell.modes.options.map((m, k) => ({ text: m.text, ok: targetOptions(s, p, { kind: 'cast', object: i.object, modes: [k] }).every((t) => t.legal.length > 0) })),
       };
     }
     // 601.2b: additional costs are announced with the modes, before targets.
     if (spell?.costOptions && i.cost === undefined) {
-      return { kind: 'cost', options: spell.costOptions.map((o, k) => ({ text: o.text, ok: !whyNotCast(s, p, i.object, undefined, undefined, i.x ?? 0, k) })) };
+      return { kind: 'cost', options: spell.costOptions.map((o, k) => ({ text: o.text, ok: !whyNot(s, p, { kind: 'cast', object: i.object, cost: k, ...(i.x !== undefined ? { x: i.x } : {}) }) })) };
     }
     const xCost = s.setup.cards[s.objects[i.object]!.card]!.manaCost.some((m) => m.kind === 'x') || spell?.additionalCost?.waterbend === 'x';
     if (i.x === undefined && xCost && !i.free) return { kind: 'x' };
   }
-  const specs = specsOf(s, i);
-  if (i.targets.length < specs.length) {
+  const slots = targetOptions(s, p, i.kind === 'cast'
+    ? { kind: 'cast', object: i.object, ...(i.modes ? { modes: i.modes } : {}), ...(i.x !== undefined ? { x: i.x } : {}) }
+    : { kind: 'activate', object: i.object, ability: i.ability ?? 0 });
+  if (i.targets.length < slots.length) {
     const k = i.targets.length;
-    const spec = specs[k]!;
-    const count = 'objects' in spec ? (spec.count === 'x' ? i.x ?? 0 : spec.count ?? 1) : 1;
-    return { kind: 'target', spec: k, legal: legalTargets(s, spec, ctx), count, upTo: 'objects' in spec && !!spec.upTo, text: describeSpec(spec) };
+    const t = slots[k]!;
+    return { kind: 'target', spec: k, legal: t.legal, count: t.count === 'x' ? 0 : t.count, upTo: t.upTo, text: t.text };
   }
   // Costs that take objects: asked only when there is a real choice.
   const cost = i.kind === 'cast' ? castCost(s, i.object, i.cost) : activatedOf(s, i.object)[i.ability ?? 0]?.cost;

@@ -15,7 +15,7 @@ import { costToPay, pay, riderCounters, spellPayment, waterbendOf } from './paym
 import { seedRng } from './rng';
 import { stateBasedActions } from './sba';
 import { activatedAbilities, activatedOf, activationKey, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
-import { checkTargets, hasTargets, isLegalTarget, legalTargets, onlyChoice } from './targets';
+import { checkTargets, hasTargets, isLegalTarget, legalTargets, onlyChoice, targetText } from './targets';
 import { fire } from './triggers';
 import type { Choice, Decision, GameObject, GameSetup, GameState, ObjectId, PendingTrigger, PlayerId, Refusal, Step, Target, ZoneId } from './types';
 import { COLORS, PLAYERS, STEPS, eventFacts, other } from './types';
@@ -68,7 +68,7 @@ const sorcerySpeed = (s: GameState, p: PlayerId) =>
   s.active === p && (s.step === 'main1' || s.step === 'main2') && s.zones.stack.length === 0;
 
 /** Why `p` can't play this land now, or null. */
-export function whyNotPlay(s: GameState, p: PlayerId, id: ObjectId): string | null {
+function whyNotPlay(s: GameState, p: PlayerId, id: ObjectId): string | null {
   const o = s.objects[id];
   if (!o || (o.zone !== zoneOf(p, 'hand') && !permissionToPlay(s, p, id, true))) return 'Not in your hand';
   if (!isType(s, o, 'Land')) return 'Not a land';
@@ -87,12 +87,11 @@ function checkModes(s: GameState, id: ObjectId, modes?: number[]): string | null
   return null;
 }
 
-/** Why `p` can't cast this card now, or null. With `targets`, also whether those are legal. */
 /**
  * Why `p` can't cast this card now, or null. With `targets`, also whether those are legal; with
  * `option` and `sacrificing`, whether that additional-cost choice can be paid.
  */
-export function whyNotCast(s: GameState, p: PlayerId, id: ObjectId, targets?: Target[][], modes?: number[], x = 0, option?: number, sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
+function whyNotCast(s: GameState, p: PlayerId, id: ObjectId, targets?: Target[][], modes?: number[], x = 0, option?: number, sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
   const o = s.objects[id];
   if (!o || (o.zone !== zoneOf(p, 'hand') && !permissionToPlay(s, p, id, false))) return 'Not in your hand';
   if (isType(s, o, 'Land')) return 'Lands are played, not cast';
@@ -136,7 +135,7 @@ export function tapCandidates(s: GameState, p: PlayerId, a: ActivatedAbility, so
 const powerOf = (s: GameState, ids: ObjectId[]) => ids.reduce((n, id) => n + characteristics(s, obj(s, id)).power, 0);
 
 /** Why `p` can't activate ability `index` of this permanent now, or null. With `targets`, also whether those are legal. */
-export function whyNotActivate(s: GameState, p: PlayerId, id: ObjectId, index: number, targets?: Target[][], tapping?: ObjectId[], sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
+function whyNotActivate(s: GameState, p: PlayerId, id: ObjectId, index: number, targets?: Target[][], tapping?: ObjectId[], sacrificing?: ObjectId[], discarding?: ObjectId[]): string | null {
   const o = s.objects[id];
   const a = o ? activatedOf(s, id)[index] : undefined;
   if (!o || !a) return 'No such ability';
@@ -220,18 +219,45 @@ export function legalActions(s: GameState): Choice[] {
   }
 }
 
-/** What each target spec of a card's spell, or of a permanent's ability, may target now. */
-export function targetOptions(s: GameState, p: PlayerId, id: ObjectId, ability?: number): { spec: TargetSpec; legal: Target[] }[] {
-  const specs = ability === undefined ? spellOf(s, id)?.targets ?? [] : activatedOf(s, id)[ability]?.targets ?? [];
-  return specs.map((spec) => ({ spec, legal: legalTargets(s, spec, ctxFor(p, id)) }));
+/** A play, cast or activation: complete, or in progress (before its targets are chosen). */
+export type Action = Extract<Choice, { kind: 'play' | 'cast' | 'activate' }>;
+
+/**
+ * Why `p` can't take this action now, or null. Without `targets`, whether it could be taken with
+ * some targets; with them, whether those are legal too. `answer` refuses with the same reasons.
+ */
+export function whyNot(s: GameState, p: PlayerId, a: Action): string | null {
+  switch (a.kind) {
+    case 'play': return whyNotPlay(s, p, a.object);
+    case 'cast': return whyNotCast(s, p, a.object, a.targets, a.modes, a.x ?? 0, a.cost, a.sacrificing, a.discarding);
+    case 'activate': return whyNotActivate(s, p, a.object, a.ability, a.targets, a.tapping, a.sacrificing, a.discarding);
+  }
 }
 
-/** For a "triggerTargets" decision: what each of the trigger's target specs may target. */
-export function triggerTargetOptions(s: GameState): { spec: TargetSpec; legal: Target[] }[] {
+/** One target slot: what it may target now, how many (`'x'` until X is chosen), and its words. */
+export interface TargetSlot { spec: TargetSpec; legal: Target[]; count: number | 'x'; upTo: boolean; text: string }
+
+function slot(s: GameState, spec: TargetSpec, ctx: Context): TargetSlot {
+  const count = 'objects' in spec ? (spec.count === 'x' ? ctx.x ?? 'x' : spec.count ?? 1) : 1;
+  return { spec, legal: legalTargets(s, spec, ctx), count, upTo: 'objects' in spec && !!spec.upTo, text: targetText(spec) };
+}
+
+/**
+ * The target slots of a cast, with the modes and X chosen so far, or of an activation: an Aura's
+ * "enchant" is its target, and a modal spell has the slots of its chosen modes.
+ */
+export function targetOptions(s: GameState, p: PlayerId, a: Extract<Action, { kind: 'cast' | 'activate' }>): TargetSlot[] {
+  const specs = a.kind === 'cast' ? spellAbility(s, a.object, a.modes).specs : activatedOf(s, a.object)[a.ability]?.targets ?? [];
+  const ctx: Context = { ...ctxFor(p, a.object), ...(a.kind === 'cast' && a.x !== undefined ? { x: a.x } : {}) };
+  return specs.map((spec) => slot(s, spec, ctx));
+}
+
+/** For a "triggerTargets" decision: the trigger's target slots. */
+export function triggerTargetOptions(s: GameState): TargetSlot[] {
   const d = s.decision;
   if (d?.kind !== 'triggerTargets') return [];
   const t = s.pendingTriggers[d.trigger]!;
-  return (t.ability.targets ?? []).map((spec) => ({ spec, legal: legalTargets(s, spec, triggerCtx(t)) }));
+  return (t.ability.targets ?? []).map((spec) => slot(s, spec, triggerCtx(t)));
 }
 
 /** Creatures that may attack now; for the UI and for tests. */
@@ -800,7 +826,9 @@ function skip(s: GameState): void {
 
 export { castCost, costChoices, libraryTopSeen } from './costs';
 export { manaSources, paymentPreview, tapForMana } from './payment';
-export { spellAbility } from './stack';
 export { insteadCost, usableFromExile } from './permissions';
-export { activatedOf } from './state';
-export { whyCantAttack, whyCantBlock } from './combat';
+export { activatedOf, spellOf } from './state';
+export { proposedSplit, whyCantAttack, whyCantBlock } from './combat';
+export { characteristics, summoningSick } from './characteristics';
+export { nextInt, seedRng } from './rng';
+export type { Restriction, TargetSpec } from './abilities';

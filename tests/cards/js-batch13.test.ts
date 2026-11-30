@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 13: Powerful (1), Iroh, Roku, Zuko, Fire Nation and Musicians packets. */
 import { describe, expect } from 'vitest';
-import { tapForMana, whyNotCast } from '../../src/engine/engine';
+import { tapForMana, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -70,7 +70,7 @@ describe('Jumpstart, batch 13', () => {
     const { s, ids } = board({ p1: ['Komodo Rhino', ...lands(2)], p2: ['Capital Guard', 'Kindly Customer'], hand1: ['Firebending Lesson', 'Bolt Bend'] });
     let t = act(s, { kind: 'cast', object: ids.hand1[0]!, cost: 0, targets: [[ids.p2[0]!]] });
     const lesson = t.zones.stack[0]!;
-    expect(whyNotCast(t, 'p1', ids.hand1[1]!)).toBeNull(); // {3} less: a creature with power 4
+    expect(whyNot(t, 'p1', { kind: 'cast', object: ids.hand1[1]! })).toBeNull(); // {3} less: a creature with power 4
     t = passUntil(cast(t, ids.hand1[1]!, { targets: [[lesson]] }), decisionIs('choose'));
     t = settle(act(t, { kind: 'option', index: optionNamed(t, 'Kindly Customer') }));
     expect(named(t, 'Kindly Customer', 'p2.graveyard')).toHaveLength(1);
@@ -136,8 +136,8 @@ describe('Jumpstart, batch 13', () => {
   cardTest('White Lotus Hideout', () => {
     const { s, ids } = board({ p1: ['White Lotus Hideout', 'Plains'], p2: ['Kindly Customer'], hand1: ['Firebending Lesson', 'Fists of Flame', 'Capital Guard'] });
     expect(tapForMana(s, ids.p1[0]!)!.makes).toEqual(['C']); // its coloured mana can't float
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull(); // a Lesson
-    expect(whyNotCast(s, 'p1', ids.hand1[2]!)).not.toBeNull(); // red for a creature: no
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull(); // a Lesson
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[2]! })).not.toBeNull(); // red for a creature: no
   });
 
   cardTest('Zuko, Firebending Master', () => {
@@ -152,10 +152,10 @@ describe('Jumpstart, batch 13', () => {
     const { s, ids } = board({ p1: ['Capital Guard', ...lands(4)], graveyard1: ['Cunning Maneuver'], hand1: ['Lost in Memories'] });
     let t = settle(cast(s, ids.hand1[0]!, { targets: [[ids.p1[0]!]] }));
     expect(chars(t, ids.p1[0]!).power).toBe(3);
-    expect(whyNotCast(t, 'p1', ids.graveyard1[0]!)).not.toBeNull();
+    expect(whyNot(t, 'p1', { kind: 'cast', object: ids.graveyard1[0]! })).not.toBeNull();
     t = passUntil(attack(t, ids.p1[0]!), (x) => x.step === 'main2' && x.decision?.kind === 'priority' && x.zones.stack.length === 0);
     expect(lifeOf(t, 'p2')).toBe(17);
-    expect(whyNotCast(t, 'p1', ids.graveyard1[0]!)).toBeNull(); // flashback this turn
+    expect(whyNot(t, 'p1', { kind: 'cast', object: ids.graveyard1[0]! })).toBeNull(); // flashback this turn
     t = settle(passBoth(act(t, { kind: 'cast', object: ids.graveyard1[0]!, targets: [[ids.p1[0]!]] })));
     expect(named(t, 'Cunning Maneuver', 'p1.exile')).toHaveLength(1); // then exiled
   });

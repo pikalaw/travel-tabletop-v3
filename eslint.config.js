@@ -6,7 +6,8 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 
 // Module boundaries (technical design, "Architecture"): ui → host (the game controller) → engine;
 // the engine reads cards; ui and host may use storage. The engine is pure: it imports only
-// engine/ and cards/, and touches no browser API.
+// engine/ and cards/, and touches no browser API. Outside engine/ and cards/, the engine API is
+// engine/engine.ts and engine/types.ts: one door for both seats, the person's and Claude's.
 const src = './src';
 const zone = (target, from, message) => ({ target: `${src}/${target}`, from: from.map((f) => `${src}/${f}`), message });
 const boundaries = [
@@ -14,6 +15,10 @@ const boundaries = [
   zone('cards', ['host', 'storage', 'ui'], 'cards/ imports only cards/ and engine/.'),
   zone('host', ['ui'], 'host/ must not import ui/.'),
   zone('storage', ['host', 'ui'], 'storage/ may import engine/ and cards/ only.'),
+  ...['ui', 'host', 'storage'].map((target) => ({
+    ...zone(target, ['engine'], 'Use the engine API: import from engine/engine.ts (or engine/types.ts), not engine internals.'),
+    except: ['./engine.ts', './types.ts'],
+  })),
 ];
 
 const browserOnly = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'crypto', 'fetch',

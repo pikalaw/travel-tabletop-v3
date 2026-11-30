@@ -6,14 +6,8 @@
  * (M2 covers them all). Casts and activations that need more than targets (modes, X, a cost choice,
  * creatures to tap) aren't offered yet.
  */
-import { proposedSplit } from '../../engine/combat';
-import { castCost, costChoices } from '../../engine/costs';
-import { activatedOf, attackCandidates, blockCandidates, legalActions, targetOptions, triggerTargetOptions } from '../../engine/engine';
-import type { TargetSpec } from '../../engine/abilities';
+import { activatedOf, attackCandidates, blockCandidates, castCost, costChoices, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions } from '../../engine/engine';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../../engine/types';
-import { spellOf } from '../../engine/state';
-import { spellAbility } from '../../engine/stack';
-import { legalTargets } from '../../engine/targets';
 import { cardRef, costText, targetRef } from './view';
 
 /** One target slot of a cast or activation: how many, and from what. */
@@ -39,19 +33,11 @@ export interface Answer {
   say?: string;
 }
 
-const specText = (spec: TargetSpec): string => ('players' in spec ? (spec.players === 'any' ? 'a player' : 'an opponent') : 'any' in spec ? 'any target (a creature or a player)' : 'a matching permanent or card');
-const countOf = (spec: TargetSpec): number => ('objects' in spec ? (typeof spec.count === 'number' ? spec.count : spec.count === 'x' ? -1 : 1) : 1);
-
 function slots(s: GameState, p: PlayerId, id: ObjectId, ability?: number): TargetSlot[] | null {
   const out: TargetSlot[] = [];
-  // A spell's specs come from spellAbility, which includes an Aura's "enchant" target.
-  const specs = ability === undefined
-    ? spellAbility(s, id).specs.map((spec) => ({ spec, legal: legalTargets(s, spec, { controller: p, source: id }) }))
-    : targetOptions(s, p, id, ability);
-  for (const { spec, legal } of specs) {
-    const count = countOf(spec);
-    if (count < 0) return null; // "X targets": needs X, M2
-    out.push({ text: specText(spec), count, upTo: 'objects' in spec && !!spec.upTo, legal });
+  for (const t of targetOptions(s, p, ability === undefined ? { kind: 'cast', object: id } : { kind: 'activate', object: id, ability })) {
+    if (t.count === 'x') return null; // "X targets": needs X, M2
+    out.push({ text: t.text, count: t.count, upTo: t.upTo, legal: t.legal });
   }
   return out;
 }
@@ -162,7 +148,7 @@ export function safeDefault(s: GameState): Choice {
     case 'damage': return { kind: 'damage', assign: proposedSplit(s, s.objects[d.attacker]!) };
     case 'legend': return { kind: 'legend', keep: d.objects[0]! };
     case 'triggerOrder': return { kind: 'order', triggers: d.triggers };
-    case 'triggerTargets': return { kind: 'targets', targets: triggerTargetOptions(s).map((o) => ('objects' in o.spec && o.spec.upTo ? [] : o.legal.slice(0, countOf(o.spec)))) };
+    case 'triggerTargets': return { kind: 'targets', targets: triggerTargetOptions(s).map((o) => (o.upTo ? [] : o.legal.slice(0, o.count === 'x' ? 0 : o.count))) };
     case 'may': case 'payOrElse': case 'castFree': return { kind: 'no' };
     case 'chooseColor': return { kind: 'color', color: d.options[0]! };
     case 'arrange': return { kind: 'arrange', top: d.cards, away: [] };

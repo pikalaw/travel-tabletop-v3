@@ -4,8 +4,7 @@
  * the reason when it isn't legal. Rulings below.
  */
 import { pool } from '../cards/pool';
-import { characteristics } from '../engine/characteristics';
-import { activatedOf, whyNotActivate, whyNotCast, whyNotPlay } from '../engine/engine';
+import { activatedOf, characteristics, whyNot } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, nameOf, ptBreakdown, restrictionWords } from './model';
 import { useSwipe } from './swipe';
@@ -36,12 +35,12 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
   const ability = o.ability;
   const actions: { label: string; why: string | null; act: CardAction }[] = [];
   if (actor && !onStack) {
-    if (c.types.includes('Land') && o.zone !== 'battlefield') actions.push({ label: 'Play', why: whyNotPlay(s, actor, id), act: { kind: 'play' } });
-    else if (o.zone !== 'battlefield') actions.push({ label: 'Cast', why: whyNotCast(s, actor, id), act: { kind: 'cast' } });
+    if (c.types.includes('Land') && o.zone !== 'battlefield') actions.push({ label: 'Play', why: whyNot(s, actor, { kind: 'play', object: id }), act: { kind: 'play' } });
+    else if (o.zone !== 'battlefield') actions.push({ label: 'Cast', why: whyNot(s, actor, { kind: 'cast', object: id }), act: { kind: 'cast' } });
     activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
-      actions.push({ label: a.text, why: whyNotActivate(s, actor, id, i), act: { kind: 'activate', ability: i } });
+      actions.push({ label: a.text, why: whyNot(s, actor, { kind: 'activate', object: id, ability: i }), act: { kind: 'activate', ability: i } });
     });
   }
   const rulings = card ? pool.rulings[card.oracleId] ?? [] : [];

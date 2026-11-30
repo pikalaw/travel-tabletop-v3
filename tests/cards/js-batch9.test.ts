@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 9: Learning (1), Bumi, Cabbages, Bad Advice, Relentless, Ozai and Siege Engines packets. */
 import { describe, expect } from 'vitest';
-import { manaSources, whyNotCast } from '../../src/engine/engine';
+import { manaSources, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -81,7 +81,7 @@ describe('Jumpstart, batch 9', () => {
   cardTest('The Cabbage Merchant', () => {
     const { s, ids } = board({ p1: ['The Cabbage Merchant', 'Food', 'Food'], hand1: ['Octopus Form'] });
     expect(manaSources(s, 'p1').filter((m) => m.id.startsWith('many:'))).toHaveLength(1); // two Foods: one mana of any colour
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p1[0]!]] })));
     expect(ids.p1.slice(1).map((id) => t.objects[id]!.tapped)).toEqual([true, true]);
   });
@@ -119,7 +119,7 @@ describe('Jumpstart, batch 9', () => {
     expect(t.objects[exiled]!.permissions).toMatchObject([{ player: 'p1', cost: 'waterbendManaValue' }]);
     // Cast by waterbending {1}: an untapped artifact or creature, or one mana.
     const hama = named(t, 'Hama, the Bloodbender')[0]!;
-    expect(whyNotCast(t, 'p1', exiled)).toBeNull();
+    expect(whyNot(t, 'p1', { kind: 'cast', object: exiled })).toBeNull();
     t = settle(passBoth(act(t, { kind: 'cast', object: exiled, targets: [[hama]] })));
     expect(t.zones['p2.graveyard'].map((id) => nameOfCard(t, id))).toContain('Octopus Form');
   });
@@ -174,7 +174,7 @@ describe('Jumpstart, batch 9', () => {
     t = passUntil(t, (x) => x.active === 'p2' && x.step === 'main1' && x.decision?.kind === 'priority');
     t = act(t, { kind: 'pass' });
     expect(t.decision).toMatchObject({ kind: 'priority', player: 'p1' });
-    expect(whyNotCast(t, 'p1', ids.hand1[1]!)).toMatch(/mana/); // three lands tapped this turn... untapped on Claire's? no: they untap only in Lawrence's untap step
+    expect(whyNot(t, 'p1', { kind: 'cast', object: ids.hand1[1]! })).toMatch(/mana/); // three lands tapped this turn... untapped on Claire's? no: they untap only in Lawrence's untap step
   });
 
   cardTest('Zhao, Ruthless Admiral', () => {

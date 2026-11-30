@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 7: Earth Rumble, Kyoshi, Katara, Adept (2), Adaptive and Soaring (1) packets. */
 import { describe, expect } from 'vitest';
-import { tapForMana, whyNotCast } from '../../src/engine/engine';
+import { tapForMana, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -42,7 +42,7 @@ describe('Jumpstart, batch 7', () => {
 
   cardTest('Uncle Iroh', () => {
     const { s, ids } = board({ p1: ['Uncle Iroh', 'Forest'], hand1: ['Origin of Metalbending'], p2: ['Bison Whistle'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull(); // {1}{G} for {G}
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull(); // {1}{G} for {G}
     expect(chars(s, ids.p1[0]!).keywords).toContain('firebending');
   });
 
@@ -118,7 +118,7 @@ describe('Jumpstart, batch 7', () => {
 
   cardTest('Gran-Gran', () => {
     const { s, ids } = board({ p1: ['Gran-Gran', 'Island'], graveyard1: ['Consider', 'Octopus Form', 'Boomerang Basics', 'Origin of Metalbending'], hand1: ['Frantic Search'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBe('Not enough mana of the right colours'); // {2}{U} less {1} still needs two
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBe('Not enough mana of the right colours'); // {2}{U} less {1} still needs two
     const t = passUntil(act(toAttack(s), { kind: 'attack', attackers: [ids.p1[0]!] }), (x) => x.zones.stack.length === 1);
     const u = passUntil(passBoth(t), decisionIs('pick'));
     expect(u.decision).toMatchObject({ min: 1, max: 1, done: 'Discard' });
@@ -242,7 +242,7 @@ describe('Jumpstart, batch 7', () => {
     s = passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! }));
     s = settle(act(s, { kind: 'order', triggers: (s.decision as { triggers: number[] }).triggers })); // the Blue Spirit's and the Teller's
     expect(s.zones['p1.hand']).toHaveLength(hand); // cast one, drew one: it entered during combat
-    expect(whyNotCast(s, 'p1', ids.hand1[1]!)).toMatch(/main phase/); // only the first creature spell
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[1]! })).toMatch(/main phase/); // only the first creature spell
   });
 
   cardTest('Forecasting Fortune Teller', () => {

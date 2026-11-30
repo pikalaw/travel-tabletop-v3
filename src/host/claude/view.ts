@@ -7,7 +7,7 @@
  * Cards are named with their object id in brackets ("Iguana Parrot [o12]"), the handle Claude's
  * answers use; their rules text lives in the card reference, not here.
  */
-import { characteristics, summoningSick } from '../../engine/characteristics';
+import { characteristics, summoningSick } from '../../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../../engine/types';
 import { other } from '../../engine/types';
 

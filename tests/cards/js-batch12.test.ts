@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 12: Gliding (1), Aang, Rebelling, Firebending, Sparky Sparky and Powerful (2) packets. */
 import { describe, expect } from 'vitest';
-import { whyNotCast } from '../../src/engine/engine';
+import { whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -53,7 +53,7 @@ describe('Jumpstart, batch 12', () => {
 
   cardTest('Longshot, Rebel Bowman', () => {
     const { s, ids } = board({ p1: ['Longshot, Rebel Bowman', 'Mountain'], hand1: ['Cunning Maneuver'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull(); // {1}{R} for {R}
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull(); // {1}{R} for {R}
     const t = settle(cast(s, ids.hand1[0]!, { targets: [[ids.p1[0]!]] }));
     expect(lifeOf(t, 'p2')).toBe(18);
   });
@@ -69,7 +69,7 @@ describe('Jumpstart, batch 12', () => {
 
   cardTest('Fire Nation Attacks', () => {
     const { s, ids } = board({ p1: lands(9), graveyard1: ['Fire Nation Attacks'] });
-    expect(whyNotCast(s, 'p1', ids.graveyard1[0]!)).toBeNull(); // flashback
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.graveyard1[0]! })).toBeNull(); // flashback
     const t = settle(cast(s, ids.graveyard1[0]!));
     expect(named(t, 'Soldier')).toHaveLength(2);
     expect(named(t, 'Fire Nation Attacks', 'p1.exile')).toHaveLength(1);
@@ -95,7 +95,7 @@ describe('Jumpstart, batch 12', () => {
     const t = settle(cast(s, ids.hand1[0]!, { modes: [0], targets: [[ids.p2[0]!]] }));
     expect(named(t, 'Capital Guard', 'p2.graveyard')).toHaveLength(1);
     const basic = board({ p1: lands(4), p2: ['Forest'], hand1: ['Bumi Bash'] });
-    expect(whyNotCast(basic.s, 'p1', basic.ids.hand1[0]!)).toBe('No legal target'); // a basic land isn't
+    expect(whyNot(basic.s, 'p1', { kind: 'cast', object: basic.ids.hand1[0]! })).toBe('No legal target'); // a basic land isn't
   });
 
   cardTest('Overwhelming Victory', () => {

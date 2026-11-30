@@ -140,7 +140,7 @@ describe('random legal play', () => {
       case 'priority': {
         const c = pick(legalActions(s));
         if (c.kind !== 'cast' && c.kind !== 'activate') return c;
-        const opts = targetOptions(s, d.player, c.object, c.kind === 'activate' ? c.ability : undefined);
+        const opts = targetOptions(s, d.player, c);
         if (!opts.length) return c;
         return { ...c, targets: opts.map((o) => [pick(o.legal)]) };
       }

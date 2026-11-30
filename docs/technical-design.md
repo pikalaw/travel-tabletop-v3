@@ -23,6 +23,12 @@ Stack unchanged: Preact, strict TypeScript, Vite, IndexedDB, Vitest with fast-ch
 
 The UI never changes the game itself: it sends intents and choices to the game controller, which answers the engine's pending decision and hands back the new state with what the holder of the device may see. The engine reads the card scripts for abilities and the card data for printed values; storage saves the decision log after every step.
 
+**Seats and layers.** A seat is a person or, from v3.5, Claude. Both seats sit on the same layers, so what Claude may do is exactly what a person may do:
+
+![Seats and layers: two seats over shared steps, the host and the engine](images/seats-and-layers.png)
+
+The engine API is the only way into the engine; code outside `src/engine` imports only `engine.ts` and the types. The two seats differ only in how they walk the steps: a person answers one question per tap, while Claude's seat lays out every branch (each mode, the range of X, each target list) in one question, so an action costs one call. A decision made when a spell resolves, such as choosing a card from a revealed hand, is a new question for either seat.
+
 ## Game state
 
 One immutable `GameState` value holds the whole game; every engine step returns a new one. It holds only facts. Everything derivable (power, toughness, legal actions, costs) is computed from it on demand and cached by state version.
@@ -56,11 +62,13 @@ interface GameState {
 
 ## The decision loop
 
-The engine is three pure functions. It never waits and never touches the screen. It runs forward until the rules need a player's choice, records that as `state.decision`, and returns.
+The engine is three pure functions, and two pure queries that explain a choice before it is made. It never waits and never touches the screen. It runs forward until the rules need a player's choice, records that as `state.decision`, and returns.
 
 ```ts
 start(setup: GameSetup, seed: number): GameState          // shuffles, deals, runs to the first decision (a mulligan)
-legalActions(state: GameState): Choice[]                  // what the waiting player may answer; whyNotCast and the like give the reasons
+legalActions(state: GameState): Choice[]                  // what the waiting player may answer
+whyNot(state, player, action): string | null              // why a play, cast or activation would be refused; without targets, whether some would do
+targetOptions(state, player, action): TargetSlot[]        // a cast's (with its modes and X) or an activation's target slots: legal targets, count, words
 answer(state: GameState, choice: Choice): GameState | Refusal  // checks the choice, applies it, runs to the next decision
 ```
 

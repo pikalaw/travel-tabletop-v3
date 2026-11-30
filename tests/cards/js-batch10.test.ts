@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 10: Azula, Bounty Hunter, Hunting, Hei Bai (2) and Alliance packets. */
 import { describe, expect } from 'vitest';
-import { whyNotCast } from '../../src/engine/engine';
+import { whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -119,8 +119,8 @@ describe('Jumpstart, batch 10', () => {
 
   cardTest('Swampsnare Trap', () => {
     const { s, ids } = board({ p1: lands(2, 'Swamp'), p2: ['Raven Eagle', 'Komodo Rhino'], hand1: ['Swampsnare Trap'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!, [[ids.p2[0]!]])).toBeNull(); // {1}{B} for a flier
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!, [[ids.p2[1]!]])).toMatch(/mana/);
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p2[0]!]] })).toBeNull(); // {1}{B} for a flier
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p2[1]!]] })).toMatch(/mana/);
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p2[0]!]] })));
     expect(named(t, 'Raven Eagle')).toHaveLength(0); // 2/3 gets -5/-3
   });

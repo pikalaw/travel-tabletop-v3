@@ -4,8 +4,7 @@
  * arrange, may, pay or else, choose a colour), so a new mechanic needs no new prompt here.
  */
 import type { Dispatch, StateUpdater } from 'preact/hooks';
-import { characteristics } from '../engine/characteristics';
-import { activatedOf, blockCandidates, insteadCost, triggerTargetOptions } from '../engine/engine';
+import { activatedOf, blockCandidates, characteristics, insteadCost, triggerTargetOptions } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import type { Intent, Need } from './flow';

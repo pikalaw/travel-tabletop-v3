@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 8: Soaring (2), Adept (1), Wise, Spirit, Lessons, Librarian and Learning (2) packets. */
 import { describe, expect } from 'vitest';
-import { whyNotCast } from '../../src/engine/engine';
+import { whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -222,7 +222,7 @@ describe('Jumpstart, batch 8', () => {
 
   cardTest('True Ancestry', () => {
     const { s, ids } = board({ p1: lands(2, 'Forest'), graveyard1: ['Komodo Rhino'], hand1: ['True Ancestry'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.graveyard1[0]!]] })));
     expect(handNames(t)).toContain('Komodo Rhino');
     expect(named(t, 'Clue')).toHaveLength(1);

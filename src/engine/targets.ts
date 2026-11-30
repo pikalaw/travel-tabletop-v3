@@ -18,6 +18,18 @@ export function legalTargets(s: GameState, spec: TargetSpec, ctx: Context): Targ
   return select(s, v, spec.objects, ctx).filter(targetable(s, ctx)).map((o) => o.id);
 }
 
+/** A target spec in words, as the player is asked it: "target creature an opponent controls". */
+export function targetText(spec: TargetSpec): string {
+  if ('any' in spec) return 'any target';
+  if ('players' in spec) return spec.players === 'opponent' ? 'target opponent' : 'target player';
+  const f = spec.objects;
+  const n = spec.count ?? 1;
+  if (n === 'x') return `up to X target ${(f.types ?? ['permanent']).join(' or ').toLowerCase()}s`;
+  const what = [f.tapped ? 'tapped' : '', f.attacking ? 'attacking' : '', f.notTypes?.includes('Land') ? 'nonland' : '', (f.types ?? f.subtypes ?? ['permanent']).join(' or ').toLowerCase()].filter(Boolean).join(' ');
+  const whose = f.controller === 'you' ? ' you control' : f.controller === 'opponent' ? ' an opponent controls' : '';
+  return `${spec.upTo ? `up to ${n} ` : n > 1 ? `${n} ` : ''}target ${what}${whose}`;
+}
+
 /** Hexproof (702.11): can't be the target of spells or abilities an opponent controls. */
 const targetable = (s: GameState, ctx: Context) => (o: { id: string; controller: string }) => {
   if (o.id === ctx.source) return true;

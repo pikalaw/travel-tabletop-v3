@@ -4,9 +4,7 @@
  * hands and libraries appear as counts, except the one hand the session says may show.
  */
 import { pool } from '../cards/pool';
-import { characteristics, summoningSick } from '../engine/characteristics';
-import { attackCandidates, blockCandidates, tapForMana, usableFromExile } from '../engine/engine';
-import type { Restriction } from '../engine/abilities';
+import { attackCandidates, blockCandidates, characteristics, summoningSick, tapForMana, usableFromExile, type Restriction } from '../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 import { watched } from '../host/moments';

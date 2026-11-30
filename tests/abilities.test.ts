@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { characteristics } from '../src/engine/characteristics';
-import { legalActions, start, targetOptions, whyNotActivate } from '../src/engine/engine';
+import { legalActions, start, targetOptions, whyNot } from '../src/engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../src/engine/types';
 import { ABILITY_CARDS } from './ability-cards';
 import { act, at, keepBoth, lifeOf, onBattlefield, passUntil, place, refused, setup } from './engine-support';
@@ -25,7 +25,7 @@ describe('spells with effects and targets (601, 608)', () => {
   it('a targeted spell resolves on its target', () => {
     const { s: s0, ids } = position(['mountain'], ['bear'], ['shock']);
     const [bear] = ids.p2!, [shock] = ids.h1!;
-    expect(targetOptions(s0, 'p1', shock!)[0]!.legal).toEqual(expect.arrayContaining([bear, 'p1', 'p2']));
+    expect(targetOptions(s0, 'p1', { kind: 'cast', object: shock! })[0]!.legal).toEqual(expect.arrayContaining([bear, 'p1', 'p2']));
     expect(refused(s0, { kind: 'cast', object: shock! })).toMatch(/targets/);
     const s = passBoth(act(s0, { kind: 'cast', object: shock!, targets: [[bear!]] }));
     expect(onBattlefield(s, 'Grizzly Bears')).toBe(0);
@@ -88,7 +88,7 @@ describe('activated abilities (602, 605)', () => {
     [s, fresh] = place(s, 'p1', ['elf']);
     s = structuredClone(s);
     s.objects[fresh[0]!]!.controlledSince = s.turn;
-    expect(whyNotActivate(s, 'p1', fresh[0]!, 0)).toMatch(/this turn/);
+    expect(whyNot(s, 'p1', { kind: 'activate', object: fresh[0]!, ability: 0 })).toMatch(/this turn/);
   });
 
   it('an ability goes on the stack, can be activated again, and pumps until end of turn', () => {

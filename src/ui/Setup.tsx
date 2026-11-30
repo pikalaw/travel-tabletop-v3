@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { packetPlayable } from '../cards/coverage';
 import { pool } from '../cards/pool';
 import type { Packet } from '../cards/types';
-import { nextInt, seedRng } from '../engine/rng';
+import { nextInt, seedRng } from '../engine/engine';
 import type { PlayerId } from '../engine/types';
 import { other } from '../engine/types';
 import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';

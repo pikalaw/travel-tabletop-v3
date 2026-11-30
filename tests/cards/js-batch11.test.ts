@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 11: Insurgent, Hei Bai (1), Airbending, Swordmaster, Warriors, Freedom Fighters and Gliding (2) packets. */
 import { describe, expect } from 'vitest';
-import { libraryTopSeen, whyNotCast } from '../../src/engine/engine';
+import { libraryTopSeen, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -28,9 +28,9 @@ describe('Jumpstart, batch 11', () => {
   cardTest('Hakoda, Selfless Commander', () => {
     const { s, ids } = board({ p1: ['Hakoda, Selfless Commander', ...lands(3, 'Plains')], library1: ['Koala-Sheep', 'Invasion Reinforcements'] });
     expect(libraryTopSeen(s, 'p1')).toBe(ids.library1[0]);
-    expect(whyNotCast(s, 'p1', ids.library1[0]!)).toBe('Not in your hand'); // not an Ally
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.library1[0]! })).toBe('Not in your hand'); // not an Ally
     const ally = board({ p1: ['Hakoda, Selfless Commander', ...lands(2, 'Plains')], library1: ['Invasion Reinforcements'] });
-    expect(whyNotCast(ally.s, 'p1', ally.ids.library1[0]!)).toBeNull();
+    expect(whyNot(ally.s, 'p1', { kind: 'cast', object: ally.ids.library1[0]! })).toBeNull();
     let t = settle(passBoth(act(ally.s, { kind: 'cast', object: ally.ids.library1[0]! })));
     expect(named(t, 'Invasion Reinforcements')).toHaveLength(1);
     t = settle(passBoth(act(t, { kind: 'activate', object: ally.ids.p1[0]!, ability: 0 })));
@@ -55,7 +55,7 @@ describe('Jumpstart, batch 11', () => {
     t = settle(act(t, { kind: 'pick', cards: [ids.graveyard1[0]!] }));
     expect(handNames(t)).toContain('Invasion Reinforcements');
     const cheap = board({ p1: ['Capital Guard', ...lands(6, 'Swamp'), 'Plains'], hand1: ['Tale of Momo', 'Deadly Precision'] });
-    expect(whyNotCast(cheap.s, 'p1', cheap.ids.hand1[0]!)).toBeNull();
+    expect(whyNot(cheap.s, 'p1', { kind: 'cast', object: cheap.ids.hand1[0]! })).toBeNull();
   });
 
   cardTest('Koala-Sheep', () => {
@@ -108,7 +108,7 @@ describe('Jumpstart, batch 11', () => {
 
   cardTest('Sokka, Swordmaster', () => {
     const { s, ids } = board({ p1: ['Sokka, Swordmaster', 'Kyoshi Warriors', ...lands(4, 'Plains')], hand1: ['Glider Staff'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     let t = passUntil(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })), decisionIs('triggerTargets'));
     t = settle(act(t, { kind: 'targets', targets: [[]] })); // airbend nothing
     expect(ids.p1.slice(2).filter((id) => !t.objects[id]!.tapped)).toHaveLength(3); // {2}{W} less two Allies: one land
@@ -189,10 +189,10 @@ describe('Jumpstart, batch 11', () => {
 
   cardTest('Momo, Friendly Flier', () => {
     const { s, ids } = board({ p1: ['Momo, Friendly Flier', ...lands(4, 'Plains')], hand1: ['Toucan-Puffin', 'Toucan-Puffin'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     const t = act(s, { kind: 'cast', object: ids.hand1[0]! }); // {2}{W} less one: two lands left
     expect(ids.p1.slice(1).filter((id) => !t.objects[id]!.tapped)).toHaveLength(2);
-    expect(whyNotCast(t, 'p1', ids.hand1[1]!)).toMatch(/mana|main phase/); // only the first each turn costs less
+    expect(whyNot(t, 'p1', { kind: 'cast', object: ids.hand1[1]! })).toMatch(/mana|main phase/); // only the first each turn costs less
   });
 
   cardTest('Water Tribe Captain', () => {

@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 6: Reinforced, Earthbending, Toph, At the Zoo and Earth Kingdom packets. */
 import { describe, expect } from 'vitest';
-import { tapForMana, whyNotCast } from '../../src/engine/engine';
+import { tapForMana, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, place, refused } from '../engine-support';
 import { board, cardTest, chars, idOf, lands, named, passBoth, settle } from './harness';
@@ -135,7 +135,7 @@ describe('Jumpstart, batch 6', () => {
     expect(passUntil(t, decisionIs('arrange')).decision).toMatchObject({ kind: 'arrange' });
     // {1}, {T}: any colour, paid with another land's mana: Mountain, Mountain and the Arena cast {1}{G/W}.
     const { s, ids } = board({ p1: ['Rumble Arena', 'Mountain', 'Mountain'], hand1: ['Stand United'], p2: ['Capital Guard'] });
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     const after = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p2[0]!]] })));
     expect(chars(after, ids.p2[0]!).power).toBe(4);
     expect(after.objects[ids.p1[0]!]!.tapped).toBe(true);
@@ -215,7 +215,7 @@ describe('Jumpstart, batch 6', () => {
   cardTest('Allies at Last', () => {
     const { s, ids } = board({ p1: ['Great Divide Guide', 'Capital Guard', 'Forest'], p2: ['Komodo Rhino'], hand1: ['Allies at Last'] });
     // Affinity for Allies: one Ally makes it {1}{G}; the Guide is an Ally that taps for any colour, but it's targeted, not tapped, here.
-    expect(whyNotCast(s, 'p1', ids.hand1[0]!)).toBeNull();
+    expect(whyNot(s, 'p1', { kind: 'cast', object: ids.hand1[0]! })).toBeNull();
     const after = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p1[0]!, ids.p1[1]!], [ids.p2[0]!]] })));
     expect(named(after, 'Komodo Rhino')).toHaveLength(0); // 2 + 2 damage to a 5/2
   });
