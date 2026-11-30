@@ -10,6 +10,9 @@ import { standIn } from '../../src/host/claude/standin';
 import { safeDefault } from '../../src/host/claude/questions';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
+import { POSITIONS } from '../../scripts/positions';
+import type { Brain } from '../../src/host/claude/seat';
+import type { Block } from '../../src/host/claude/prompt';
 
 /** The random test player, with a plain answer when its random one is refused as a whole. */
 const randomPlayer = (s: GameState) => { const c = randomAnswer(s); return 'refused' in answer(s, c) ? safeDefault(s) : c; };
@@ -65,4 +68,24 @@ describe("Claude's seat, with the stand-in", () => {
       expect(m[i + 1]!.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: call.id });
     }
   }, 300_000);
+
+  it('retries a reply with no choose call, and answers every tool call in a reply', async () => {
+    const land = POSITIONS.find((p) => p.name === 'land drop')!;
+    const { s, ids } = land.build();
+    const seat = newSeat(s, land.claude, persona('teacher'));
+    const replies: Block[][] = [
+      [{ type: 'text', text: 'Let me think about my land.' }],
+      [{ type: 'tool_use', id: 'toolu_say', name: 'say', input: { text: 'Good luck!' } },
+        { type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: 2 } }],
+    ];
+    const brain: Brain = async () => ({ content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
+    const choice = await decide(seat, s, brain);
+    expect(choice).toEqual({ kind: 'play', object: ids.land });
+    expect(seat.records[0]).toMatchObject({ how: 'retried', calls: 2, refusals: ['Answer with the choose tool'], say: 'Good luck!' });
+    // The retry is plain text (there was no call to answer); both later calls get results.
+    const m = seat.conversation.messages;
+    expect(m.map((x) => x.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+    expect(m[2]!.content.map((b) => b.type)).toEqual(['text']);
+    expect(seat.pending).toEqual([{ toolUseId: 'toolu_say', result: 'said' }, { toolUseId: 'toolu_choose', result: 'accepted' }]);
+  });
 });

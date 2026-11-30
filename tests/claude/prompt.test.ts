@@ -18,7 +18,7 @@ function conversations(states: GameState[]): Conversation[] {
     if (!q) continue;
     const text = turnText({ events: eventsSince(s, seen), board: seatView(s, 'p2'), question: questionText(s, q) });
     seen = s.events.length;
-    c = withTurn(c, text, n ? { toolUseId: `toolu_${n}`, result: 'accepted' } : undefined);
+    c = withTurn(c, text, n ? [{ toolUseId: `toolu_${n}`, result: 'accepted' }] : []);
     out.push(c);
     n++;
     c = withReply(c, [{ type: 'tool_use', id: `toolu_${n}`, name: 'choose', input: { reasoning: 'x', option: 1 } }]);

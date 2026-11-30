@@ -11,7 +11,7 @@ import { answer } from '../../engine/engine';
 import type { Choice, GameState, PlayerId } from '../../engine/types';
 import type { Reply } from './client';
 import type { Persona } from './personas';
-import { request, system, turnText, withReply, withTurn, type Block, type Conversation } from './prompt';
+import { request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
 import { eventsSince, seatView } from './view';
 
@@ -45,13 +45,13 @@ export interface Seat {
   conversation: Conversation;
   /** Index into the game's events where Claude's next "since your last decision" starts. */
   eventsSeen: number;
-  /** Claude's last tool call, whose result opens the next message. */
-  pending: { toolUseId: string; result: string } | undefined;
+  /** The results of Claude's last tool calls, which open the next message. */
+  pending: ToolResult[];
   records: DecisionRecord[];
 }
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona): Seat {
-  return { me, persona, system: system(s.setup, me, persona), conversation: { messages: [] }, eventsSeen: 0, pending: undefined, records: [] };
+  return { me, persona, system: system(s.setup, me, persona), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [] };
 }
 
 /** Questions with only one possible answer. */
@@ -90,36 +90,43 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Ch
   seat.eventsSeen = s.events.length;
   const rec: DecisionRecord = { ...base, how: 'asked', question, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
   seat.conversation = withTurn(seat.conversation, text, seat.pending);
-  seat.pending = undefined;
+  seat.pending = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await brain(request(seat.persona.model, seat.system, seat.conversation));
     rec.calls++; rec.ms += reply.ms; rec.cost += reply.cost; rec.usage!.push(reply.usage);
     seat.conversation = withReply(seat.conversation, reply.content);
     const call = chooseCall(reply.content);
-    const toolUseId = (reply.content.find((b) => b.type === 'tool_use') as { id?: string } | undefined)?.id;
     const verdict = call ? check(s, q, call.input) : { why: 'Answer with the choose tool' };
     if (call) {
       rec.answer = call.input;
       if (call.input.reasoning) rec.reasoning = call.input.reasoning;
       if (call.input.say) rec.say = call.input.say;
     }
+    const said = sayText(reply.content);
+    if (said) rec.say = rec.say ? `${rec.say} ${said}` : said;
+    // Every tool call gets a result: `choose` its verdict, `say` a plain "said".
+    const results = (verdict: string) => toolUses(reply.content).map((t) => ({ toolUseId: t.id, result: t.name === 'choose' ? verdict : 'said' }));
     if ('choice' in verdict) {
       rec.choice = verdict.choice;
-      if (toolUseId) seat.pending = { toolUseId, result: 'accepted' };
+      seat.pending = results('accepted');
       seat.records.push(rec);
       return verdict.choice;
     }
     (rec.refusals ??= []).push(verdict.why);
-    rec.how = attempt === 0 ? 'retried' : 'fallback';
-    if (!toolUseId) break;
     if (attempt === 0) {
-      // Retry once with the engine's reason, as the result of the refused call.
-      seat.conversation = withTurn(seat.conversation, `Your answer was refused: ${verdict.why}. Answer the same question again.`, { toolUseId, result: `refused: ${verdict.why}` });
+      // Retry once with the reason: as the refused call's result, or as text when there was no call.
+      rec.how = 'retried';
+      seat.conversation = withTurn(seat.conversation, `Your answer was refused: ${verdict.why}. Answer the same question again.`, results(`refused: ${verdict.why}`));
     } else {
-      seat.pending = { toolUseId, result: `refused: ${verdict.why}; the app chose for you` };
+      seat.pending = results(`refused: ${verdict.why}; the app chose for you`);
     }
   }
   rec.how = 'fallback';
   seat.records.push(rec);
   return rec.choice; // the safe default
 }
+
+const toolUses = (content: Block[]) => content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
+
+/** What Claude said with the `say` tool in a reply, if anything. */
+const sayText = (content: Block[]): string => toolUses(content).filter((t) => t.name === 'say').map((t) => (t.input as { text?: string }).text ?? '').join(' ').trim();

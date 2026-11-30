@@ -11,7 +11,9 @@
  *
  * Everything here is deterministic: the same game gives the same bytes, which cache hits need.
  * `tool_choice` and every other setting stay the same all game, since changing one invalidates the
- * cached messages.
+ * cached messages. It's `auto`: Sonnet 5.5 and Opus 5.5 refuse forced tool use (`any`), so the tools
+ * are strict (inputs always match their schemas) and a reply without `choose` counts as a refused
+ * answer.
  */
 import type { GameSetup, Printed } from '../../engine/types';
 import type { Persona } from './personas';
@@ -32,6 +34,7 @@ export const TOOLS = [
   {
     name: 'choose',
     description: 'Answer the current question. Fill only the fields that question uses.',
+    strict: true,
     input_schema: {
       type: 'object',
       properties: {
@@ -39,17 +42,19 @@ export const TOOLS = [
         option: { type: 'integer', description: 'The number of the option you take (priority, mulligan).' },
         targets: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'One list of ids per target slot of the chosen option.' },
         attackers: { type: 'array', items: { type: 'string' }, description: 'Ids of the creatures that attack.' },
-        blocks: { type: 'array', items: { type: 'object', properties: { blocker: { type: 'string' }, attacker: { type: 'string' } }, required: ['blocker', 'attacker'] }, description: 'Each blocker with the attacker it blocks.' },
+        blocks: { type: 'array', items: { type: 'object', properties: { blocker: { type: 'string' }, attacker: { type: 'string' } }, required: ['blocker', 'attacker'], additionalProperties: false }, description: 'Each blocker with the attacker it blocks.' },
         cards: { type: 'array', items: { type: 'string' }, description: 'Ids of the cards chosen (discard, bottom).' },
         say: { type: 'string', description: 'Optional: a short line to your opponent.' },
       },
       required: ['reasoning'],
+      additionalProperties: false,
     },
   },
   {
     name: 'say',
     description: 'Reply to your opponent in the chat, without making a move.',
-    input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    strict: true,
+    input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
   },
 ] as const;
 
@@ -89,12 +94,15 @@ export function turnText(parts: { events: string[]; chat?: string[]; board: stri
   ].filter(Boolean).join('\n\n');
 }
 
+/** The result of one of Claude's tool calls, sent at the start of the next message. */
+export interface ToolResult { toolUseId: string; result: string }
+
 /**
- * The conversation with the next question added: the result of Claude's last tool call (if any)
- * goes first, as the API requires, then the turn's text.
+ * The conversation with the next question added: the results of Claude's last tool calls (every
+ * one needs its result) go first, as the API requires, then the turn's text.
  */
-export function withTurn(c: Conversation, text: string, lastResult?: { toolUseId: string; result: string }): Conversation {
-  const content: Block[] = lastResult ? [{ type: 'tool_result', tool_use_id: lastResult.toolUseId, content: lastResult.result }] : [];
+export function withTurn(c: Conversation, text: string, results: ToolResult[] = []): Conversation {
+  const content: Block[] = results.map((r) => ({ type: 'tool_result', tool_use_id: r.toolUseId, content: r.result }));
   content.push({ type: 'text', text });
   return { messages: [...c.messages, { role: 'user', content }] };
 }
@@ -109,5 +117,5 @@ export function request(model: string, systemBlocks: Block[], c: Conversation, m
     const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: { type: 'ephemeral' as const } } : b));
     return { ...m, content };
   });
-  return { model, max_tokens: maxTokens, system: systemBlocks, tools: TOOLS, tool_choice: { type: 'any' as const }, messages };
+  return { model, max_tokens: maxTokens, system: systemBlocks, tools: TOOLS, tool_choice: { type: 'auto' as const }, messages };
 }
