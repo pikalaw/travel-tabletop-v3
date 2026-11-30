@@ -17,6 +17,7 @@
  */
 import type { GameSetup, Printed } from '../../engine/types';
 import type { Persona } from './personas';
+import type { Prompt } from './prompts';
 import * as v3 from './prompts/v3';
 
 /** The prompt version Claude's seat plays from. */
@@ -85,7 +86,7 @@ export function cardReference(setup: GameSetup): string {
 }
 
 /** The system text: fixed for the game, so it's cached once and read on every call. */
-export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt = PROMPT): Block[] {
+export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt: Prompt = PROMPT): Block[] {
   const opp = me === 'p1' ? 'p2' : 'p1';
   const text = [
     `${persona.text} Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`,

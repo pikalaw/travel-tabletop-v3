@@ -13,6 +13,12 @@ const answers: Record<string, { right: (i: Record<string, string>) => Move; wron
   'bad attack': { right: () => ({ kind: 'attack', attackers: [] }), wrong: (i) => ({ kind: 'attack', attackers: [i.scout!] }) },
   'removal target': { right: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.rhino!]] }), wrong: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.scout!]] }) },
   'flash blocker': { right: () => ({ kind: 'pass' }), wrong: () => ({ kind: 'passAhead', until: 'combat' }) },
+  'block the right attacker': { right: (i) => ({ kind: 'block', blocks: [{ blocker: i.scout!, attacker: i.guard! }] }), wrong: (i) => ({ kind: 'block', blocks: [{ blocker: i.scout!, attacker: i.cows! }] }) },
+  'deathtouch trade': { right: (i) => ({ kind: 'block', blocks: [{ blocker: i.gila!, attacker: i.cows! }] }), wrong: () => ({ kind: 'block', blocks: [] }) },
+  'trick after blocks': { right: (i) => ({ kind: 'cast', object: i.trick!, targets: [[i.guard!]] }), wrong: () => ({ kind: 'pass' }) },
+  'lethal through a blocker': { right: (i) => ({ kind: 'attack', attackers: [i.sloth!, i.moose!] }), wrong: (i) => ({ kind: 'attack', attackers: [i.sloth!] }) },
+  'menace': { right: (i) => ({ kind: 'attack', attackers: [i.rat!] }), wrong: () => ({ kind: 'attack', attackers: [] }) },
+  'crack-back': { right: (i) => ({ kind: 'attack', attackers: [i.moose!] }), wrong: (i) => ({ kind: 'attack', attackers: [i.sloth!, i.moose!] }) },
   'land drop': { right: (i) => ({ kind: 'play', object: i.land! }), wrong: () => ({ kind: 'pass' }) },
 };
 

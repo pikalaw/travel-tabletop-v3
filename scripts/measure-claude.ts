@@ -6,8 +6,9 @@
  *
  *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
  *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
- *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7)
+ *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7; --only <name> for one)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
+ *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
  *
  * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
  *
@@ -30,6 +31,7 @@ import { playMatch, type Player } from '../src/host/claude/match';
 import { PERSONAS, persona as personaById, type Persona } from '../src/host/claude/personas';
 import { PRICES_AS_OF } from '../src/host/claude/prices';
 import { PROMPT } from '../src/host/claude/prompt';
+import { PROMPTS, type Prompt } from '../src/host/claude/prompts';
 import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
 import { standIn } from '../src/host/claude/standin';
 import { pickPackets, type PacketPick } from '../src/host/claude/packets';
@@ -95,9 +97,11 @@ async function main() {
   const dry = a.standin === true;
   const meter = new Meter(budget);
   const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
-  if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget);
+  const prompt = promptNamed(a.prompt);
+  if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
+  if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${PROMPT.VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
   const results: GameResult[] = [];
   const claudePicks = a['claude-picks'] === true;
   const picks: PacketPick[] = [];
@@ -121,7 +125,7 @@ async function main() {
     const activeAt = new Map<DecisionRecord, PlayerId>();
     const players = {
       [claude]: async (s: GameState) => {
-        seat ??= newSeat(s, claude, { ...persona, model });
+        seat ??= newSeat(s, claude, { ...persona, model }, prompt);
         const before = seat.records.length;
         const c = await decide(seat, s, brain);
         for (const r of seat.records.slice(before)) activeAt.set(r, s.active);
@@ -176,18 +180,71 @@ function report(run: string, results: GameResult[], o: { model: string; opponent
   console.log(`\n${row}\nSpent $${o.spent.toFixed(3)} of $${o.budget}. Row added to docs/claude-measurements.md; decisions in docs/claude-runs/${run}.jsonl`);
 }
 
-/** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
-async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${PROMPT.VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+/** A prompt version by name ("v3"), or the seat's own when none is given. */
+function promptNamed(name: string | true | undefined): Prompt {
+  if (name === undefined || name === true) return PROMPT;
+  const p = PROMPTS[name];
+  if (!p) throw new Error(`No prompt ${name}: ${Object.keys(PROMPTS).join(', ')}`);
+  return p;
+}
+
+/**
+ * Head to head (M3): Claude with prompt A against Claude with prompt B, the same model and persona,
+ * on random decks from the seeds, seats swapped every game. The main score for hill-climbing, since
+ * beating the scripted players saturates. Appends a row to docs/claude-headtohead.md.
+ */
+async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Prompt; games: number; firstSeed: number; dry: boolean; meter: Meter; budget: number }) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${o.a.VERSION}-vs-${o.b.VERSION}-${o.persona.model.replace('claude-', '')}${o.dry ? '-standin' : ''}`;
+  console.log(`Run ${run}: ${o.games} game(s), ${o.a.VERSION} against ${o.b.VERSION}, ${o.dry ? 'stand-in' : o.persona.model}, persona ${o.persona.id}, budget $${o.budget}`);
+  let aWins = 0, bWins = 0, other = 0, cost = 0, calls = 0, ms = 0;
   const lines: string[] = [];
-  const scores: string[] = [];
+  for (let k = 0; k < o.games; k++) {
+    const seed = o.firstSeed + k;
+    const aSeat: PlayerId = k % 2 ? 'p2' : 'p1'; // seats swapped every game, so neither prompt keeps the play
+    const bSeat: PlayerId = aSeat === 'p1' ? 'p2' : 'p1';
+    const decks = decksFor(seed);
+    const setup = gameSetup({ p1: { name: 'Claude A', packets: decks.p1 }, p2: { name: 'Claude B', packets: decks.p2 } }, seed % 4 < 2 ? 'p1' : 'p2');
+    const seats: Partial<Record<PlayerId, ReturnType<typeof newSeat>>> = {};
+    const prompts: Record<PlayerId, Prompt> = { [aSeat]: o.a, [bSeat]: o.b } as Record<PlayerId, Prompt>;
+    const player = (p: PlayerId) => async (s: GameState) => decide((seats[p] ??= newSeat(s, p, o.persona, prompts[p])), s, o.brain);
+    let g, error: string | undefined;
+    try { g = await playMatch(setup, seed, { p1: player('p1'), p2: player('p2') }, 4000); } catch (e) {
+      if (!(e instanceof ClaudeError)) throw e;
+      error = `${e.kind}: ${e.message}`;
+    }
+    const end = g ? current(g) : null;
+    const winner = end?.result?.winner === aSeat ? 'A' : end?.result?.winner === bSeat ? 'B' : 'unfinished';
+    if (winner === 'A') aWins++; else if (winner === 'B') bWins++; else other++;
+    const recs = (['p1', 'p2'] as const).flatMap((p) => (seats[p]?.records ?? []).map((r) => ({ side: p === aSeat ? 'A' : 'B', ...r })));
+    const gameCost = recs.reduce((n, r) => n + r.cost, 0);
+    cost += gameCost; calls += recs.reduce((n, r) => n + r.calls, 0); ms += recs.reduce((n, r) => n + r.ms, 0);
+    for (const r of recs) lines.push(JSON.stringify({ seed, ...r }));
+    console.log(`  game ${k + 1} (seed ${seed}, A ${aSeat}): ${winner === 'unfinished' ? 'unfinished' : `${winner} (${winner === 'A' ? o.a.VERSION : o.b.VERSION}) wins`} after ${end?.turn ?? 0} turns · $${gameCost.toFixed(3)}${error ? ` · stopped: ${error}` : ''}`);
+    if (error) break;
+  }
+  const n = aWins + bWins + other || 1;
+  const doc = join(root, 'docs', 'claude-headtohead.md');
+  if (!existsSync(doc)) writeFileSync(doc, `# Claude's seat: head to head\n\nRuns of \`scripts/measure-claude.ts --prompt A --vs B\` (v3.5 M3): Claude with prompt A against Claude with prompt B, the same model and persona, on random decks, seats swapped every game. Each game's decisions, both sides, are in \`docs/claude-runs/<run>.jsonl\`.\n\n| Run | Model | Persona | A | B | Games | A won | B won | Unfinished | Cost/game | s/call |\n|---|---|---|---|---|---|---|---|---|---|---|\n`);
+  const row = `| ${run} | ${o.dry ? `${o.persona.model} (stand-in)` : o.persona.model} | ${o.persona.id} | ${o.a.VERSION} | ${o.b.VERSION} | ${n} | ${aWins} | ${bWins} | ${other} | $${(cost / n).toFixed(3)} | ${calls ? (ms / calls / 1000).toFixed(1) : '0'} s |`;
+  appendFileSync(doc, `${row}\n`);
+  const dir = join(root, 'docs', 'claude-runs');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');
+  console.log(`\n${row}\nSpent $${o.meter.spent.toFixed(3)} of $${o.budget}. Row added to docs/claude-headtohead.md; decisions in docs/claude-runs/${run}.jsonl`);
+}
+
+/** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
+async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+  const lines: string[] = [];
+  const missed: string[] = [];
   let right = 0, total = 0;
   console.log(`Run ${run}: ${POSITIONS.length} positions × ${repeats}, ${dry ? 'stand-in' : persona.model}, persona ${persona.id}, budget $${budget}`);
-  for (const p of POSITIONS) {
+  for (const p of POSITIONS.filter((x) => !only || x.name.includes(only))) {
     let n = 0;
     for (let k = 0; k < repeats; k++) {
       const { s, ids } = p.build();
-      const seat = newSeat(s, p.claude, persona);
+      const seat = newSeat(s, p.claude, persona, prompt);
       let choice;
       try { choice = await decide(seat, s, brain); } catch (e) {
         if (!(e instanceof ClaudeError)) throw e;
@@ -199,12 +256,12 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
       for (const rec of seat.records) lines.push(JSON.stringify({ position: p.name, expect: p.expect, good, ...rec }));
     }
     right += n; total += repeats;
-    scores.push(`${n}/${repeats}`);
+    if (n < repeats) missed.push(`${p.name} ${n}/${repeats}`);
     console.log(`  ${p.name}: ${n}/${repeats} (${p.expect})`);
   }
   const doc = join(root, 'docs', 'claude-positions.md');
   if (!existsSync(doc)) writeFileSync(doc, positionsHeader());
-  const row = `| ${run} | ${dry ? `${persona.model} (stand-in)` : persona.model} | ${persona.id} | ${right}/${total} | ${scores.join(' | ')} |`;
+  const row = `| ${run} | ${dry ? `${persona.model} (stand-in)` : persona.model} | ${persona.id} | ${right}/${total} | ${missed.join(', ') || 'none'} |`;
   appendFileSync(doc, `${row}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
@@ -214,12 +271,10 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
 
 const positionsHeader = () => `# Claude's seat: test positions
 
-Runs of \`scripts/measure-claude.ts --positions\` (v3.5 implementation plan, M1 task 7): small positions with a clear right answer, defined in \`scripts/positions.ts\`. Each cell is right answers / tries; each try is a fresh seat. Each try's decision, with Claude's reasoning, is in \`docs/claude-runs/<run>.jsonl\`.
+Runs of \`scripts/measure-claude.ts --positions\` (v3.5 M1 task 7 onwards): small positions with a clear right answer, defined in \`scripts/positions.ts\`, each tried in a fresh seat. **Total** = right answers / tries; **missed** = the positions not right every time. The set grows (from M3, from mistakes found in the decision records), so totals of different sizes aren't comparable; each try's decision, with Claude's reasoning, is in \`docs/claude-runs/<run>.jsonl\`.
 
-${POSITIONS.map((p) => `- **${p.name}**: ${p.expect}.`).join('\n')}
-
-| Run | Model | Persona | Total | ${POSITIONS.map((p) => p.name).join(' | ')} |
-|---|---|---|---|${POSITIONS.map(() => '---|').join('')}
+| Run | Model | Persona | Total | Missed |
+|---|---|---|---|---|
 `;
 
 const HEADER = `# Claude's seat: measurements

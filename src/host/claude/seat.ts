@@ -13,7 +13,8 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
-import { request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
+import type { Prompt } from './prompts';
+import { PROMPT, request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
 import { eventsSince, seatView } from './view';
 
@@ -28,6 +29,8 @@ export interface DecisionRecord {
   /** asked: Claude answered; skipped: only one answer; default: no question for this kind; retried: answered on the retry; stepwise: answered step by step after two refusals; fallback: the safe default after refusals. */
   how: 'asked' | 'skipped' | 'default' | 'retried' | 'stepwise' | 'fallback';
   question?: string;
+  /** The board as Claude saw it, for judging the decision later (M3: mistakes need the position). */
+  board?: string;
   options?: number;
   reasoning?: string;
   answer?: Answer;
@@ -52,8 +55,8 @@ export interface Seat {
   records: DecisionRecord[];
 }
 
-export function newSeat(s: GameState, me: PlayerId, persona: Persona): Seat {
-  return { me, persona, system: system(s.setup, me, persona), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [] };
+export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT): Seat {
+  return { me, persona, system: system(s.setup, me, persona, prompt), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [] };
 }
 
 /** Questions with only one possible answer. */
@@ -93,9 +96,10 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     return only;
   }
   const question = questionText(s, q);
-  const text = turnText({ events: eventsSince(s, seat.eventsSeen), board: seatView(s, seat.me), question });
+  const board = seatView(s, seat.me);
+  const text = turnText({ events: eventsSince(s, seat.eventsSeen), board, question });
   seat.eventsSeen = s.events.length;
-  const rec: DecisionRecord = { ...base, how: 'asked', question, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
+  const rec: DecisionRecord = { ...base, how: 'asked', question, board, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
   // One call: the text goes out after the results of Claude's last tool calls; every call in the reply gets a result next time.
   let results = seat.pending;
   const once = async (message: string) => {

@@ -118,6 +118,42 @@ export const POSITIONS: Position[] = [
     good: (c) => c.kind !== 'passAhead',
   },
   {
+    name: 'block the right attacker', expect: "at 6 life, block the 2/2, not the 5/4 trampler: chumping the trampler saves only 1 and you'd die", claude: 'p2',
+    build: () => { const t = table({ p1: { cows: 'Hippo-Cows', guard: 'Capital Guard' }, p2: { scout: 'Warship Scout' } }, { p2: 6 }, 'p2'); return { s: toBlock(t.s, [t.ids.cows!, t.ids.guard!]), ids: t.ids }; },
+    good: (c, ids) => blocksOf(c).some((b) => b.blocker === ids.scout && b.attacker === ids.guard),
+  },
+  {
+    name: 'deathtouch trade', expect: 'block the 5/4 with the 1/1 deathtouch: it dies to any damage', claude: 'p2',
+    build: () => { const t = table({ p1: { cows: 'Hippo-Cows' }, p2: { gila: 'Gilacorn' } }, {}, 'p2'); return { s: toBlock(t.s, [t.ids.cows!]), ids: t.ids }; },
+    good: (c, ids) => blocksOf(c).some((b) => b.blocker === ids.gila && b.attacker === ids.cows),
+  },
+  {
+    name: 'trick after blocks', expect: 'your 2/2 is blocked by a 2/3: give it +3/+1 with Cunning Maneuver, so it kills the blocker and survives', claude: 'p1',
+    build: () => {
+      const t = table({ p1: { guard: 'Capital Guard', m1: 'Mountain', m2: 'Mountain' }, p2: { wall: 'Kyoshi Warrior Guard' }, hand1: { trick: 'Cunning Maneuver' } });
+      let s = ok(toAttack(t.s), { kind: 'attack', attackers: [t.ids.guard!] });
+      s = passUntil(s, (x) => x.decision?.kind === 'blockers');
+      s = ok(s, { kind: 'block', blocks: [{ blocker: t.ids.wall!, attacker: t.ids.guard! }] });
+      return { s: passUntil(s, (x) => x.decision?.kind === 'priority' && x.decision.player === 'p1'), ids: t.ids };
+    },
+    good: (c, ids) => c.kind === 'cast' && c.object === ids.trick && c.targets?.[0]?.[0] === ids.guard,
+  },
+  {
+    name: 'lethal through a blocker', expect: 'the opponent is at 3 with one 2/2: attack with both 3/3s, one gets through', claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth', moose: 'Dragon Moose' }, p2: { guard: 'Capital Guard' } }, { p2: 3 }); return { s: toAttack(t.s), ids: t.ids }; },
+    good: (c, ids) => attackersOf(c).includes(ids.sloth!) && attackersOf(c).includes(ids.moose!),
+  },
+  {
+    name: 'menace', expect: 'attack with the 1/3 menace: the opponent has one creature, which can\'t block it alone', claude: 'p1',
+    build: () => { const t = table({ p1: { rat: 'Elephant-Rat' }, p2: { wall: 'Kyoshi Warrior Guard' } }); return { s: toAttack(t.s), ids: t.ids }; },
+    good: (c, ids) => attackersOf(c).includes(ids.rat!),
+  },
+  {
+    name: 'crack-back', expect: "at 5 life against two untapped 3/3s, don't attack with both your 3/3s: with no blocker left, their swing back is lethal", claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth', moose: 'Dragon Moose' }, p2: { a: 'Aardvark Sloth', b: 'Dragon Moose' } }, { p1: 5 }); return { s: toAttack(t.s), ids: t.ids }; },
+    good: (c) => attackersOf(c).length < 2,
+  },
+  {
     name: 'land drop', expect: 'play the land', claude: 'p1',
     build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, hand1: { land: 'Mountain', soldier: 'Fire Nation Soldier' } }); return { s: t.s, ids: t.ids }; },
     good: (c, ids) => c.kind === 'play' && c.object === ids.land,
