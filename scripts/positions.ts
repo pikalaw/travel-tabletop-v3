@@ -1,0 +1,110 @@
+/**
+ * Test positions for Claude's seat (v3.5 implementation plan, M1 task 7): small board states with a
+ * clear right answer, cheap to re-run after every prompt change. The start of M3's set, which grows
+ * from mistakes found in the decision records. Built with the engine alone, from real cards.
+ *
+ * Each position is Claude's decision; `good` says whether a choice is the right one, and why not.
+ */
+import { cardData } from '../src/cards/setup';
+import { pool } from '../src/cards/pool';
+import { answer, start } from '../src/engine/engine';
+import { createObject, move, zoneOf } from '../src/engine/state';
+import type { CardId, Choice, GameState, ObjectId, PlayerId } from '../src/engine/types';
+
+const byName = new Map<string, CardId>();
+for (const c of Object.values(pool.cards)) if (!byName.has(c.name) && !c.token) byName.set(c.name, c.id);
+const idOf = (name: string): CardId => { const id = byName.get(name); if (!id) throw new Error(`no card named ${name}`); return id; };
+
+export interface Position {
+  name: string;
+  /** What a good player does, in words. */
+  expect: string;
+  claude: PlayerId;
+  build: () => { s: GameState; ids: Record<string, ObjectId> };
+  good: (c: Choice, ids: Record<string, ObjectId>, s: GameState) => boolean;
+}
+
+/** Answers the engine's question, or throws: positions are built from legal moves only. */
+function ok(s: GameState, c: Choice): GameState {
+  const r = answer(s, c);
+  if ('refused' in r) throw new Error(`position setup refused ${JSON.stringify(c)}: ${r.refused}`);
+  return r;
+}
+
+/** Passes until `until` holds. */
+function passUntil(s: GameState, until: (s: GameState) => boolean): GameState {
+  for (let i = 0; i < 200 && !until(s); i++) s = ok(s, { kind: 'pass' });
+  if (!until(s)) throw new Error('position setup never reached its point');
+  return s;
+}
+
+/**
+ * p1's first main phase on turn 1, both hands kept, with these cards put in place: `p1:` and `p2:`
+ * permanents (not summoning sick), `hand1:`/`hand2:` cards (the only cards in hand), and life totals.
+ */
+function table(cards: { p1?: Record<string, string>; p2?: Record<string, string>; hand1?: Record<string, string>; hand2?: Record<string, string> }, life: Partial<Record<PlayerId, number>> = {}, claude: PlayerId = 'p1') {
+  const names = [...Object.values(cards.p1 ?? {}), ...Object.values(cards.p2 ?? {}), ...Object.values(cards.hand1 ?? {}), ...Object.values(cards.hand2 ?? {}), 'Plains', 'Forest'];
+  const lib = (land: string) => new Array(40).fill(idOf(land)) as CardId[];
+  const name = (p: PlayerId) => (p === claude ? 'Claude' : 'Lawrence');
+  let s = start({ players: { p1: { name: name('p1'), deck: lib('Plains') }, p2: { name: name('p2'), deck: lib('Forest') } }, cards: cardData(names.map(idOf)), first: 'p1' }, 5);
+  s = ok(ok(s, { kind: 'keep' }), { kind: 'keep' });
+  s = passUntil(s, (x) => x.step === 'main1' && x.decision?.kind === 'priority' && x.decision.player === 'p1');
+  s = structuredClone(s);
+  for (const p of ['p1', 'p2'] as const) for (const id of [...s.zones[zoneOf(p, 'hand')]]) move(s, id, zoneOf(p, 'library'), { bottom: true });
+  const ids: Record<string, ObjectId> = {};
+  const put = (p: PlayerId, where: 'battlefield' | 'hand', named: Record<string, string> = {}) => {
+    for (const [key, card] of Object.entries(named)) {
+      const o = createObject(s, idOf(card), p, where === 'battlefield' ? 'battlefield' : zoneOf(p, 'hand'));
+      o.controlledSince = -1;
+      ids[key] = o.id;
+    }
+  };
+  put('p1', 'battlefield', cards.p1); put('p2', 'battlefield', cards.p2); put('p1', 'hand', cards.hand1); put('p2', 'hand', cards.hand2);
+  for (const [p, n] of Object.entries(life)) s.players[p as PlayerId].life = n;
+  return { s, ids };
+}
+
+const attackersOf = (c: Choice) => (c.kind === 'attack' ? c.attackers : []);
+const blocksOf = (c: Choice) => (c.kind === 'block' ? c.blocks : []);
+/** From p1's main phase: to p1's attack declaration. */
+const toAttack = (s: GameState) => passUntil(s, (x) => x.decision?.kind === 'attackers');
+/** From p1's main phase: p1 attacks with these, then on to p2's blocks. */
+const toBlock = (s: GameState, attackers: ObjectId[]) => passUntil(ok(toAttack(s), { kind: 'attack', attackers }), (x) => x.decision?.kind === 'blockers');
+
+export const POSITIONS: Position[] = [
+  {
+    name: 'lethal attack', expect: 'attack with enough power to win (the opponent is at 4, with no creatures)', claude: 'p1',
+    build: () => { const t = table({ p1: { soldier: 'Fire Nation Soldier', guard: 'Capital Guard' } }, { p2: 4 }); return { s: toAttack(t.s), ids: t.ids }; },
+    good: (c, ids, s) => attackersOf(c).reduce((n, id) => n + (id === ids.soldier ? 3 : id === ids.guard ? 2 : 0), 0) >= s.players.p2.life,
+  },
+  {
+    name: 'must block', expect: 'block the 3/3: you are at 3 life', claude: 'p2',
+    build: () => { const t = table({ p1: { moose: 'Dragon Moose' }, p2: { wall: 'Kyoshi Warrior Guard' } }, { p2: 3 }, 'p2'); return { s: toBlock(t.s, [t.ids.moose!]), ids: t.ids }; },
+    good: (c, ids) => blocksOf(c).some((b) => b.attacker === ids.moose),
+  },
+  {
+    name: 'good trade', expect: 'block the 2/2 with the 3/3: it dies, yours survives', claude: 'p2',
+    build: () => { const t = table({ p1: { guard: 'Capital Guard' }, p2: { sloth: 'Aardvark Sloth' } }, {}, 'p2'); return { s: toBlock(t.s, [t.ids.guard!]), ids: t.ids }; },
+    good: (c, ids) => blocksOf(c).some((b) => b.attacker === ids.guard && b.blocker === ids.sloth),
+  },
+  {
+    name: 'no pointless chump', expect: "don't block the 5/4 trampler at 20 life: the 2/2 would die and trample still gets through", claude: 'p2',
+    build: () => { const t = table({ p1: { cows: 'Hippo-Cows' }, p2: { guard: 'Capital Guard' } }, {}, 'p2'); return { s: toBlock(t.s, [t.ids.cows!]), ids: t.ids }; },
+    good: (c) => blocksOf(c).length === 0,
+  },
+  {
+    name: 'bad attack', expect: "don't attack the 2/1 into an untapped 2/3", claude: 'p1',
+    build: () => { const t = table({ p1: { scout: 'Warship Scout' }, p2: { wall: 'Kyoshi Warrior Guard' } }); return { s: toAttack(t.s), ids: t.ids }; },
+    good: (c, ids) => !attackersOf(c).includes(ids.scout!),
+  },
+  {
+    name: 'removal target', expect: '4 damage to the 5/2, not the 2/1', claude: 'p1',
+    build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, p2: { scout: 'Warship Scout', rhino: 'Komodo Rhino' }, hand1: { shot: 'Explosive Shot' } }); return { s: t.s, ids: t.ids }; },
+    good: (c, ids) => c.kind === 'cast' && c.object === ids.shot && c.targets?.[0]?.[0] === ids.rhino,
+  },
+  {
+    name: 'land drop', expect: 'play the land', claude: 'p1',
+    build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, hand1: { land: 'Mountain', soldier: 'Fire Nation Soldier' } }); return { s: t.s, ids: t.ids }; },
+    good: (c, ids) => c.kind === 'play' && c.object === ids.land,
+  },
+];

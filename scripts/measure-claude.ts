@@ -6,6 +6,7 @@
  *
  *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
  *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
+ *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7)
  *
  * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
  *
@@ -25,12 +26,13 @@ import type { GameState, PlayerId } from '../src/engine/types';
 import { current } from '../src/host/controller';
 import { call, ClaudeError, Meter } from '../src/host/claude/client';
 import { playMatch, type Player } from '../src/host/claude/match';
-import { PERSONAS, persona as personaById } from '../src/host/claude/personas';
+import { PERSONAS, persona as personaById, type Persona } from '../src/host/claude/personas';
 import { PRICES_AS_OF } from '../src/host/claude/prices';
 import { VERSION } from '../src/host/claude/prompts/v1';
 import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
 import { standIn } from '../src/host/claude/standin';
 import { randomPlayer, simplePlayer } from './opponents';
+import { POSITIONS } from './positions';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -91,6 +93,7 @@ async function main() {
   const dry = a.standin === true;
   const meter = new Meter(budget);
   const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
+  if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget);
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
   const results: GameResult[] = [];
@@ -155,6 +158,52 @@ function report(run: string, results: GameResult[], o: { model: string; opponent
   writeFileSync(join(dir, `${run}.jsonl`), results.flatMap((r) => r.records.map((rec) => JSON.stringify({ seed: r.seed, ...rec }))).join('\n') + '\n');
   console.log(`\n${row}\nSpent $${o.spent.toFixed(3)} of $${o.budget}. Row added to docs/claude-measurements.md; decisions in docs/claude-runs/${run}.jsonl`);
 }
+
+/** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
+async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+  const lines: string[] = [];
+  const scores: string[] = [];
+  let right = 0, total = 0;
+  console.log(`Run ${run}: ${POSITIONS.length} positions × ${repeats}, ${dry ? 'stand-in' : persona.model}, persona ${persona.id}, budget $${budget}`);
+  for (const p of POSITIONS) {
+    let n = 0;
+    for (let k = 0; k < repeats; k++) {
+      const { s, ids } = p.build();
+      const seat = newSeat(s, p.claude, persona);
+      let choice;
+      try { choice = await decide(seat, s, brain); } catch (e) {
+        if (!(e instanceof ClaudeError)) throw e;
+        console.log(`  stopped: ${e.kind}: ${e.message}`);
+        break;
+      }
+      const good = p.good(choice, ids, s);
+      n += good ? 1 : 0;
+      for (const rec of seat.records) lines.push(JSON.stringify({ position: p.name, expect: p.expect, good, ...rec }));
+    }
+    right += n; total += repeats;
+    scores.push(`${n}/${repeats}`);
+    console.log(`  ${p.name}: ${n}/${repeats} (${p.expect})`);
+  }
+  const doc = join(root, 'docs', 'claude-positions.md');
+  if (!existsSync(doc)) writeFileSync(doc, positionsHeader());
+  const row = `| ${run} | ${dry ? `${persona.model} (stand-in)` : persona.model} | ${persona.id} | ${right}/${total} | ${scores.join(' | ')} |`;
+  appendFileSync(doc, `${row}\n`);
+  const dir = join(root, 'docs', 'claude-runs');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');
+  console.log(`\n${row}\nSpent $${meter.spent.toFixed(3)} of $${budget}. Row added to docs/claude-positions.md; decisions in docs/claude-runs/${run}.jsonl`);
+}
+
+const positionsHeader = () => `# Claude's seat: test positions
+
+Runs of \`scripts/measure-claude.ts --positions\` (v3.5 implementation plan, M1 task 7): small positions with a clear right answer, defined in \`scripts/positions.ts\`. Each cell is right answers / tries; each try is a fresh seat. Each try's decision, with Claude's reasoning, is in \`docs/claude-runs/<run>.jsonl\`.
+
+${POSITIONS.map((p) => `- **${p.name}**: ${p.expect}.`).join('\n')}
+
+| Run | Model | Persona | Total | ${POSITIONS.map((p) => p.name).join(' | ')} |
+|---|---|---|---|${POSITIONS.map(() => '---|').join('')}
+`;
 
 const HEADER = `# Claude's seat: measurements
 
