@@ -141,3 +141,16 @@ test('the full view: the picture stays put while a finger swipes it; upright, sc
   await page.locator('.full-inner').evaluate((el) => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
   expect((await img.boundingBox())!.height).toBeCloseTo(before.height, 0);
 });
+
+test("scrolling past the end of the full view's text never moves the board: the page itself can't scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toLawrencesTurn(page);
+  await longPress(page, page.locator('.hand .card').first());
+  const inner = page.locator('.full-inner');
+  const box = (await inner.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 60);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+  await page.getByTestId('close-view').tap();
+  const page_ = await page.evaluate(() => ({ y: scrollY, room: document.scrollingElement!.scrollHeight - innerHeight, top: document.querySelector('.game')!.getBoundingClientRect().top }));
+  expect(page_).toEqual({ y: 0, room: 0, top: 0 });
+});

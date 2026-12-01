@@ -84,7 +84,11 @@ button { font: inherit; color: inherit; }
 .pipbtn { color: #111; min-width: 44px; }
 
 /* ----- the game: board, prompt panel, footer */
-.game { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; overflow: clip; position: relative; padding: var(--safe); } /* clip: nothing (an animation, a focused button) can scroll the board sideways */
+/* Fixed to the screen's edges rather than 100dvh tall: on some phones 100dvh came out taller than the page, which
+   left the page a little scrollable, and a scroll that ran past the end of a sheet then moved the whole board. */
+.game { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; overflow: clip; padding: var(--safe); } /* clip: nothing (an animation, a focused button) can scroll the board sideways */
+/* A scroll inside an overlay stays there: it never carries on to the page under it. */
+.full-inner, .sheet-body, .log-panel, .chat-sheet, .field, .srow, .hand { overscroll-behavior: contain; }
 .board { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: flip .15s ease-out; }
 /* The board turns often (at every hand-off and back): a quick crossfade, not a turn-over. */
 @keyframes flip { from { opacity: .35; } to { opacity: 1; } }
