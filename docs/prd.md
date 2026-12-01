@@ -77,7 +77,7 @@ The windows (a step with neither player's window passes by itself):
 
 A typical turn then has the blocking decision and about three one-tap windows, plus one per spell. The phone moves only when someone responds.
 
-**Passing ahead, out loud.** At any window a player may choose "Pass this combat" or "Pass until end of turn". Since that is a statement about one's own hand, the app shows it to both players ("Claire passes until end of turn"), as saying "no responses" would at a table. It's chosen, not inferred. "Pass this combat" is offered until this turn's combat is over; from the second main phase on it would cover nothing beyond the pass itself, so only "Pass until end of turn" is offered. The hand-off bar offers it too (»), beside Pass and Look, since it needs no hidden cards. It ends early when the other player puts a spell, ability or trigger on the stack, since what was said didn't cover it: the player gets the window to respond, and play goes on with the usual stops. Their own spells and triggers don't end it.
+**Passing ahead, out loud.** At any window a player may tap » to pass until end of turn. Since that is a statement about one's own hand, the app shows it to both players ("Claire passes until end of turn"), as saying "no responses" would at a table. It's chosen, not inferred, and it takes one tap with no question, since that is the common case: a player with nothing to do for the rest of the turn. A player who wants a window later in the turn (a trick after combat, an instant at the end step) passes with › instead. The hand-off bar offers it too (»), beside Pass and Look, since it needs no hidden cards. It ends early when the other player puts a spell, ability or trigger on the stack, since what was said didn't cover it: the player gets the window to respond, and play goes on with the usual stops. Their own spells and triggers don't end it. Claude, which answers each window in a call anyway, may also announce "Pass this combat", which ends with the combat.
 
 **Choices that belong to the other player** always hand off, whether or not they need hidden cards: blocking, discarding, choosing a mode for their own trigger, ordering their triggers, and the mulligan. Private looks (search, scry, "look at the top N") happen only on the owner's screen; the other player sees that a look happened and how many cards.
 
@@ -334,7 +334,7 @@ A card that can't be cast shows no glow; the full view says why ("needs {R}{R}: 
 - **X and dividing damage or counters:** steppers, like the This turn line.
 - **Ordering:** triggers are ordered in the stack row (see Board layout); cards going to the bottom of a library are dragged into order in the prompt.
 
-**Priority bar.** When a player has priority, the footer says what passing does ("Pass: Fists of Flame resolves", "Pass: go to combat") beside Pass, Pass this combat and Pass until end of turn, Undo and the menu.
+**Priority bar.** When a player has priority, the footer says what passing does ("Pass: Fists of Flame resolves", "Pass: go to combat") beside Pass, Pass until end of turn (»), Undo and the menu.
 
 **Footer.** The free-form tools go: counter tags, the This turn steppers, Tokens, Untap all and Dice. Effects now make those changes. Pass turn goes: passing priority through the end step ends the turn. Point, the log, Undo and Redo, Blind and the menu stay.
 

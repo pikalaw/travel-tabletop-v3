@@ -249,20 +249,16 @@ test("declaring attackers: a tap on a creature that can't attack says why, and n
   await expect(page.getByTestId('card-view')).toBeVisible();
 });
 
-test('pass ahead offers "this combat" only until combat is over', async ({ page }) => {
+test('pass ahead (») passes until end of turn in one tap, out loud, with no question', async ({ page }) => {
   await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click();
-  // Lawrence's first main phase: both choices.
+  // Lawrence's first main phase: one tap passes the rest of the turn, and both players see it said.
   await page.getByTestId('pass-ahead').click();
-  await expect(page.getByTestId('pass-combat')).toBeVisible();
-  await page.getByTestId('pass-combat').click();
-  // Nothing could attack on turn 1, so combat is over: main 2 offers only "until end of turn".
-  await expect(page.locator('.band, [data-testid="band"]').first()).toContainText(/main 2/i);
-  await page.getByTestId('pass-ahead').click();
-  await expect(page.getByTestId('pass-turn')).toBeVisible();
-  await expect(page.getByTestId('pass-combat')).toHaveCount(0);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(page.getByTestId('passing-p1')).toHaveText('passes this turn');
+  await expect(page.locator('.band, [data-testid="band"]').first()).toContainText(/end step|turn 2/i);
 });
 
 test('a line joins each blocker to its attacker, from the declaration until combat damage', async ({ page }) => {

@@ -75,7 +75,7 @@ export function Footer(f: FooterProps) {
   const undoLabel = <><UndoIcon />{undoOther && <span class="undo-who">{undoWords.replace(/^Undo /, '')}</span>}</>;
   const undoClass = `btn ${undoOther ? `undo-other ${undoOther.player}` : ''}`;
   const priority = d.kind === 'priority';
-  const aheadTip = 'Pass this combat, or until end of turn, out loud: both players see it. It ends if the other player plays something.';
+  const aheadTip = 'Pass until end of turn, out loud: both players see it. It ends if the other player plays something.';
   if (f.watching) {
     return (
       <div class="foot shared" data-testid="shared-foot">

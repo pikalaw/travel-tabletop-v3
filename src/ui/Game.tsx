@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { attackCandidates, blockCandidates, characteristics, legalActions, paymentPreview, proposedSplit, triggerTargetOptions, whyCantAttack, whyCantBlock, whyNot } from '../engine/engine';
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
-import { canRedo, canUndo, combatAhead, current } from '../host/controller';
+import { canRedo, canUndo, current } from '../host/controller';
 import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, spent, type Driver } from '../host/claude/driver';
@@ -65,7 +65,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const playedAt = useRef<number | null>(null);
   const view = (id: ObjectId, at: number | null = null) => { setViewAt(at ?? playedAt.current); setViewing(id); };
   const [pile, setPile] = useState<{ p: PlayerId; pile: 'graveyard' | 'exile' } | null>(null);
-  const [menu, setMenu] = useState<'menu' | 'undo' | 'ahead' | 'resign' | 'help' | null>(null);
+  const [menu, setMenu] = useState<'menu' | 'undo' | 'resign' | 'help' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [folded, setFolded] = useState(false);
   // Answers being built for the engine's decision; reset whenever the decision changes.
@@ -470,9 +470,12 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   ) : undefined;
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
+  // » passes until end of turn at once, out loud (PRD, "Passing ahead"): the common case, in one tap and no question.
+  // To keep a window later in the turn, a player passes with › instead.
+  const passAhead = () => send({ kind: 'pass' }, { ahead: 'turn', fromBar: off });
   const footer = (
     <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
-      onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
+      onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={passAhead} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );
   const pileIds = pile ? s.zones[`${pile.p}.${pile.pile}`] : [];
@@ -519,15 +522,6 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         </Sheet>
       )}
       {menu === 'help' && <HelpSheet onClose={() => setMenu(null)} />}
-      {menu === 'ahead' && (
-        <Sheet title={`${actor ? playerName(s, actor) : ''}: pass ahead`} onClose={() => setMenu(null)}>
-          <p class="dim">It ends early if the other player casts or activates something, or one of their abilities triggers. Both players will see it on your stats bar, as saying "no responses" would at a table.</p>
-          <div class="menu">
-            {combatAhead(s) && <button class="btn" onClick={() => { setMenu(null); send({ kind: 'pass' }, { ahead: 'combat', fromBar: off }); }} data-testid="pass-combat">Pass this combat</button>}
-            <button class="btn" onClick={() => { setMenu(null); send({ kind: 'pass' }, { ahead: 'turn', fromBar: off }); }} data-testid="pass-turn">Pass until end of turn</button>
-          </div>
-        </Sheet>
-      )}
       {menu === 'resign' && (
         <Sheet title="Resign" onClose={() => setMenu(null)}>
           <p>Resign as <b>{playerName(s, me)}</b>? {playerName(s, other(me))} wins the game.</p>
