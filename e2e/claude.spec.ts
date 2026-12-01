@@ -22,7 +22,10 @@ test('a whole game against Claude: the board faces the person, their hand shows,
       const e = document.querySelector<HTMLElement>('[data-testid=thinking]');
       const w = window as unknown as { firstThinking?: { text: string; cls: string } };
       if (e && !w.firstThinking) w.firstThinking = { text: (e.textContent ?? '').replace(/\s+/g, ' '), cls: e.className };
-    }).observe(document, { subtree: true, childList: true, characterData: true });
+      // Claude's questions never show to the person: no prompt and nothing to pick while Claude decides.
+      const leak = e && document.querySelector('.prompt [data-testid=attack], .prompt [data-testid=block], .prompt [data-testid=done], .prompt [data-testid^=list-], .prompt [data-testid^=option-], .game .pickable');
+      if (leak) (window as unknown as { leaks?: string[] }).leaks = [...((window as unknown as { leaks?: string[] }).leaks ?? []), leak.outerHTML.slice(0, 120)];
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   });
   await page.goto('./');
   await page.evaluate((s) => {
@@ -44,6 +47,7 @@ test('a whole game against Claude: the board faces the person, their hand shows,
   const footer = await page.evaluate(() => (window as unknown as { firstThinking?: { text: string; cls: string } }).firstThinking);
   expect(footer?.text).toContain('Claude is thinking');
   expect(footer?.cls).toMatch(/\bp2\b/);
+  expect(await page.evaluate(() => (window as unknown as { leaks?: string[] }).leaks ?? []), "Claude's questions never show").toEqual([]);
   // Claude answered on its own: the log has its moves.
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude')!) as { choices: { player: string; auto: boolean }[] });
   expect(saved.choices.filter((c) => c.player === 'p2' && !c.auto).length).toBeGreaterThan(5);

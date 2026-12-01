@@ -1,8 +1,8 @@
-/** Bottom sheets (piles, log, menu) and the card list prompts and piles share. */
+/** Bottom sheets (piles, log, menu), and the cards prompts and pile sheets list. */
 import type { ComponentChildren } from 'preact';
-import { cardLinks, whyNot } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
-import { imageOf, linkLines, nameOf } from './model';
+import { CardRow, NO_MARKS } from './Board';
+import { cardHeaps, cardTile, castableBy } from './model';
 
 /** A bottom sheet; `tall` takes nearly the whole screen (the pile sheets, to read the cards). */
 export function Sheet({ title, onClose, children, tall = false }: { title: string; onClose: () => void; children: ComponentChildren; tall?: boolean }) {
@@ -16,49 +16,26 @@ export function Sheet({ title, onClose, children, tall = false }: { title: strin
   );
 }
 
-/** A row of cards: selectable ones can be tapped to pick; with `onOpen`, a tap opens the card instead. */
-export function CardList({ s, ids, selectable, selected, onPick, onOpen }: {
+/**
+ * The cards a prompt lists (PRD, "Cards in a prompt"): battlefield tiles in a sideways row, identical
+ * ones in heaps unless their order matters (`ordered`, a scry or a surveil). A tap picks or unpicks a
+ * card that can be picked; on any other it says why (`onWhy`). A long press opens it (longpress.ts).
+ */
+export function CardList({ s, ids, selectable, selected, onPick, onWhy, ordered = false }: {
   s: GameState; ids: ObjectId[]; selectable: Set<ObjectId>; selected: Set<ObjectId>;
-  onPick: (id: ObjectId) => void; onOpen?: (id: ObjectId) => void;
+  onPick: (id: ObjectId) => void; onWhy: (id: ObjectId) => void; ordered?: boolean;
 }) {
-  return (
-    <div class="cardlist">
-      {ids.map((id) => (
-        <button key={id} data-card={id} class={`card ${selectable.has(id) ? 'pickable' : onOpen ? '' : 'no'} ${selected.has(id) ? 'picked' : ''}`}
-          onClick={() => (onOpen ? onOpen(id) : selectable.has(id) && onPick(id))} data-testid={`list-${nameOf(s, id)}`}>
-          <img src={imageOf(s, id)} alt={nameOf(s, id)} />
-        </button>
-      ))}
-    </div>
-  );
+  // A picked card leaves its heap, as on the battlefield, so a tap on the heap picks the next copy.
+  const tiles = ordered ? ids.map((id) => ({ perm: cardTile(s, id), ids: [id] })) : cardHeaps(s, ids, (id) => selected.has(id), (id) => String(selectable.has(id)));
+  return <CardRow s={s} heaps={tiles} marks={{ ...NO_MARKS, selectable, selected }} onCard={(id) => (selectable.has(id) ? onPick(id) : onWhy(id))} choosing={selectable.size > 0} tid="list" testid="card-list" />;
 }
 
 /**
- * A graveyard or exile, newest first, each card large enough to read with the lines that say how it
- * is still part of the game (PRD, "The pile sheets"); for `actor`, who may act now, a Cast (or Play)
- * button on each card they may cast from here, greyed with the reason when it can't be cast now.
+ * A graveyard or exile, newest first (PRD, "The pile sheets"): battlefield tiles, wrapping, in heaps.
+ * A card `actor` may cast or play from here now glows; a tap says how to read or cast it (`onTap`),
+ * and a long press opens it, with its links and Cast.
  */
-export function PileList({ s, ids, actor, onOpen, onCast }: {
-  s: GameState; ids: ObjectId[]; actor: PlayerId | null; onOpen: (id: ObjectId) => void; onCast: (id: ObjectId, land: boolean) => void;
-}) {
-  return (
-    <div class="pile-list">
-      {ids.map((id) => {
-        const land = s.setup.cards[s.objects[id]!.card]!.types.includes('Land');
-        const mine = actor !== null && cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === actor);
-        const why = mine ? whyNot(s, actor, land ? { kind: 'play', object: id } : { kind: 'cast', object: id }) : null;
-        return (
-          <div key={id} class="pile-entry" data-testid={`pile-${nameOf(s, id)}`}>
-            <button class="pile-card" onClick={() => onOpen(id)} aria-label={`Open ${nameOf(s, id)}`}><img src={imageOf(s, id)} alt={nameOf(s, id)} /></button>
-            {linkLines(s, id).map((line) => <p key={line} class="pile-link" data-testid="pile-link">{line}</p>)}
-            {mine && (
-              <button class={`btn ${why ? 'off' : 'primary'}`} disabled={!!why} onClick={() => onCast(id, land)} data-testid={`pile-cast-${nameOf(s, id)}`}>
-                {land ? 'Play' : 'Cast'}{why && <span class="why">{why}</span>}
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+export function PileList({ s, ids, actor, onTap }: { s: GameState; ids: ObjectId[]; actor: PlayerId | null; onTap: (id: ObjectId) => void }) {
+  const glow = new Set(ids.filter((id) => castableBy(s, id, actor)));
+  return <CardRow s={s} heaps={cardHeaps(s, ids, () => false, (id) => String(glow.has(id)))} marks={{ ...NO_MARKS, glow }} onCard={onTap} wrap tid="pile" testid="pile-list" />;
 }

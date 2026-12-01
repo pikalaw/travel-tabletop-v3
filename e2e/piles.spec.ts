@@ -4,30 +4,96 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { hold } from './play';
 
 const saved = JSON.parse(readFileSync(new URL('./airbended-game.json', import.meta.url), 'utf8')) as { spec: { id: string } };
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('an airbended card: the Exile icon says cast, and its tall sheet says why and for how much, with Cast', async ({ page }) => {
+test('an airbended card: the Exile icon says cast; its sheet draws the battlefield\'s tiles, a tap says how, and the full view says why and casts', async ({ page }) => {
   await page.goto('./');
   await page.evaluate((game) => {
     localStorage.clear();
     localStorage.setItem('tt3.claude.standin', '1');
-    localStorage.setItem('tt3.game.airbended', JSON.stringify({ build: 'test', revealed: true, ...game }));
+    localStorage.setItem('tt3.game.airbended', JSON.stringify({ build: 'test', ...game }));
   }, saved);
   await page.goto('./#game=airbended');
   await expect(page.getByTestId('exile-p1')).toContainText('· cast');
   await page.getByTestId('exile-p1').click();
+  await expect(page.locator('.sheet.tall')).toBeVisible();
+  // The same tiles as the battlefield, glowing when they can be cast now.
   const zhao = page.getByTestId('pile-Zhao, Ruthless Admiral');
-  await expect(zhao.getByTestId('pile-link')).toHaveText('Airbended: Lawrence may cast it for {2}');
-  await page.screenshot({ path: 'test-results/pile-sheet.png' });
-  // The sheet is nearly the whole screen and the card large enough to read.
-  expect((await page.locator('.sheet.tall .sheet-inner').boundingBox())!.height).toBeGreaterThan(700);
-  expect((await zhao.locator('img').boundingBox())!.width).toBeGreaterThan(280);
-  // Cast casts it: for {2}, nothing to choose, so it goes straight on the stack and resolves.
-  await zhao.getByTestId('pile-cast-Zhao, Ruthless Admiral').click();
+  await expect(zhao).toHaveClass(/\bcard\b/);
+  await expect(zhao).toHaveClass(/\bglow\b/);
+  // A tap says how, as a tap on a card in hand does: it never casts.
+  await zhao.click();
+  await expect(page.getByTestId('toast')).toHaveText('Hold Zhao, Ruthless Admiral to see it and cast it.');
+  // The note shows over the sheet, not under it.
+  const toast = (await page.getByTestId('toast').boundingBox())!;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-testid=toast]') !== null, [toast.x + toast.width / 2, toast.y + toast.height / 2])).toBe(true);
+  await expect(page.getByTestId('card-view')).toHaveCount(0);
+  // A long press opens the full view: the link says why and for how much, and Cast casts it.
+  await hold(page, zhao);
+  await expect(page.getByTestId('card-view')).toBeVisible();
+  await expect(page.getByTestId('pile-link')).toHaveText('Airbended: Lawrence may cast it for {2}');
+  await page.screenshot({ path: 'test-results/pile-full-view.png' });
+  // For {2}, nothing to choose, so it goes straight on the stack and resolves.
+  await page.getByTestId('action-cast').click();
   await expect(page.locator('.sheet.tall')).toHaveCount(0);
   await expect(page.locator('.prompt')).toContainText('Zhao, Ruthless Admiral resolves');
   await expect(page.getByTestId('exile-p1')).not.toContainText('· cast');
+});
+
+test('the graveyard sheet: identical cards heap, the tiles wrap, and nothing scrolls sideways', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((game) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem('tt3.game.airbended', JSON.stringify({ build: 'test', ...game }));
+  }, saved);
+  await page.goto('./#game=airbended');
+  for (const p of ['p1', 'p2']) {
+    await page.getByTestId(`grave-${p}`).click();
+    const list = page.getByTestId('pile-list');
+    await expect(list).toBeVisible();
+    const box = await list.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(box.scroll, 'no sideways scroll').toBeLessThanOrEqual(box.client + 1);
+    // Each name appears once: copies are one heap with a count.
+    const names = await list.locator('.card img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).alt));
+    expect(new Set(names).size).toBe(names.length);
+    await page.screenshot({ path: `test-results/pile-graveyard-${p}.png` });
+    await page.getByTestId('close-sheet').click();
+  }
+});
+
+const search = JSON.parse(readFileSync(new URL('./library-pick-game.json', import.meta.url), 'utf8')) as { spec: { id: string }; player: string };
+
+test("a library search: the prompt lists the battlefield's tiles in heaps; a tap picks or says why, a long press reads, swiping only through the listed cards", async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((game) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.game.library-pick', JSON.stringify({ build: 'test', ...game }));
+  }, search);
+  await page.goto('./#game=library-pick');
+  await page.getByTestId('look').click();
+  const list = page.getByTestId('card-list');
+  await expect(list).toBeVisible();
+  // Eleven library cards of three kinds: copies heap, with a count.
+  const tiles = list.locator('.card');
+  expect(await tiles.count()).toBeLessThan(11);
+  await expect(list.getByTestId('heap-count').first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/library-pick.png' });
+  // A tap on a card that can't be picked says why, and picks nothing.
+  const dim = list.locator('.card:not(.pickable)').first();
+  if (await dim.count()) {
+    await dim.click();
+    await expect(page.getByTestId('toast')).toContainText("can't be chosen now");
+  }
+  // A tap on one that can be picked picks it.
+  await list.locator('.card.pickable').first().click();
+  await expect(list.locator('.card.picked')).toHaveCount(1);
+  // A long press opens it; a sideways swipe steps through the eleven listed cards, not the rest of the library.
+  await hold(page, list.locator('.card').first());
+  await expect(page.getByTestId('card-view')).toBeVisible();
+  await expect(page.locator('.nav-hint')).toContainText('of 11');
 });

@@ -23,6 +23,19 @@ export interface Answering {
   order: number[];
   picking: Target[];
   onPick: (t: Target) => void;
+  /** A brief note on the board, for a tap on a listed card that can't be picked. */
+  say: (text: string) => void;
+}
+
+/** The cards a question lists in its prompt (PRD, "Cards in a prompt"), or none. */
+export function listedCards(d: Decision): ObjectId[] {
+  switch (d.kind) {
+    case 'arrange': return d.cards;
+    case 'pick': return d.from;
+    case 'choose': return d.max === undefined ? d.cards ?? [] : [];
+    case 'castFree': return d.options;
+    default: return [];
+  }
 }
 
 /** Words for what the acting player must decide, for the hand-off bar. */
@@ -59,6 +72,8 @@ const targetName = (s: GameState, t: Target) => (t === 'p1' || t === 'p2' ? play
 
 /** The engine's question. */
 export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a: Answering; send: (c: Choice) => void }) {
+  // A tap on a listed card that can't be picked says so; holding any card opens it (longpress.ts).
+  const why = (id: ObjectId) => a.say('options' in d && Array.isArray(d.options) && d.options.length ? `${nameOf(s, id)} can't be chosen now. Hold a card to see it.` : `Hold ${nameOf(s, id)} to see it.`);
   switch (d.kind) {
     case 'mulligan': return (
       <div class="prompt">
@@ -150,7 +165,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     case 'arrange': return (
       <div class="prompt">
         <p>{d.to === 'bottom' ? 'Scry' : 'Surveil'} {d.cards.length}: tap a card to put it {d.to === 'bottom' ? 'on the bottom' : 'into your graveyard'}.</p>
-        <CardList s={s} ids={d.cards} selectable={new Set(d.cards)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.cards.length)} />
+        <CardList s={s} ids={d.cards} selectable={new Set(d.cards)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.cards.length)} onWhy={why} ordered />
         <div class="row"><button class="btn primary" onClick={() => send({ kind: 'arrange', top: d.cards.filter((c) => !a.chosen.includes(c)), away: a.chosen })} data-testid="done">Done</button></div>
       </div>
     );
@@ -164,7 +179,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       return (
         <div class={`prompt ${d.from.length > 4 && !inHand ? 'tall' : ''}`}>
           <p>{d.text}{d.maxPower !== undefined ? ` (power ${power}/${d.maxPower})` : d.max > 1 ? ` (${n}/${d.max})` : ''}</p>
-          {!inHand && <CardList s={s} ids={d.from} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} />}
+          {!inHand && <CardList s={s} ids={d.from} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} onWhy={why} />}
           <div class="row">
             {d.orNone && <button class="btn" onClick={() => send({ kind: 'pick', cards: [] })} data-testid="no">{d.none ?? 'None'}</button>}
             <button class="btn primary" disabled={!fits || (d.orNone && n === 0)} onClick={() => send({ kind: 'pick', cards: a.chosen })} data-testid="done">{n || d.orNone ? d.done ?? 'Done' : d.none ?? 'None'}</button>
@@ -184,7 +199,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     } else return (
       <div class="prompt">
         <p>{d.text}</p>
-        {d.cards && <CardList s={s} ids={d.cards} selectable={new Set()} selected={new Set()} onPick={() => undefined} />}
+        {d.cards && <CardList s={s} ids={d.cards} selectable={new Set()} selected={new Set()} onPick={() => undefined} onWhy={why} />}
         <div class="menu">{d.options.map((o, i) => <button key={i} class={`btn ${i === 0 ? 'primary' : ''}`} onClick={() => send({ kind: 'option', index: i })} data-testid={`option-${i}`}>{o}</button>)}</div>
       </div>
     );
@@ -208,7 +223,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     case 'castFree': return (
       <div class="prompt">
         <p>You may cast one of these without paying its mana cost. Tap a card to cast it.</p>
-        <CardList s={s} ids={d.options} selectable={new Set(d.options)} selected={new Set()} onPick={(id) => a.onPick(id)} />
+        <CardList s={s} ids={d.options} selectable={new Set(d.options)} selected={new Set()} onPick={(id) => a.onPick(id)} onWhy={why} />
         <div class="row"><button class="btn" onClick={() => send({ kind: 'no' })} data-testid="cast-nothing">Cast nothing</button></div>
       </div>
     );

@@ -10,7 +10,7 @@ import type { GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { stillPassing, type PassAhead } from '../host/controller';
 import { pressIsLong } from './longpress';
-import { battlefieldRow, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Permanent, type Pulse } from './model';
+import { battlefieldRow, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Heap, type Permanent, type Pulse } from './model';
 
 /** What the board highlights, and where taps go. */
 export interface Marks {
@@ -116,17 +116,19 @@ function LandsStrip({ s, p, marks, h }: { s: GameState; p: PlayerId; marks: Mark
   );
 }
 
-function CardTile({ s, perm, marks, rings, h, attackerOf, count = 1 }: {
-  s: GameState; perm: Permanent; marks: Marks; rings: ReturnType<typeof targetRings>; h: BoardHandlers; attackerOf?: string;
+function CardTile({ s, perm, marks, rings, onCard, attackerOf, count = 1, tid = 'perm' }: {
+  s: GameState; perm: Permanent; marks: Marks; rings: ReturnType<typeof targetRings>; onCard: (id: ObjectId) => void; attackerOf?: string;
   /** A heap: this many identical cards, drawn as this one with "×N"; a tap acts on this one. */
   count?: number;
+  /** The test id's prefix: `perm` on the battlefield, `pile` in a pile sheet, `list` in a prompt. */
+  tid?: string;
 }) {
   const pick = marks.selectable.has(perm.id);
   const pulse = marks.pulse.get(perm.id);
   const cls = ['card', pulse ? `pulse ${pulse.kind}` : '', perm.tapped ? 'tapped' : '', pick ? 'pickable' : '', marks.selected.has(perm.id) ? 'picked' : '',
     marks.glow.has(perm.id) ? 'glow' : '', marks.paying.has(perm.id) ? 'paying' : '', count > 1 ? 'heap' : ''].filter(Boolean).join(' ');
   return (
-    <div class={cls} data-target={perm.id} data-card={perm.id} data-testid={`perm-${perm.name}`} onClick={() => h.onCard(perm.id)}>
+    <div class={cls} data-target={perm.id} data-card={perm.id} data-testid={`${tid}-${perm.name}`} onClick={() => onCard(perm.id)}>
       <img src={perm.image} alt={perm.name} draggable={false} />
       {count > 1 && <span class="heap-count" key={count} data-testid="heap-count">×{count}</span>}
       {perm.sick && !perm.attacking && <span class="sick" title="Summoning sick: it can't attack or tap yet">zZ</span>}
@@ -145,6 +147,33 @@ function CardTile({ s, perm, marks, rings, h, attackerOf, count = 1 }: {
     </div>
   );
 }
+
+/** No marks: a board, sheet or list with nothing picked, glowing or pulsing. */
+export const NO_MARKS: Marks = { selectable: new Set(), selected: new Set(), glow: new Set(), paying: new Set(), blocks: new Map(), fresh: new Set(), pulse: new Map() };
+
+/**
+ * Cards off the battlefield drawn as the battlefield draws them (PRD, "The pile sheets", "Cards in a
+ * prompt"): the same tiles, in heaps; wrapping in a sheet, which has the height, or in a prompt a
+ * sideways row with a count at each edge, as a battlefield row. `choosing` dims what can't be picked.
+ */
+export function CardRow({ s, heaps: tiles, marks, onCard, wrap = false, choosing = false, tid, testid }: {
+  s: GameState; heaps: Heap[]; marks: Marks; onCard: (id: ObjectId) => void; wrap?: boolean; choosing?: boolean; tid: string; testid: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const edges = useEdges(ref);
+  const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  const drawn = tiles.map(({ perm, ids }) => <CardTile key={perm.id} s={s} perm={perm} marks={marks} rings={NO_RINGS} onCard={onCard} count={ids.length} tid={tid} />);
+  if (wrap) return <div class={`tiles ${choosing ? 'choosing' : ''}`} ref={ref} data-testid={testid}>{drawn}</div>;
+  return (
+    <div class="fieldbox tilerow">
+      <div class={`field cardlist ${choosing ? 'choosing' : ''}`} ref={ref} data-testid={testid}>{drawn}</div>
+      {edges.left > 0 && <button class={`edge left ${edges.leftPick ? 'pickable' : ''}`} onClick={() => scroll(-1)}>‹ +{edges.left}</button>}
+      {edges.right > 0 && <button class={`edge right ${edges.rightPick ? 'pickable' : ''}`} onClick={() => scroll(1)}>+{edges.right} ›</button>}
+    </div>
+  );
+}
+
+const NO_RINGS: ReturnType<typeof targetRings> = new Map();
 
 /** Cards past the edges of a scrolled row: how many on each side, and whether one of them can be picked. */
 interface Edges { left: number; right: number; leftPick: boolean; rightPick: boolean }
@@ -202,14 +231,14 @@ function Field({ s, p, marks, rings, h }: { s: GameState; p: PlayerId; marks: Ma
         {heaps(s, row, apart, look).map(({ perm, ids }) => {
           const a = marks.blocks.get(perm.id);
           const attackerName = a ? (names.get(a) ?? battlefieldRow(s, other(p)).find((x) => x.id === a)?.name) : undefined;
-          const tile = <CardTile key={perm.id} s={s} perm={perm} marks={marks} rings={rings} h={h} count={ids.length} {...(attackerName ? { attackerOf: attackerName } : {})} />;
+          const tile = <CardTile key={perm.id} s={s} perm={perm} marks={marks} rings={rings} onCard={h.onCard} count={ids.length} {...(attackerName ? { attackerOf: attackerName } : {})} />;
           if (!perm.attached.length) return tile;
           // Its Auras and Equipment sit to its left, a third of each showing, linked to it.
           return (
             <div key={perm.id} class="group" data-testid={`group-${perm.name}`}>
               {perm.attached.map((x) => (
                 <div key={x.id} class={`att-slot ${x.controller}`}>
-                  <CardTile s={s} perm={x} marks={marks} rings={rings} h={h} />
+                  <CardTile s={s} perm={x} marks={marks} rings={rings} onCard={h.onCard} />
                   <span class="link" aria-label={`attached to ${perm.name}`}>🔗</span>
                 </div>
               ))}

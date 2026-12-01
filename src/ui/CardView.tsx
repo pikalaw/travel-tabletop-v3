@@ -4,9 +4,9 @@
  * the reason when it isn't legal. Rulings below.
  */
 import { pool } from '../cards/pool';
-import { activatedOf, characteristics, whyNot } from '../engine/engine';
+import { activatedOf, cardLinks, characteristics, whyNot } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
-import { imageOf, nameOf, ptBreakdown, restrictionWords } from './model';
+import { imageOf, linkLines, nameOf, ptBreakdown, restrictionWords } from './model';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useSwipe } from './swipe';
 
@@ -64,8 +64,12 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
   const ability = o.ability;
   const actions: { label: string; why: string | null; act: CardAction }[] = [];
   if (actor && !onStack) {
-    if (c.types.includes('Land') && o.zone !== 'battlefield') actions.push({ label: 'Play', why: whyNot(s, actor, { kind: 'play', object: id }), act: { kind: 'play' } });
-    else if (o.zone !== 'battlefield') actions.push({ label: 'Cast', why: whyNot(s, actor, { kind: 'cast', object: id }), act: { kind: 'cast' } });
+    // From a hand always; from anywhere else (a pile, a prompt's list) only when it can be cast from
+    // there now, or a link says it may be (greyed with the reason until then).
+    const land = c.types.includes('Land');
+    const why = o.zone === 'battlefield' ? null : whyNot(s, actor, land ? { kind: 'play', object: id } : { kind: 'cast', object: id });
+    const offered = o.zone.endsWith('.hand') || !why || cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === actor);
+    if (o.zone !== 'battlefield' && offered) actions.push(land ? { label: 'Play', why, act: { kind: 'play' } } : { label: 'Cast', why, act: { kind: 'cast' } });
     activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
@@ -113,6 +117,7 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
           {c.keywords.length > 0 && <p class="dim">{c.keywords.join(', ')}</p>}
           {c.restrictions.length > 0 && <p class="dim">{[...new Set(c.restrictions.map(restrictionWords))].join(', ')}</p>}
           {!ability && <p class="oracle">{printed.text}</p>}
+          {o.zone !== 'battlefield' && linkLines(s, id).map((line) => <p key={line} class="pile-link" data-testid="pile-link">{line}</p>)}
           {attached.length > 0 && <p class="dim linked">Attached: {attached.map(link)}</p>}
           {hostId !== id && <p class="dim linked">{c.subtypes.includes('Aura') ? 'Enchanting' : 'Attached to'}: {link(hostId)}</p>}
           {o.targets && o.targets.flat().length > 0 && <p class="dim">Targets: {o.targets.flat().map((t) => (t === 'p1' || t === 'p2' ? s.setup.players[t].name : s.objects[t] ? nameOf(s, t) : 'gone')).join(', ')}</p>}

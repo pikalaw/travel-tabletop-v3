@@ -1,18 +1,18 @@
 /**
  * Who holds the device (technical design, "Hidden information and hand-offs"). The engine knows
- * who must act; the session knows who the board faces and whether their hand may show. When the
- * two differ, the UI shows the public view and the hand-off bar, and nothing hidden renders until
- * the right player taps Look.
+ * who is asked; the session knows who holds the device (`holder`): one player, or both when it is
+ * blinded and only public information shows. Everything that shows follows from the two: the
+ * question only when the holder is asked (`askedHere`), a hand only its holder's (`visibleHand`),
+ * the Look bar when a person is asked who doesn't hold it (`handOffTo`), and the way the board
+ * faces (`facing`).
  *
- * The board faces the player whose turn it is and flips at each turn change, blinded. A player who
- * taps Look gets the board for as long as they alone are asked (PRD, principle 2): anything both
- * players watch blinds it again: a hand-off, a pass from the hand-off bar, a playback of what just
- * happened (host/moments.ts), a new turn. Visiting players hand back to the active player's side.
- * A playback faces the player whose turn it is (`playbackFacing`).
+ * A player who taps Look holds the device for as long as they alone are asked (PRD, principle 2):
+ * anything both players watch blinds it again: a hand-off, a pass from the hand-off bar, a playback
+ * of what just happened (host/moments.ts), a new turn.
  *
  * With one person at the device (a game against Claude, v3.5), nobody else may be watching, so
- * nothing blinds (principle 2): the board faces the person all game, their hand stays shown, and a
- * question for Claude's seat goes to Claude (`chooseFor`), never to a hand-off (principle 1).
+ * nothing blinds (principle 2): the person holds the device all game, and a question for Claude's
+ * seat isn't theirs, so it doesn't show; Claude answers it (`chooseFor`), never a hand-off (principle 1).
  */
 import type { Choice, GameState, ObjectId, PlayerId, Refusal } from '../engine/types';
 import { current, passAhead, passEmptyWindow, play, redo, resign, submit, undo, type Game, type Move, type PassAhead } from './controller';
@@ -21,15 +21,19 @@ import { sharedMoment } from './moments';
 
 export interface Session {
   game: Game;
-  /** The player the board faces: the bottom half is theirs. */
-  facing: PlayerId;
-  /** Whether the facing player has unblinded (tapped Look) since the device last changed hands. */
-  revealed: boolean;
+  /**
+   * Who holds the device: the player who tapped Look and is still asked, or `both` when it is
+   * blinded and only public information shows (after a hand-off, a new turn, a playback). With one
+   * person at the device, always that person.
+   */
+  holder: Holder;
   /** Each player's hand as it was when the device last left them: cards not in it are new to them. */
   seen?: Partial<Record<PlayerId, ObjectId[]>>;
   /** Who sits where; missing, as in v3, means two people. */
   seats?: Partial<Seats>;
 }
+
+export type Holder = PlayerId | 'both';
 
 /** The one person at the device when the other seat is Claude's, or null when two people share it. */
 export function alone(x: Session): PlayerId | null {
@@ -51,50 +55,67 @@ export function newInHand(x: Session, p: PlayerId): Set<ObjectId> {
   return new Set(s.zones[`${p}.hand`].filter((id) => !seen.includes(id)));
 }
 
-/** When the device leaves an unblinded player (they hand it over, or it flips blinded), what they had seen is remembered. */
+/** When the device leaves a player who held it (they hand it over, or it blinds), what they had seen is remembered. */
 function remember(before: Session, after: Session): Session {
-  const p = before.facing;
-  if (!before.revealed || (after.facing === p && after.revealed)) return after;
+  const p = before.holder;
+  if (p === 'both' || after.holder === p) return after;
   return { ...after, seen: { ...after.seen, [p]: [...current(before.game).zones[`${p}.hand`]] } };
 }
 
+/** Who is asked: the engine's decision. */
 export const acting = (x: Session): PlayerId | null => current(x.game).decision?.player ?? null;
 
-/** True when the player who must act isn't the one holding an unblinded device. */
-export const handingOff = (x: Session): boolean => {
-  if (alone(x)) return false; // one person holds the device all game; Claude's questions go to Claude
+/** Whether the question may show: the player asked holds the device (technical design, "Hidden information and hand-offs"). */
+export const askedHere = (x: Session): boolean => acting(x) !== null && x.holder === acting(x);
+
+/** The person the device goes to, who must tap Look: asked, not holding it, and not Claude (whose questions go to Claude). */
+export const handOffTo = (x: Session): PlayerId | null => {
   const p = acting(x);
-  return p !== null && (p !== x.facing || !x.revealed);
+  return p !== null && x.holder !== p && !isClaude(seatsOf(x.seats), p) ? p : null;
 };
 
-/**
- * Which way the board faces while a step plays back (PRD, "Which way the board faces"): toward the
- * player whose turn it is, so every effect of a turn is seen the same way up, whoever passed. Both
- * hands are blinded then, and the turn is public. When the playback ends the board faces whoever
- * acts next, as at any other time.
- */
-export const playbackFacing = (x: Session, shown: GameState): PlayerId => alone(x) ?? shown.active;
+/** True while the device waits for the person asked to take it and tap Look. */
+export const handingOff = (x: Session): boolean => handOffTo(x) !== null;
 
-/** Whose hand may be drawn face up right now: only the facing player's, and only when they act or nobody does. */
-export const visibleHand = (x: Session): PlayerId | null => alone(x) ?? (x.revealed && !handingOff(x) ? x.facing : null);
+/**
+ * Which way the board faces: toward the holder; while a step plays back (`shown`), toward the
+ * player whose turn it is, so every effect of a turn is seen the same way up; otherwise toward
+ * the player asked, so they can Look; with nobody asked, toward the active player.
+ */
+export function facing(x: Session, shown?: GameState): PlayerId {
+  if (x.holder !== 'both') return x.holder;
+  if (shown) return shown.active;
+  return acting(x) ?? current(x.game).active;
+}
+
+/**
+ * Whether Undo would cross a hand-off (PRD, "Who may undo"): the holder taking back the other
+ * player's move. While blinded nobody has looked since the last move, so none is crossed yet.
+ */
+export function undoCrosses(x: Session): boolean {
+  const last = [...x.game.record.choices].reverse().find((c) => !c.auto);
+  return !!last && x.holder !== 'both' && last.player !== x.holder;
+}
+
+/** Whose hand may be drawn face up: only the holder's. */
+export const visibleHand = (x: Session): PlayerId | null => (x.holder === 'both' ? null : x.holder);
 
 export function startSession(game: Game, seats?: Partial<Seats>): Session {
-  const x: Session = { game, facing: current(game).active, revealed: false, ...(seats ? { seats } : {}) };
-  const person = alone(x);
-  return person ? { ...x, facing: person, revealed: true } : x;
+  const x: Session = { game, holder: 'both', ...(seats ? { seats } : {}) };
+  return { ...x, holder: alone(x) ?? 'both' };
 }
 
 /** The acting player takes the device and unblinds. */
 export function look(x: Session): Session {
   const p = acting(x);
   if (!p) return x;
-  const shown = remember(x, { ...x, facing: p, revealed: true });
+  const shown = remember(x, { ...x, holder: p });
   return remember(shown, shorten(shown, p));
 }
 
 /** Principle 4: for a player who has looked, a window with nothing to do before their own next question passes (controller.ts). */
 function shorten(x: Session, p: PlayerId): Session {
-  if (!x.revealed || x.facing !== p || acting(x) !== p) return x;
+  if (x.holder !== p || acting(x) !== p) return x;
   const g = passEmptyWindow(x.game);
   return g === x.game ? x : settle({ ...x, game: g }, x.game, p);
 }
@@ -142,9 +163,8 @@ function settle(x: Session, before: Game, by: PlayerId | null): Session {
   const s = current(x.game);
   const newTurn = s.turn > 0 && s.turn !== current(before).turn;
   const shared = newTurn || sharedMoment(x.game.states, before.states.length - 1, x.game.states.length - 1);
-  if (by && x.revealed && x.facing === by && acting(x) === by && !shared) return x;
-  const handBack = newTurn || (by !== null && by !== s.active && acting(x) !== by && s.turn > 0);
-  return { ...x, facing: handBack ? s.active : x.facing, revealed: false };
+  if (by && x.holder === by && acting(x) === by && !shared) return x;
+  return { ...x, holder: 'both' };
 }
 
 /**
@@ -159,12 +179,12 @@ function handSeen(x: Session, before: Game, person: PlayerId): Session {
 }
 
 /** Undo and redo keep the hand shown only for the player who looked and is asked again (no new step plays back on undo). */
-const holder = (x: Session): PlayerId | null => (handingOff(x) ? null : x.facing);
+const asker = (x: Session): PlayerId | null => (askedHere(x) ? acting(x) : null);
 
 export function undoLast(x: Session): Session {
-  return remember(x, settle({ ...x, game: undo(x.game) }, x.game, holder(x)));
+  return remember(x, settle({ ...x, game: undo(x.game) }, x.game, asker(x)));
 }
 
 export function redoLast(x: Session): Session {
-  return remember(x, settle({ ...x, game: redo(x.game) }, x.game, holder(x)));
+  return remember(x, settle({ ...x, game: redo(x.game) }, x.game, asker(x)));
 }

@@ -45,7 +45,7 @@ export const FINISHED_KEEP = 20;
 /** A game's name: the one given, or "Lawrence vs Claire". */
 export const titleOf = (spec: Pick<GameSpec, 'title' | 'names'>) => spec.title?.trim() || `${spec.names.p1} vs ${spec.names.p2}`;
 
-interface Saved { build: string; spec: GameSpec; choices: LoggedChoice[]; ahead?: Game['ahead']; seen?: Session['seen']; facing: PlayerId; revealed: boolean }
+interface Saved { build: string; spec: GameSpec; choices: LoggedChoice[]; ahead?: Game['ahead']; seen?: Session['seen'] }
 
 /** The one saved game of builds before there were several. */
 const LEGACY_KEY = 'tt3.game';
@@ -96,7 +96,7 @@ export function begin(spec: GameSpec): Session {
 
 /** Saves a game and its line in the index; a game that just finished pushes out the oldest beyond FINISHED_KEEP. */
 export function save(spec: GameSpec, x: Session): void {
-  const saved: Saved = { build: BUILD_ID, spec, choices: x.game.record.choices, ...(x.game.ahead ? { ahead: x.game.ahead } : {}), ...(x.seen ? { seen: x.seen } : {}), facing: x.facing, revealed: false };
+  const saved: Saved = { build: BUILD_ID, spec, choices: x.game.record.choices, ...(x.game.ahead ? { ahead: x.game.ahead } : {}), ...(x.seen ? { seen: x.seen } : {}) };
   try { localStorage.setItem(gameKey(spec.id), JSON.stringify(saved)); } catch { /* storage full or blocked: the game goes on unsaved */ }
   const last = x.game.states[x.game.states.length - 1]!;
   const entry: GameEntry = { id: spec.id, title: titleOf(spec), names: spec.names, updatedAt: Date.now(), turn: last.turn, ...(last.result ? { result: last.result } : {}) };
@@ -117,9 +117,9 @@ export function load(id: string): { spec: GameSpec; session: Session } | null {
     const game = restore({ setup: setupOf(saved.spec), seed: saved.spec.seed, choices: saved.choices });
     // Announcements saved by builds before they remembered the stack are dropped.
     const ahead = Object.fromEntries(Object.entries(saved.ahead ?? {}).filter(([, a]) => Array.isArray(a?.stack)));
-    const resumed: Session = { game: { ...game, ahead }, ...(saved.seen ? { seen: saved.seen } : {}), facing: saved.facing, revealed: false, ...(saved.spec.seats ? { seats: saved.spec.seats } : {}) };
-    // Against Claude nothing is ever blinded, so a reload comes back shown (principle 2).
-    return { spec: saved.spec, session: alone(resumed) ? { ...resumed, revealed: true } : resumed };
+    const resumed: Session = { game: { ...game, ahead }, ...(saved.seen ? { seen: saved.seen } : {}), holder: 'both', ...(saved.spec.seats ? { seats: saved.spec.seats } : {}) };
+    // Against Claude nothing is ever blinded, so a reload comes back held by the person (principle 2).
+    return { spec: saved.spec, session: { ...resumed, holder: alone(resumed) ?? 'both' } };
   } catch {
     return null;
   }

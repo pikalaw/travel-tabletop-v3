@@ -8,7 +8,7 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
-import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, resignGame, undoCrosses, undoLast, visibleHand, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, spent, type Driver } from '../host/claude/driver';
 import { canRewind, rewind } from '../host/claude/seat';
@@ -23,9 +23,9 @@ import { Footer } from './Footer';
 import { HelpSheet } from './Help';
 import { LogPanel, turnPlayer } from './LogPanel';
 import { installLongPress } from './longpress';
-import { beats, cardImage, nameOf, playerName, siblings, type Beat } from './model';
+import { beats, cardImage, castableBy, nameOf, playerName, siblings, type Beat } from './model';
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
-import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
+import { DecisionPrompt, IntentPrompt, listedCards, type Answering } from './Prompts';
 import { PileList, Sheet } from './Sheets';
 import { ChatBox } from './Chat';
 import { useLandscape } from './layout';
@@ -47,15 +47,17 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const seats = seatsOf(session.seats);
   const claude = alone(session) && d && isClaude(seats, d.player) ? d.player : null;
   const againstClaude = (['p1', 'p2'] as const).some((p) => isClaude(seats, p));
-  const actor = claude ? null : acting(session);
+  // The person who acts at the device now: the holder when asked, or the person the device goes to.
+  const here = askedHere(session);
+  const actor = here ? acting(session) : handOffTo(session);
   const off = handingOff(session);
-  const me = session.facing;
+  const me = facing(session);
   const shown = visibleHand(session) === me;
   // The board faces whoever must act: during a hand-off it turns to them at once (blinded, no hand
   // showing), so the bottom half, the footer and the acting player are always the same colour.
   // During a playback (a shared moment) it faces the player whose turn it is (session.ts), and after
   // it, whoever acts next.
-  const liveBottom = off && actor ? actor : me;
+  const liveBottom = me;
 
   const [intent, setIntent] = useState<Intent | null>(null);
   const [picking, setPicking] = useState<Target[]>([]);
@@ -64,7 +66,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const [viewAt, setViewAt] = useState<number | null>(null);
   // While a step is played back, the board shows that step's state: a card opened then is shown as it was.
   const playedAt = useRef<number | null>(null);
-  const view = (id: ObjectId, at: number | null = null) => { setViewAt(at ?? playedAt.current); setViewing(id); };
+  const view = (id: ObjectId, at: number | null = null) => { setToast(null); setViewAt(at ?? playedAt.current); setViewing(id); };
   const [pile, setPile] = useState<{ p: PlayerId; pile: 'graveyard' | 'exile' } | null>(null);
   const [menu, setMenu] = useState<'menu' | 'undo' | 'resign' | 'help' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -143,7 +145,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   // New steps not yet picked up by the playback effect: hold the board's side until it starts.
   const pending = states.length > seen.current;
   const shownBottom = useRef(liveBottom);
-  const bottom = beat ? playbackFacing(session, states[beat.at]!) : pending ? shownBottom.current : liveBottom;
+  const bottom = beat ? facing(session, states[beat.at]!) : pending ? shownBottom.current : liveBottom;
   shownBottom.current = bottom;
   const controls: Controls = {
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),
@@ -307,7 +309,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   };
 
   // ----- legal moves glow for the player holding the device
-  const priorityHere = !off && d?.kind === 'priority' && !intent;
+  const priorityHere = here && d?.kind === 'priority' && !intent;
   const glow = useMemo(() => {
     const g = new Set<ObjectId>();
     if (!priorityHere) return g;
@@ -317,10 +319,10 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
 
   // ----- what the board marks
   let marks: Marks = { ...EMPTY, glow, fresh: shown ? newInHand(session, me) : new Set() };
-  if (!off && need?.kind === 'target') marks = { ...marks, selectable: new Set(need.legal), selected: new Set(picking) };
-  else if (!off && (need?.kind === 'tap' || need?.kind === 'sacrifice' || need?.kind === 'discard')) marks = { ...marks, selectable: new Set(need.options), selected: new Set(picking) };
-  else if (!off && preview) marks = { ...marks, paying: new Set(preview.tapped) };
-  else if (!off && !intent && d) {
+  if (here && need?.kind === 'target') marks = { ...marks, selectable: new Set(need.legal), selected: new Set(picking) };
+  else if (here && (need?.kind === 'tap' || need?.kind === 'sacrifice' || need?.kind === 'discard')) marks = { ...marks, selectable: new Set(need.options), selected: new Set(picking) };
+  else if (here && preview) marks = { ...marks, paying: new Set(preview.tapped) };
+  else if (here && !intent && d) {
     switch (d.kind) {
       case 'attackers': marks = { ...marks, selectable: new Set(attackCandidates(s)), selected: new Set(atk) }; break;
       case 'blockers': {
@@ -361,7 +363,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const toggleChosen = (id: ObjectId, max: number) => setChosen((c) => (c.includes(id) ? c.filter((y) => y !== id) : c.length < max ? [...c, id] : max === 1 ? [id] : c));
 
   const onPick = (t: Target) => {
-    if (off) return;
+    if (!here) return;
     if (intent && need?.kind === 'target') { pickTarget(t); return; }
     if (intent && (need?.kind === 'tap' || need?.kind === 'sacrifice' || need?.kind === 'discard')) { pickCost(t); return; }
     if (!d) return;
@@ -446,12 +448,12 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     saveClaude(spec.id, claudeSide.current);
     onChange(back);
   };
-  const askUndo = () => { if (lastManual && lastManual.player !== me && !throughClaudePass) setMenu('undo'); else doUndo(); };
+  const askUndo = () => { if (undoCrosses(session) && !throughClaudePass) setMenu('undo'); else doUndo(); };
   // Redo stops before Claude's undone pass: Claude makes its move again for itself.
   const redoable = canRedo(session.game) && !(claudeSeat && session.game.redo.at(-1)?.player === claudeSeat);
 
   // ----- the prompt panel
-  const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick };
+  const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick, say: setToast };
   // While playback shows what just happened, the prompt says so: the question waits until it ends.
   // A playback is shared (principle 2): both players watch, and it says who looks next.
   const lookTo = d?.kind === 'attackers' ? 'declare attackers' : d?.kind === 'blockers' ? 'declare blockers' : d?.kind === 'priority' ? 'act' : 'answer';
@@ -461,11 +463,11 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         <p class="dim">Tap ✕ above, or the board, to go on{actor ? `; then ${playerName(s, actor)} looks to ${lookTo}` : ''}.</p>
       </div>
     )
-    : off || !d ? null
+    : !here || !d ? null
     : intent && need && actor ? <IntentPrompt {...{ s, actor, intent, need, setIntent, picking, setPicking, pickTarget, pickCost, modes, setModes, x, setX, preview, plainPayment: straightOn, send, confirm: toChoice(intent) }} />
     : <DecisionPrompt s={s} d={d} a={answering} send={send} />;
 
-  const orderBand = !off && d?.kind === 'triggerOrder' ? (
+  const orderBand = here && d?.kind === 'triggerOrder' ? (
     <div class="ordering">
       <div class="bandhead"><span>Order triggers · left resolves first</span></div>
       <div class="srow">
@@ -485,16 +487,19 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     </div>
   ) : undefined;
 
-  const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
+  const viewActor = priorityHere ? actor : null;
   // » passes until end of turn at once, out loud (PRD, "Passing ahead"): the common case, in one tap and no question.
   // To keep a window later in the turn, a player passes with › instead.
   const passAhead = () => send({ kind: 'pass' }, { ahead: 'turn', fromBar: off });
   const footer = (
-    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
+    <Footer s={s} handoffTo={handOffTo(session)} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={passAhead} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );
   const pileIds = pile ? s.zones[`${pile.p}.${pile.pile}`] : [];
+  // The cards the question lists, for the player asked: a swipe in the full view steps through these
+  // alone, never on through the rest of a library (PRD, "Cards in a prompt").
+  const listed = here && d ? listedCards(d) : [];
 
   return (
     <div class="game" data-facing={bottom} data-turn={(beat ? states[beat.at]! : s).active} style={colorVars(colors)} ref={root}>
@@ -517,10 +522,10 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       {viewing && viewAt !== null && states[viewAt]?.objects[viewing] && (
         <CardView s={states[viewAt]!} id={viewing} actor={null} siblings={[viewing]} onAction={() => undefined} onNavigate={(id) => view(id, viewAt)} onClose={() => setViewing(null)} />
       )}
-      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} siblings={siblings(s, viewing, shown ? me : null)} onAction={(a) => onAction(viewing, a)} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
+      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} siblings={listed.includes(viewing) ? listed : siblings(s, viewing, shown ? me : null)} onAction={(a) => { setPile(null); onAction(viewing, a); }} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
       {pile && (
         <Sheet tall title={`${playerName(s, pile.p)}'s ${pile.pile}`} onClose={() => setPile(null)}>
-          {pileIds.length ? <PileList s={s} ids={[...pileIds].reverse()} actor={viewActor} onOpen={(id) => { setPile(null); view(id); }} onCast={(id, land) => { setPile(null); onAction(id, { kind: land ? 'play' : 'cast' }); }} /> : <p class="dim">Empty.</p>}
+          {pileIds.length ? <PileList s={s} ids={[...pileIds].reverse()} actor={viewActor} onTap={(id) => setToast(castableBy(s, id, viewActor) ? `Hold ${nameOf(s, id)} to see it and cast it.` : `Hold ${nameOf(s, id)} to see it.`)} /> : <p class="dim">Empty.</p>}
         </Sheet>
       )}
       {menu === 'menu' && (
@@ -529,7 +534,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
             {!landscape && <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>}
             <button class="btn" disabled={!redoable} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
             <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">Help</button>
-            {d && !off && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
+            {here && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}
             {againstClaude && <p class="dim menu-cost" data-testid="claude-cost">Claude so far: ${spent(claudeSide.current.seats).toFixed(2)} of this game's ${(limit + claudeSide.current.allowed).toFixed(2)} limit</p>}
             <button class="btn" onClick={() => downloadRecord(spec, session, claudeSide.current)} data-testid="download-record">Download game record</button>

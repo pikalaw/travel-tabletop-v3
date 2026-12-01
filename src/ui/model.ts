@@ -57,8 +57,12 @@ export function stats(s: GameState, p: PlayerId): Stats {
 }
 
 /** What the player `by` may cast or play from this pile right now: the icon says "· cast" (PRD, "The pile icons"). */
+/** Whether `by` may cast or play this card from where it is right now, by one of its links. */
+export const castableBy = (s: GameState, id: ObjectId, by: PlayerId | null): boolean =>
+  by !== null && cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === by && l.now);
+
 export const castableNow = (s: GameState, p: PlayerId, pile: 'graveyard' | 'exile', by: PlayerId): number =>
-  s.zones[`${p}.${pile}`].filter((id) => cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === by && l.now)).length;
+  s.zones[`${p}.${pile}`].filter((id) => castableBy(s, id, by)).length;
 
 /**
  * How a card in a pile is still part of the game, one line per link (PRD, "The pile sheets"):
@@ -189,6 +193,29 @@ export function heaps(s: GameState, row: Permanent[], apart: (id: ObjectId) => b
     const made = { perm, ids: [perm.id] };
     out.push(made);
     if (key !== undefined) open.set(key + look(perm.id), made);
+  }
+  return out;
+}
+
+/** A card off the battlefield drawn as a battlefield tile: none of a permanent's state, its owner's. */
+export function cardTile(s: GameState, id: ObjectId): Permanent {
+  return { id, name: nameOf(s, id), image: imageOf(s, id), tapped: false, damage: 0, counters: [], attacking: false, blocking: false, sick: false, controller: s.objects[id]!.owner, attached: [] };
+}
+
+/**
+ * Cards off the battlefield in heaps (PRD, "Heaps"): the same card with the same links is one
+ * tile. `apart` and `look` split them as on the battlefield.
+ */
+export function cardHeaps(s: GameState, ids: ObjectId[], apart: (id: ObjectId) => boolean = () => false, look: (id: ObjectId) => string = () => ''): Heap[] {
+  const out: Heap[] = [];
+  const open = new Map<string, Heap>();
+  for (const id of ids) {
+    const key = apart(id) ? undefined : `${s.objects[id]!.card} ${linkLines(s, id).join('|')} ${look(id)}`;
+    const heap = key === undefined ? undefined : open.get(key);
+    if (heap) { heap.ids.push(id); continue; }
+    const made = { perm: cardTile(s, id), ids: [id] };
+    out.push(made);
+    if (key !== undefined) open.set(key, made);
   }
   return out;
 }

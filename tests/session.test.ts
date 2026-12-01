@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { attackCandidates, legalActions } from '../src/engine/engine';
 import type { Choice } from '../src/engine/types';
 import { current, newGame } from '../src/host/controller';
-import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, resignGame, startSession, visibleHand, type Session } from '../src/host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, resignGame, startSession, undoCrosses, visibleHand, type Session } from '../src/host/session';
 import { sharedMoment } from '../src/host/moments';
 import { randomAnswer } from './random-player';
 import { safeDefault } from '../src/host/claude/questions';
@@ -41,20 +41,31 @@ describe('the device session', () => {
 
   it('starts blinded, facing the first player; Look shows only the acting hand', () => {
     const x = startSession(newGame(setup(), 1));
-    expect(x.facing).toBe('p1');
+    expect(facing(x)).toBe('p1');
     expect(handingOff(x)).toBe(true);
     expect(visibleHand(x)).toBeNull();
     const seen = look(x);
     expect(visibleHand(seen)).toBe('p1');
-    expect(ok(choose(seen, { kind: 'keep' })).facing).toBe('p1'); // p2's mulligan: a hand-off
+    expect(facing(ok(choose(seen, { kind: 'keep' })))).toBe('p2'); // p2's mulligan: a hand-off, the board turned to p2, blinded
     expect(visibleHand(ok(choose(seen, { kind: 'keep' })))).toBeNull();
   });
 
   it('a new turn faces the active player, blinded', () => {
     const x = atMain();
-    expect(x.facing).toBe('p1');
-    expect(x.revealed).toBe(false);
+    expect(facing(x)).toBe('p1');
+    expect(x.holder).toBe('both');
     expect(visibleHand(look(x))).toBe('p1');
+  });
+
+  it('Undo asks first only when it crosses a hand-off: the holder taking back the other player\'s move', () => {
+    let x = look(atMain());
+    x = ok(choose(x, legalActions(current(x.game)).find((c) => c.kind === 'play')!));
+    expect(undoCrosses(x)).toBe(false); // p1's own land
+    x = ok(choose(x, legalActions(current(x.game)).find((c) => c.kind === 'cast')!));
+    expect(acting(x)).toBe('p2');
+    expect(undoCrosses(x), 'blinded for the hand-off: p1 may still take back the cast').toBe(false);
+    x = look(x);
+    expect(undoCrosses(x), 'p2 has looked: taking back p1\'s cast crosses the hand-off').toBe(true);
   });
 
   it('a pass from the hand-off bar keeps the board blinded: the next player looks again', () => {
@@ -71,8 +82,8 @@ describe('the device session', () => {
     x = ok(choose(x, { kind: 'pass' }, { fromBar: true }));
     // The goblin resolves (a shared moment): the board faces p1, blinded, and p1 looks again.
     expect(current(x.game).decision).toEqual({ kind: 'priority', player: 'p1' });
-    expect(x.facing).toBe('p1');
-    expect(x.revealed).toBe(false);
+    expect(facing(x)).toBe('p1');
+    expect(x.holder).toBe('both');
     expect(handingOff(x)).toBe(true);
     // Looking, with nothing left to do in main 1 and nothing able to attack, goes straight to p1's main 2 (principle 4).
     x = look(x);
@@ -91,12 +102,12 @@ describe('the device session', () => {
     x = ok(choose(x, { kind: 'attack', attackers: attackCandidates(current(x.game)) }));
     // p2's window after attackers: a hand-off; p2 looks and passes (p2 has nothing to block with)
     x = look(x);
-    expect(x.facing).toBe('p2');
+    expect(facing(x)).toBe('p2');
     x = ok(choose(x, { kind: 'pass' }));
     // p1 has the next window: the board flips back to p1, blinded, since p2 may still hold the phone
     expect(acting(x)).toBe('p1');
-    expect(x.facing).toBe('p1');
-    expect(x.revealed).toBe(false);
+    expect(facing(x)).toBe('p1');
+    expect(x.holder).toBe('both');
     expect(visibleHand(x)).toBeNull();
   });
 
@@ -106,17 +117,17 @@ describe('the device session', () => {
     // p1 passes the turn: p2 draws, and at Look the drawn card is new
     while (current(x.game).turn === 1) x = step(x);
     x = look(x);
-    expect(x.facing).toBe('p2');
+    expect(facing(x)).toBe('p2');
     const drawn = newInHand(x, 'p2');
     expect(drawn.size).toBe(1);
     expect(current(x.game).zones['p2.hand']).toContain([...drawn][0]);
     // still new while p2 acts, gone once the device has left p2 and come back
     x = ok(choose(x, { kind: 'pass' }));
-    if (x.facing === 'p2' && x.revealed) expect(newInHand(x, 'p2').size).toBe(1);
+    if (x.holder === 'p2') expect(newInHand(x, 'p2').size).toBe(1);
     while (current(x.game).turn === 2) x = step(x);
     while (current(x.game).turn === 3) x = step(x);
     x = look(x);
-    expect(x.facing).toBe('p2');
+    expect(facing(x)).toBe('p2');
     expect(newInHand(x, 'p2').size).toBe(1); // the turn-4 draw only
   });
 
@@ -144,7 +155,10 @@ describe('the device session', () => {
       let held: string[] | null = null, checked = -1, lastTurn = 0;
       for (let i = 0; i < 600 && current(x.game).decision; i++) {
         const s = current(x.game);
-        expect([alone(x), x.facing, visibleHand(x), handingOff(x), playbackFacing(x, s)]).toEqual(['p1', 'p1', 'p1', false, 'p1']);
+        expect([alone(x), x.holder, facing(x), visibleHand(x), handingOff(x), facing(x, s)]).toEqual(['p1', 'p1', 'p1', 'p1', false, 'p1']);
+        // A question for Claude's seat isn't the person's: it doesn't show, and nobody is asked to Look.
+        expect(askedHere(x)).toBe(acting(x) === 'p1');
+        expect(handOffTo(x)).toBeNull();
         if (s.turn !== lastTurn && (s.active !== 'p1' || lastTurn === 0)) held = [...current(x.game).zones['p1.hand']];
         // The first screen of each of the person's turns marks what reached their hand since their last turn: the draw, at least.
         if (s.active === 'p1' && s.turn !== checked && s.turn > 0 && held) {
@@ -171,6 +185,37 @@ describe('the device session', () => {
       expect(claudeAsked).toBeGreaterThan(10);
       expect(playbacks).toBeGreaterThan(0);
       expect(markedTurns, 'the draw is marked on the turns it happens').toBeGreaterThan(2);
+    }
+  }, 120_000);
+
+  it('two people, over random games: a hand shows only to the player asked, the Look bar is theirs, and the board faces them', () => {
+    for (const seed of [4, 5, 6]) {
+      let x = startSession(newGame(setup(deck('mountain', ['goblin', 'ogre'], 40), deck('forest', ['bear', 'rhino'], 40)), seed));
+      let looks = 0, kept = 0;
+      for (let i = 0; i < 800 && current(x.game).decision; i++) {
+        const p = acting(x)!;
+        // The panels follow from holder and asked (technical design, "Hidden information and hand-offs").
+        if (x.holder !== 'both') expect(x.holder, 'a hand shows only to the player asked').toBe(p);
+        expect(visibleHand(x)).toBe(x.holder === 'both' ? null : x.holder);
+        expect(askedHere(x)).toBe(x.holder === p);
+        expect(handOffTo(x)).toBe(x.holder === p ? null : p);
+        expect(facing(x)).toBe(p);
+        const s = current(x.game);
+        if (handingOff(x)) {
+          // Half the time the player asked looks; otherwise they pass from the bar, without looking.
+          if (i % 2 === 0) { x = look(x); looks++; continue; }
+          const passed = choose(x, { kind: 'pass' }, { fromBar: true });
+          if (!('refused' in passed)) { x = passed; continue; }
+          x = look(x); looks++; continue;
+        }
+        const before = x.holder;
+        const c = randomAnswer(s);
+        const next = choose(x, c);
+        x = 'refused' in next ? ok(choose(x, plain(s))) : next;
+        if (x.holder === before) kept++;
+      }
+      expect(looks).toBeGreaterThan(10);
+      expect(kept, 'a player asked again keeps the device').toBeGreaterThan(3);
     }
   }, 120_000);
 });
