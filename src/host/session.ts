@@ -41,7 +41,8 @@ export function alone(x: Session): PlayerId | null {
 /**
  * Cards new in a player's hand: arrived since the device last left them (a draw, a bounce, a
  * search). The mark lasts while they hold the device unblinded, and clears once they have been
- * blinded and looked again. None during mulligans.
+ * blinded and looked again. None during mulligans. Against Claude, since their last turn ended
+ * (`handSeen`).
  */
 export function newInHand(x: Session, p: PlayerId): Set<ObjectId> {
   const s = current(x.game);
@@ -136,13 +137,25 @@ export function resignGame(x: Session, p: PlayerId): Session | Refusal {
  * blinds; at a new turn, or when a visiting player is done, it turns to the active player's side.
  */
 function settle(x: Session, before: Game, by: PlayerId | null): Session {
-  if (alone(x)) return x; // nobody else watches: nothing blinds, and the board stays the person's
+  const person = alone(x);
+  if (person) return handSeen(x, before, person); // nobody else watches: nothing blinds, and the board stays the person's
   const s = current(x.game);
   const newTurn = s.turn > 0 && s.turn !== current(before).turn;
   const shared = newTurn || sharedMoment(x.game.states, before.states.length - 1, x.game.states.length - 1);
   if (by && x.revealed && x.facing === by && acting(x) === by && !shared) return x;
   const handBack = newTurn || (by !== null && by !== s.active && acting(x) !== by && s.turn > 0);
   return { ...x, facing: handBack ? s.active : x.facing, revealed: false };
+}
+
+/**
+ * One person against Claude: the device never leaves them, so their hand is remembered when their
+ * turn ends (or the mulligans do) instead, and what arrives after that (the next draw, a card put
+ * back in their hand) is marked new for the whole of their next turn.
+ */
+function handSeen(x: Session, before: Game, person: PlayerId): Session {
+  const s = current(x.game), was = current(before);
+  if (s.turn === was.turn || (s.active === person && was.turn > 0)) return x;
+  return { ...x, seen: { ...x.seen, [person]: [...s.zones[`${person}.hand`]] } };
 }
 
 /** Undo and redo keep the hand shown only for the player who looked and is asked again (no new step plays back on undo). */

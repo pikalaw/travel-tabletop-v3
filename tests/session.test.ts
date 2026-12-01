@@ -139,10 +139,20 @@ describe('the device session', () => {
   it('with one person against Claude, nothing blinds: the board faces the person, their hand shows, Claude answers its own questions', () => {
     for (const seed of [1, 2, 3]) {
       let x = startSession(newGame(setup(deck('mountain', ['goblin', 'ogre'], 40), deck('forest', ['bear', 'rhino'], 40)), seed), { p2: { kind: 'claude', persona: 'teacher' } });
-      let claudeAsked = 0, playbacks = 0;
+      let claudeAsked = 0, playbacks = 0, markedTurns = 0;
+      // The person's hand when their last turn ended (or the mulligans did), and the turn last checked.
+      let held: string[] | null = null, checked = -1, lastTurn = 0;
       for (let i = 0; i < 600 && current(x.game).decision; i++) {
         const s = current(x.game);
         expect([alone(x), x.facing, visibleHand(x), handingOff(x), playbackFacing(x, s)]).toEqual(['p1', 'p1', 'p1', false, 'p1']);
+        if (s.turn !== lastTurn && (s.active !== 'p1' || lastTurn === 0)) held = [...current(x.game).zones['p1.hand']];
+        // The first screen of each of the person's turns marks what reached their hand since their last turn: the draw, at least.
+        if (s.active === 'p1' && s.turn !== checked && s.turn > 0 && held) {
+          checked = s.turn;
+          expect([...newInHand(x, 'p1')].sort(), `turn ${s.turn}`).toEqual(s.zones['p1.hand'].filter((id) => !held!.includes(id)).sort());
+          if (newInHand(x, 'p1').size) markedTurns++;
+        }
+        lastTurn = s.turn;
         const p = acting(x)!;
         const c = randomAnswer(s);
         if (p === 'p2') {
@@ -160,6 +170,7 @@ describe('the device session', () => {
       }
       expect(claudeAsked).toBeGreaterThan(10);
       expect(playbacks).toBeGreaterThan(0);
+      expect(markedTurns, 'the draw is marked on the turns it happens').toBeGreaterThan(2);
     }
   }, 120_000);
 });

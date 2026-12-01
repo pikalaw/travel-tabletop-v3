@@ -16,6 +16,14 @@ test('a whole game against Claude: the board faces the person, their hand shows,
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message + '\n' + (e.stack ?? '')));
+  // Note the first "thinking" footer as it appears: Claude may finish a quick decision before a test could look.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const e = document.querySelector<HTMLElement>('[data-testid=thinking]');
+      const w = window as unknown as { firstThinking?: { text: string; cls: string } };
+      if (e && !w.firstThinking) w.firstThinking = { text: (e.textContent ?? '').replace(/\s+/g, ' '), cls: e.className };
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
   await page.goto('./');
   await page.evaluate((s) => {
     localStorage.clear();
@@ -24,14 +32,6 @@ test('a whole game against Claude: the board faces the person, their hand shows,
     localStorage.setItem('tt3.games', JSON.stringify([{ id: s.id, title: 'Lawrence vs Claude', names: s.names, updatedAt: Date.now(), turn: 0 }]));
   }, spec);
   await page.goto(`./#game=${spec.id}`);
-  // Claude plays first: it decides its mulligan, in its colour, with nobody to hand the phone to.
-  // Read in the page, in one go: Claude may answer, and the same element become the person's footer, between two reads.
-  const footer = await page.waitForFunction(() => {
-    const e = document.querySelector<HTMLElement>('[data-testid=thinking]');
-    return e ? { text: (e.textContent ?? '').replace(/\s+/g, ' '), cls: e.className } : null;
-  }).then((h) => h.jsonValue());
-  expect(footer!.text).toContain('Claude is thinking');
-  expect(footer!.cls, "the footer is in Claude's colour (principle 7)").toMatch(/\bp2\b/);
   for (let round = 0; round < 12; round++) {
     await playRandomly(page, 31 + round, 40, false, true);
     if (await page.getByTestId('home').isVisible().catch(() => false)) break;
@@ -40,6 +40,10 @@ test('a whole game against Claude: the board faces the person, their hand shows,
     expect(facing, 'the board faces the person').toBe('p1');
   }
   expect(errors).toEqual([]);
+  // While Claude decided, the footer said so, in Claude's colour (principle 7).
+  const footer = await page.evaluate(() => (window as unknown as { firstThinking?: { text: string; cls: string } }).firstThinking);
+  expect(footer?.text).toContain('Claude is thinking');
+  expect(footer?.cls).toMatch(/\bp2\b/);
   // Claude answered on its own: the log has its moves.
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude')!) as { choices: { player: string; auto: boolean }[] });
   expect(saved.choices.filter((c) => c.player === 'p2' && !c.auto).length).toBeGreaterThan(5);
