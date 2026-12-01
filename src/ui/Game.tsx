@@ -25,7 +25,7 @@ import { installLongPress } from './longpress';
 import { beats, cardImage, nameOf, playerName, siblings, type Beat } from './model';
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
 import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
-import { CardList, Sheet } from './Sheets';
+import { PileList, Sheet } from './Sheets';
 import { ChatBox } from './Chat';
 import { useLandscape } from './layout';
 import { downloadRecord, loadClaude, saveClaude, type GameSpec } from './saved';
@@ -503,8 +503,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       )}
       {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} siblings={siblings(s, viewing, shown ? me : null)} onAction={(a) => onAction(viewing, a)} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
       {pile && (
-        <Sheet title={`${playerName(s, pile.p)}'s ${pile.pile}`} onClose={() => setPile(null)}>
-          {pileIds.length ? <CardList s={s} ids={[...pileIds].reverse()} selectable={new Set()} selected={new Set()} onPick={() => undefined} onOpen={(id) => { setPile(null); view(id); }} /> : <p class="dim">Empty.</p>}
+        <Sheet tall title={`${playerName(s, pile.p)}'s ${pile.pile}`} onClose={() => setPile(null)}>
+          {pileIds.length ? <PileList s={s} ids={[...pileIds].reverse()} actor={viewActor} onOpen={(id) => { setPile(null); view(id); }} onCast={(id, land) => { setPile(null); onAction(id, { kind: land ? 'play' : 'cast' }); }} /> : <p class="dim">Empty.</p>}
         </Sheet>
       )}
       {menu === 'menu' && (

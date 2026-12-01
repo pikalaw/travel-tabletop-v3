@@ -827,6 +827,7 @@ function skip(s: GameState): void {
 export { castCost, costChoices, libraryTopSeen } from './costs';
 export { manaSources, paymentPreview, tapForMana } from './payment';
 export { insteadCost, usableFromExile } from './permissions';
+export { cardLinks, type CardLink } from './links';
 export { activatedOf, spellOf } from './state';
 export { proposedSplit, whyCantAttack, whyCantBlock } from './combat';
 export { characteristics, summoningSick } from './characteristics';

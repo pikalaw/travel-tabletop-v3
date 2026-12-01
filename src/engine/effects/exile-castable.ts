@@ -27,7 +27,7 @@ export const exileCastable: Handler<ExileCastable> = (e, r) => {
       : move(s, o.id, zoneOf(o.owner, 'exile'));
     if (!exiled) continue;
     permit(exiled, {
-      player: ctx.controller, cost: e.cost, lands: true,
+      player: ctx.controller, cost: e.cost, lands: true, ...(s.objects[ctx.source] ? { why: r.cardName(ctx.source) } : {}),
       ...(e.whileSource ? { whileControls: ctx.source } : {}), ...(e.thisTurn ? { untilTurn: s.turn } : {}),
       ...(e.yourTurnOnly ? { yourTurnOnly: true } : {}), ...(group ? { group } : {}),
     });

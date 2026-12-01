@@ -27,7 +27,7 @@ export const exileTopPlayable: Handler<ExileTopPlayable> = (_e, r) => {
   const id = top(r.s, p);
   if (!id) return;
   const o = move(r.s, id, zoneOf(p, 'exile'));
-  permit(o, { player: p, lands: true, untilTurn: r.s.turn });
+  permit(o, { player: p, lands: true, untilTurn: r.s.turn, ...(r.s.objects[r.ctx.source] ? { why: r.cardName(r.ctx.source) } : {}) });
   r.log(`${r.playerName(p)} exiles ${r.cardName(o.id)} from the top of their library; they may play it this turn`);
 };
 

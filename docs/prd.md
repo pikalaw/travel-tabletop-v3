@@ -244,7 +244,13 @@ Turning the device switches layouts at once, mid-game. A tablet held upright kee
 
 **The device's own bars.** Installed on an iPhone or iPad, the app runs under iOS's status bar and above its home indicator. Every screen keeps clear of both, using the space the device reports for them, so nothing is covered in either orientation; where nothing overlaps (most Android phones), that space is zero.
 
-**The pile icons** open their sheet on a tap, as v2's pile viewers do. An icon glows when something inside is legal for you to use now (a flashback card in your graveyard, an airbended card in exile). When an effect targets a card in one of them, its sheet opens by itself with the legal choices outlined.
+**The pile icons** open their sheet on a tap, as v2's pile viewers do. When the player the board faces can cast or play a card in a pile now, its icon glows and says so in a word ("Exile 1 · cast", "Grave 3 · cast"): an airbended card, a flashback card, a card Hama exiled. When an effect targets a card in one of them, its sheet opens by itself with the legal choices outlined.
+
+**The pile sheets** are tall, nearly the whole screen, with each card shown large enough to read, newest first; a tap on a card opens its full view. Under each card, a line says how it is still part of the game, from the engine's links (any card's, either player's, since all of them were said out loud):
+
+- **Castable from here:** why and for how much, and when if not always ("Airbended: Lawrence may cast it for {2}"; "Hama: Claude may cast it by waterbend {3}, during Claude's turns, while Claude controls Hama"; "Flashback: for {4}{R}"). For the player who may cast it now, a Cast button sits beside it, greyed with the reason when it can't be cast at this moment.
+- **Held by a permanent:** "Exiled with Koh, the Face Stealer (Claude's)".
+- **Coming back:** "Returns to the battlefield at the beginning of the next end step".
 
 **Lands as creatures.** An earthbent land is a creature, so while it is one it sits on the battlefield row with a power/toughness badge, and leaves its strip; it returns to the strip when it's a land again.
 

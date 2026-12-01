@@ -242,6 +242,8 @@ From v3.5 a seat is a person or Claude (`src/host/seats.ts`: `SeatKind`, saved i
 
 **Cost.** The cost of a game is the sum of its decisions' and chat replies' costs. Past the per-game limit, the game screen stops asking Claude and offers to allow more; chat stops too.
 
+**Cards off the battlefield** (`src/engine/links.ts`, through the engine API as `cardLinks`). How a card in a graveyard or exile is still part of the game, from facts the engine already keeps: a permission to cast or play it from there (with its cost, its reason in `Permission.why`, and when it holds), the permanent it was exiled with (`exiledWith`), and a delayed trigger that returns it. The pile sheets and Claude's board text both read it, so a future card (an O-Ring, adventure, foretell, suspend) needs only to set one of those facts in its script.
+
 **Testing.** No test calls the API: the stand-in plays Claude's seat in unit and browser tests (`tt3.claude.standin` in the browser). `scripts/measure-claude.ts` plays real games and test positions against the API with a git-ignored key and a budget stop, writing results to `docs/claude-measurements.md`, `docs/claude-positions.md` and `docs/claude-runs/`; its test positions are in `scripts/positions.ts`.
 
 ## Undo, randomness, persistence and replay

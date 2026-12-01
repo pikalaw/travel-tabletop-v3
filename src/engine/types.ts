@@ -136,6 +136,8 @@ export interface Permission {
   whileControls?: ObjectId;
   /** "Play one of those cards": using one ends the others with the same group. */
   group?: string;
+  /** Why it may be played from here, in words for the pile sheets ("airbended", "Hama", "flashback from Lost in Memories"). */
+  why?: string;
 }
 
 /** A chosen target: an object or a player. */

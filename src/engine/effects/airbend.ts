@@ -9,6 +9,6 @@ export interface Airbend { airbend: ObjectRef }
 export const airbend: Handler<Airbend> = (e, r) => {
   for (const o of r.objs(e.airbend)) {
     r.log(`${r.v(o).name} is airbent`);
-    for (const id of leaveBattlefield(r.s, [o.id], 'exile')) { const x = r.s.objects[id]!; permit(x, { player: x.owner, cost: '{2}' }); }
+    for (const id of leaveBattlefield(r.s, [o.id], 'exile')) { const x = r.s.objects[id]!; permit(x, { player: x.owner, cost: '{2}', why: 'airbended' }); }
   }
 };

@@ -7,7 +7,7 @@
  * Cards are named with their object id in brackets ("Iguana Parrot [o12]"), the handle Claude's
  * answers use; their rules text lives in the card reference, not here.
  */
-import { characteristics, summoningSick } from '../../engine/engine';
+import { cardLinks, characteristics, summoningSick } from '../../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../../engine/types';
 import { other } from '../../engine/types';
 
@@ -95,9 +95,15 @@ function side(s: GameState, me: PlayerId, p: PlayerId): string[] {
   const rest = mineHere.filter((o) => !lands.includes(o));
   lines.push(`  Lands: ${lands.length ? lands.map((o) => permanent(s, me, o)).join(' · ') : 'none'}`);
   lines.push(`  Other permanents: ${rest.length ? rest.map((o) => permanent(s, me, o)).join(' · ') : 'none'}`);
+  // Each card with how it is still part of the game, as the pile sheets say it: castable, held, coming back.
   const pile = (z: 'graveyard' | 'exile') => s.zones[`${p}.${z}`].map((id) => {
-    const playable = s.objects[id]!.permissions?.some((x) => x.player === me);
-    return `${cardRef(s, id)}${playable ? ' (you may play it)' : ''}`;
+    const links = cardLinks(s, id).map((l) => {
+      if (l.kind === 'held') return `exiled with ${cardRef(s, l.by)}`;
+      if (l.kind === 'returning') return `returns to the battlefield ${l.when}`;
+      const how = l.cost === 'free' ? 'without paying its mana cost' : l.cost.startsWith('waterbend') ? `by ${l.cost}` : `for ${l.cost}`;
+      return `${l.player === me ? 'you' : name(s, l.player)} may cast it ${how} (${l.why}${l.when ? `, ${l.when}` : ''})${l.now ? '' : ', not now'}`;
+    });
+    return `${cardRef(s, id)}${links.length ? ` (${links.join('; ')})` : ''}`;
   });
   const gy = pile('graveyard'), ex = pile('exile');
   if (gy.length) lines.push(`  Graveyard (newest last): ${gy.join(' · ')}`);

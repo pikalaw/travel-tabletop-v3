@@ -31,7 +31,7 @@ export interface GrantFlashback { grantFlashback: ObjectRef }
 export const grantFlashback: Handler<GrantFlashback> = (e, r) => {
   for (const o of r.objs(e.grantFlashback)) {
     // 702.34a: "flashback {its mana cost}" for the turn: cast from the graveyard, then exiled.
-    permit(o, { player: o.owner, exileAfter: true, untilTurn: r.s.turn });
+    permit(o, { player: o.owner, exileAfter: true, untilTurn: r.s.turn, why: r.s.objects[r.ctx.source] ? `flashback from ${r.cardName(r.ctx.source)}` : 'flashback' });
     r.log(`${r.cardName(o.id)} gains flashback until end of turn`);
   }
 };

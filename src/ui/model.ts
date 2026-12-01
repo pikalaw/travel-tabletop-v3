@@ -4,7 +4,7 @@
  * hands and libraries appear as counts, except the one hand the session says may show.
  */
 import { pool } from '../cards/pool';
-import { attackCandidates, blockCandidates, characteristics, summoningSick, tapForMana, usableFromExile, type Restriction } from '../engine/engine';
+import { attackCandidates, blockCandidates, cardLinks, characteristics, summoningSick, tapForMana, type Restriction } from '../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 import { watched } from '../host/moments';
@@ -43,8 +43,6 @@ export interface Stats {
   /** Lesson cards in the graveyard, which several cards count. */
   lessons: number;
   exile: number;
-  /** Exiled cards the player may cast or play now: the Exile icon glows. */
-  exileUsable: boolean;
 }
 
 export function stats(s: GameState, p: PlayerId): Stats {
@@ -54,8 +52,29 @@ export function stats(s: GameState, p: PlayerId): Stats {
     player: p, name: playerName(s, p), life: s.players[p].life,
     hand: s.zones[`${p}.hand`].length, library: s.zones[`${p}.library`].length,
     graveyard: grave.length, lessons: grave.filter((id) => characteristics(s, s.objects[id]!).subtypes.includes('Lesson')).length,
-    exile: exile.length, exileUsable: exile.some((id) => usableFromExile(s, id)),
+    exile: exile.length,
   };
+}
+
+/** What the player `by` may cast or play from this pile right now: the icon says "· cast" (PRD, "The pile icons"). */
+export const castableNow = (s: GameState, p: PlayerId, pile: 'graveyard' | 'exile', by: PlayerId): number =>
+  s.zones[`${p}.${pile}`].filter((id) => cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === by && l.now)).length;
+
+/**
+ * How a card in a pile is still part of the game, one line per link (PRD, "The pile sheets"):
+ * castable from here, held by a permanent, or coming back. Public: each was said out loud.
+ */
+export function linkLines(s: GameState, id: ObjectId): string[] {
+  const land = s.setup.cards[s.objects[id]!.card]!.types.includes('Land');
+  return cardLinks(s, id).map((l) => {
+    if (l.kind === 'held') {
+      const h = s.objects[l.by]!;
+      return `Exiled with ${characteristics(s, h).name} (${playerName(s, h.controller)}'s)`;
+    }
+    if (l.kind === 'returning') return `Returns to the battlefield ${l.when}`;
+    const how = l.cost === 'free' ? 'without paying its mana cost' : l.cost.startsWith('waterbend') ? `by ${l.cost}` : `for ${l.cost}`;
+    return `${l.why[0]!.toUpperCase()}${l.why.slice(1)}: ${playerName(s, l.player)} may ${land ? 'play' : 'cast'} it ${how}${l.when ? `, ${l.when}` : ''}`;
+  });
 }
 
 const isCreature = (s: GameState, o: GameObject) => characteristics(s, o).types.includes('Creature');

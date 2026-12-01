@@ -10,7 +10,7 @@ import type { GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { stillPassing, type PassAhead } from '../host/controller';
 import { pressIsLong } from './longpress';
-import { battlefieldRow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Permanent, type Pulse } from './model';
+import { battlefieldRow, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Permanent, type Pulse } from './model';
 
 /** What the board highlights, and where taps go. */
 export interface Marks {
@@ -65,6 +65,9 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
 }) {
   const chat = speech?.p === p ? speech : undefined;
   const st = stats(s, p);
+  // What the player the board faces may cast from this pile now (theirs, or the other player's: Hama).
+  const by = mine ? p : other(p);
+  const graveCast = castableNow(s, p, 'graveyard', by) > 0, exileCast = castableNow(s, p, 'exile', by) > 0;
   const pick = marks.selectable.has(p);
   const pulse = marks.pulse.get(p);
   return (
@@ -82,8 +85,8 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
       {stillPassing(s, ahead) && <span class="passing" data-testid={`passing-${p}`}>passes {ahead!.until === 'combat' ? 'this combat' : 'this turn'}</span>}
       <span class="icons">
         <span class="ic" data-tip="Cards left in the library.">Lib <b>{st.library}</b></span>
-        <button class="ic" data-tip="Open the graveyard. L counts Lesson cards." onClick={(e) => { e.stopPropagation(); h.onPile(p, 'graveyard'); }} data-testid={`grave-${p}`}>Grave <b>{st.graveyard}</b>{st.lessons ? ` L${st.lessons}` : ''}</button>
-        <button class={`ic ${st.exileUsable && mine ? 'glow' : ''}`} data-tip="Open exile. It glows when you can cast or play a card from it." onClick={(e) => { e.stopPropagation(); h.onPile(p, 'exile'); }} data-testid={`exile-${p}`}>Exile <b>{st.exile}</b></button>
+        <button class={`ic ${graveCast ? 'glow' : ''}`} data-tip="Open the graveyard. L counts Lesson cards; it glows, and says cast, when you can cast or play a card from it." onClick={(e) => { e.stopPropagation(); h.onPile(p, 'graveyard'); }} data-testid={`grave-${p}`}>Grave <b>{st.graveyard}</b>{st.lessons ? ` L${st.lessons}` : ''}{graveCast ? <span class="ic-cast"> · cast</span> : null}</button>
+        <button class={`ic ${exileCast ? 'glow' : ''}`} data-tip="Open exile. It glows, and says cast, when you can cast or play a card from it." onClick={(e) => { e.stopPropagation(); h.onPile(p, 'exile'); }} data-testid={`exile-${p}`}>Exile <b>{st.exile}</b>{exileCast ? <span class="ic-cast"> · cast</span> : null}</button>
       </span>
     </div>
   );
