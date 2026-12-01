@@ -38,6 +38,20 @@ export interface BoardHandlers {
   onDrop: (id: ObjectId, at: Target | null) => void;
 }
 
+/** Claude's side of the chat on the board (M6): its speech bubble, and its name as the way into the chat. */
+export interface Speech {
+  /** Claude's seat: its name opens the chat, with a dot when a line was missed. */
+  p: PlayerId;
+  /** The line shown in the bubble, or null for none. */
+  text: string | null;
+  /** Claude is writing a reply: "…" in the bubble. */
+  composing: boolean;
+  unread: boolean;
+  onChat: () => void;
+  /** A tap on the bubble dismisses it. */
+  onDismiss: () => void;
+}
+
 const COLOR_CLASS = (c: string) => (c === 'C' ? 'C' : c);
 
 function Rings({ list }: { list: { n: number; controller: PlayerId }[] | undefined }) {
@@ -45,16 +59,21 @@ function Rings({ list }: { list: { n: number; controller: PlayerId }[] | undefin
   return <span class="rings">{list.map((r) => <span key={r.n} class={`ring ${r.controller}`}>◎{r.n}</span>)}</span>;
 }
 
-function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead }: {
+function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
   s: GameState; p: PlayerId; mine: boolean; handHidden: boolean; marks: Marks; ahead: PassAhead | undefined;
-  rings: ReturnType<typeof targetRings>; h: BoardHandlers;
+  rings: ReturnType<typeof targetRings>; h: BoardHandlers; speech?: Speech | undefined;
 }) {
+  const chat = speech?.p === p ? speech : undefined;
   const st = stats(s, p);
   const pick = marks.selectable.has(p);
   const pulse = marks.pulse.get(p);
   return (
     <div class={`stats ${pick ? 'pickable' : ''} ${marks.selected.has(p) ? 'picked' : ''}`} data-target={p} data-testid={`stats-${p}`} onClick={() => pick && h.onPlayer(p)}>
-      <span class={`name ${p}`}>{st.name}</span>
+      {chat ? (
+        <button class={`name chatname ${p}`} onClick={(e) => { e.stopPropagation(); chat.onChat(); }} data-tip={`Chat with ${st.name}.`} data-testid={`chat-${p}`}>
+          {st.name} <span class="chat-icon" aria-hidden="true">💬</span>{chat.unread && <span class="unread" data-testid="chat-unread" />}
+        </button>
+      ) : <span class={`name ${p}`}>{st.name}</span>}
       <span class={`life ${pulse ? `pulse ${pulse.kind}` : ''}`} data-testid={`life-${p}`}>♥ {st.life}{pulse && <span class={`float ${pulse.kind}`}>{pulse.label}</span>}</span>
       <button class={`handchip ${mine ? 'mine' : ''}`} data-tip={mine ? 'Hide or show your hand.' : 'Cards in hand. Only its owner sees them.'} onClick={(e) => { if (mine) { e.stopPropagation(); h.onHandChip(); } }} data-testid={`hand-${p}`}>
         Hand <b>{st.hand}</b>{mine && handHidden ? ' · hidden' : ''}
@@ -375,8 +394,10 @@ function BlockLines({ s, marks, root }: { s: GameState; marks: Marks; root: { cu
   return blocker ? <Lines pairs={pairs} root={root} cls={`block-lines ${blocker.controller}`} testid="block-lines" /> : null;
 }
 
-export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, side }: {
+export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, side, speech }: {
   s: GameState; ahead: Partial<Record<PlayerId, PassAhead>>; bottom: PlayerId; handShown: boolean; handFolded: boolean; marks: Marks; h: BoardHandlers;
+  /** Against Claude: its speech bubble and the way into the chat (M6). */
+  speech?: Speech;
   /** Replaces the band's contents (ordering triggers). */
   band?: ComponentChildren;
   /** Landscape: the rest of the side column under the band (the log, the prompt, the footer). */
@@ -391,9 +412,14 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
   const h: BoardHandlers = { ...handlers, onCard: (id) => { if (s.zones.stack.includes(id)) setArrowFrom(id); handlers.onCard(id); } };
   const opp = (
     <div class={`half opp ${top}`}>
-      <StatsBar s={s} p={top} mine={false} handHidden marks={marks} rings={rings} h={h} ahead={ahead[top]} />
+      <StatsBar s={s} p={top} mine={false} handHidden marks={marks} rings={rings} h={h} ahead={ahead[top]} speech={speech} />
       <LandsStrip s={s} p={top} marks={marks} h={h} />
       <Field s={s} p={top} marks={marks} rings={rings} h={h} />
+      {speech?.p === top && (speech.text || speech.composing) && (
+        <button class={`speech ${top}`} onClick={speech.composing ? speech.onChat : speech.onDismiss} data-testid="speech">
+          {speech.composing ? <span class="dots">…</span> : speech.text}
+        </button>
+      )}
     </div>
   );
   const bandEl = <Band s={s} lit={lifted} marks={marks} h={h}>{band}</Band>;
@@ -401,7 +427,7 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
     <div class={`half me ${bottom}`}>
       <Field s={s} p={bottom} marks={marks} rings={rings} h={h} />
       <LandsStrip s={s} p={bottom} marks={marks} h={h} />
-      <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} />
+      <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} speech={speech} />
     </div>
   );
   const hand = handShown && !handFolded ? <Hand s={s} p={bottom} marks={marks} h={h} onLift={setLifted} /> : <div class={`hand folded ${bottom}`} data-testid="hand-folded" />;

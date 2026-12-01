@@ -9,7 +9,7 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
 import { persona as personaById } from './personas';
-import { decide, newSeat, type Brain, type Seat } from './seat';
+import { decide, hear, newSeat, reply, type Brain, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
 export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 3500];
@@ -23,12 +23,18 @@ export interface Driver {
    * starts from `s`, the position after the undo.
    */
   discard(p: PlayerId, s: GameState, by: string): void;
+  /**
+   * The person writes to Claude (M6): the line goes into the chat at once, and Claude replies right
+   * away in a call of its own, after any decision in progress (one call at a time, D20); a decision
+   * asked before that call runs takes the line instead. Resolves with what Claude said, or null.
+   */
+  chat(p: PlayerId, from: PlayerId, text: string, now: () => GameState): Promise<string | null>;
   /** Claude's seats, with their conversations and decision records: saved with the game (D19). */
   seats: Partial<Record<PlayerId, Seat>>;
 }
 
 /** What Claude has cost in this game so far, in dollars (D25). */
-export const spent = (seats: Driver['seats']): number => Object.values(seats).reduce((n, seat) => n + seat.records.reduce((m, r) => m + r.cost, 0), 0);
+export const spent = (seats: Driver['seats']): number => Object.values(seats).reduce((n, seat) => n + (seat.chatCost ?? 0) + seat.records.reduce((m, r) => m + r.cost, 0), 0);
 
 export function driver(o: {
   brain: Brain;
@@ -44,8 +50,18 @@ export function driver(o: {
   const random = o.random ?? Math.random;
   const seats: Driver['seats'] = o.seats ?? {};
   let queue: Promise<unknown> = Promise.resolve();
+  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage)));
+  const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
+    const next = queue.then(run, run);
+    queue = next.catch(() => undefined);
+    return next;
+  };
   return {
     seats,
+    chat(p, from, text, now) {
+      hear(seatFor(now(), p), now(), from, text);
+      return enqueue(() => reply(seats[p]!, now(), o.brain));
+    },
     discard(p, s, by) {
       const seat = seats[p];
       if (!seat) return;
@@ -55,19 +71,20 @@ export function driver(o: {
       seat.eventsSeen = Math.min(seat.eventsSeen, s.events.length);
     },
     answer(x, p) {
-      const run = async () => {
+      return enqueue(async () => {
         const s = current(x.game);
-        const seat = (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage)));
+        const seat = seatFor(s, p);
         const start = now();
         const wait = MASK_MS[Math.floor(random() * MASK_MS.length)]!;
+        const made = seat.records.length;
         const move = await decide(seat, s, o.brain);
+        // A line Claude says with its move joins the chat (M6).
+        const rec = seat.records.length > made ? seat.records.at(-1) : undefined;
+        if (rec?.say) (seat.chat ??= []).push({ from: p, text: rec.say, at: s.events.length, turn: s.turn });
         const left = wait - (now() - start);
         if (left > 0) await sleep(left);
         return move;
-      };
-      const next = queue.then(run, run);
-      queue = next.catch(() => undefined);
-      return next;
+      });
     },
   };
 }

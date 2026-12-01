@@ -21,8 +21,10 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
     n++;
     const lastText = [...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string } | undefined;
     const q = lastText?.text ?? '';
-    const input = answerFor(q, rand, (opts.wrongRate ?? 0) > 0 && rand(1000) < (opts.wrongRate ?? 0) * 1000);
-    const content: Block[] = [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'choose', input }];
+    // Chat with no question gets a short reply with "say", echoing the person's last line.
+    const content: Block[] = q.includes('No question for you now')
+      ? [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'say', input: { text: `(stand-in) heard: ${lastChat(q)}` } }]
+      : [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'choose', input: answerFor(q, rand, (opts.wrongRate ?? 0) > 0 && rand(1000) < (opts.wrongRate ?? 0) * 1000) }];
     const total = JSON.stringify(body.system).length + JSON.stringify(body.messages).length;
     const read = Math.min(cachedChars, total);
     cachedChars = total;
@@ -31,6 +33,12 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
     const usage = { input_tokens: Math.min(100, fresh), output_tokens: 60, cache_read_input_tokens: Math.ceil(read / 4), cache_creation_input_tokens: Math.max(0, fresh - 100) };
     return { content, usage, stopReason: 'tool_use', ms: opts.ms ?? 2500, cost: cost(body.model, usage), attempts: 1 };
   };
+}
+
+/** The text of the last chat line in a message ("Name: text" under "Chat:"). */
+function lastChat(q: string): string {
+  const lines = q.slice(q.indexOf('Chat:\n') + 6).split('\n\n')[0]!.split('\n');
+  return lines.at(-1)!.replace(/^[^:]*: /, '');
 }
 
 const ids = (text: string) => [...text.matchAll(/\[((?:o\d+)|p[12])\]/g)].map((m) => m[1]!);

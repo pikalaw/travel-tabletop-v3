@@ -26,6 +26,7 @@ import { beats, cardImage, nameOf, playerName, siblings, type Beat } from './mod
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
 import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
 import { CardList, Sheet } from './Sheets';
+import { ChatBox } from './Chat';
 import { useLandscape } from './layout';
 import { downloadRecord, loadClaude, saveClaude, type GameSpec } from './saved';
 
@@ -173,10 +174,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       return;
     }
     askedAt.current = at;
-    const brain = deviceBrain(localStorage);
-    if (!brain) { setFailure({ text: 'Claude needs your API key: add it in Settings, on the home screen.' }); return; }
-    claudeDriver.current ??= driver({ brain, seats: side.seats, storage: localStorage, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
-    const drv = claudeDriver.current;
+    const drv = claudeAgent();
+    if (!drv) { setFailure({ text: 'Claude needs your API key: add it in Settings, on the home screen.' }); return; }
     drv.answer(session, claude).then((m) => {
       const now = latest.current.session;
       if (now.game.states.length !== at) {
@@ -187,10 +186,68 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         return;
       }
       saveClaude(spec.id, side);
+      heard();
       const next = chooseFor(now, claude, m);
       if ('refused' in next) setFailure({ text: `Claude's move was refused: ${next.refused}` }); else latest.current.onChange(next);
     }).catch((e: unknown) => { saveClaude(spec.id, side); setFailure({ text: failureText(e) }); });
   });
+  /** Claude's driver, made on first use; null without a key. */
+  function claudeAgent(): Driver | null {
+    if (claudeDriver.current) return claudeDriver.current;
+    const brain = deviceBrain(localStorage);
+    if (!brain) return null;
+    return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
+  }
+
+  // ----- the chat with Claude (M6): a bubble over its battlefield for each line it says, about five
+  // seconds or until tapped; a dot on its name for a line said while something covered the board;
+  // the whole chat in the log and in the chat sheet (a tap on its name), or under the docked log.
+  const claudeSeat = (['p1', 'p2'] as const).find((p) => isClaude(seats, p)) ?? null;
+  const [chatOpen, setChatOpen] = useState(false);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const [chatNote, setChatNote] = useState<string | null>(null);
+  const [, setChatTick] = useState(0);
+  const chatLines = claudeSeat ? claudeSide.current.seats[claudeSeat]?.chat ?? [] : [];
+  const bubbled = useRef(chatLines.length);
+  const covered = useRef(false);
+  covered.current = !!(menu || viewing || pile || logOpen);
+  /** Shows what Claude said since the last look: its newest line in the bubble. */
+  function heard() {
+    setChatTick((n) => n + 1);
+    const lines = claudeSeat ? claudeSide.current.seats[claudeSeat]?.chat ?? [] : [];
+    const fresh = lines.slice(bubbled.current).filter((l) => l.from === claudeSeat);
+    bubbled.current = lines.length;
+    if (!fresh.length || chatOpenRef.current) return; // in the open chat sheet, the line is read there
+    setBubble(fresh.at(-1)!.text);
+    if (covered.current) setUnread(true);
+  }
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = chatOpen;
+  useEffect(() => { if (bubble) { const t = setTimeout(() => setBubble(null), 5000); return () => clearTimeout(t); } return undefined; }, [bubble]);
+  const openChat = () => { setChatOpen(true); setUnread(false); setBubble(null); };
+  const talker = claudeSeat ? other(claudeSeat) : null;
+  function sendChat(text: string) {
+    if (!claudeSeat || !talker) return;
+    const line = text.trim();
+    if (!line) return;
+    const side = claudeSide.current;
+    if (spent(side.seats) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
+    const drv = claudeAgent();
+    if (!drv) { setChatNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    setChatNote(null);
+    setComposing(true);
+    const reply = drv.chat(claudeSeat, talker, line, () => current(latest.current.session.game));
+    bubbled.current = (side.seats[claudeSeat]?.chat ?? []).length; // the person's own line needs no bubble
+    setChatTick((n) => n + 1);
+    reply.then(() => { saveClaude(spec.id, side); heard(); })
+      .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
+      .finally(() => setComposing(false));
+  }
+  const chatBox = claudeSeat ? <ChatBox onSend={sendChat} note={chatNote} busy={composing} name={playerName(s, claudeSeat)} /> : null;
+  const speech = claudeSeat ? { p: claudeSeat, text: bubble, composing, unread, onChat: openChat, onDismiss: () => setBubble(null) } : undefined;
+
   const retryClaude = () => {
     if (failure?.allow) { claudeSide.current.allowed += failure.allow; saveClaude(spec.id, claudeSide.current); }
     askedAt.current = -1; setFailure(null);
@@ -422,9 +479,9 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
 
   return (
     <div class="game" data-facing={bottom} data-turn={(beat ? states[beat.at]! : s).active} style={colorVars(colors)} ref={root}>
-      <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers}
+      <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers} {...(speech ? { speech } : {})}
         {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
-        {...(landscape ? { side: <><LogPanel s={s} since={since} docked />{prompt}{footer}</> } : {})} />
+        {...(landscape ? { side: <><LogPanel s={s} since={since} docked chat={chatLines} {...(chatBox ? { chatBox } : {})} />{prompt}{footer}</> } : {})} />
       {showEnd && s.result && (
         <div class={`turn-flash end ${s.result.winner ?? 'draw'}`} data-testid="end-flash" aria-live="polite">
           <span>Game over</span><b>{s.result.winner ? `${playerName(s, s.result.winner)} wins` : 'A draw'}</b><i>{s.result.reason}</i>
@@ -484,7 +541,17 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
           </div>
         </Sheet>
       )}
-      {logOpen && !landscape && <LogPanel s={s} since={since} onClose={() => setLogOpen(false)} />}
+      {logOpen && !landscape && <LogPanel s={s} since={since} chat={chatLines} onClose={() => setLogOpen(false)} />}
+      {chatOpen && claudeSeat && (
+        <Sheet title={`Chat with ${playerName(s, claudeSeat)}`} onClose={() => setChatOpen(false)}>
+          <ol class="chat-sheet" data-testid="chat-sheet">
+            {!chatLines.length && <li class="dim">Nothing said yet. Say hello, or talk about the game: {playerName(s, claudeSeat)} answers in its persona's voice.</li>}
+            {chatLines.slice(-30).map((l, i) => <li key={i} class={`chat-line ${l.from}`}><b>{playerName(s, l.from)}</b> {l.text}</li>)}
+            {composing && <li class={`chat-line ${claudeSeat}`} data-testid="chat-composing"><b>{playerName(s, claudeSeat)}</b> …</li>}
+          </ol>
+          {chatBox}
+        </Sheet>
+      )}
       {menu === 'undo' && lastManual && (
         <Sheet title="Undo" onClose={() => setMenu(null)}>
           <p>Undo {playerName(s, lastManual.player)}'s {lastManual.choice.kind}?</p>

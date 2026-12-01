@@ -58,5 +58,41 @@ describe("Claude's driver", () => {
     expect(again.seats.p1!.pending.filter((r) => r.result !== 'said').every((r) => r.result.startsWith('not played: Lawrence took back a move'))).toBe(true);
     expect(again.seats.p1!.eventsSeen).toBeLessThanOrEqual(current(x.game).events.length);
   });
+
+  it('chat: the line is heard at once, Claude replies in a call of its own, and a long conversation is compacted', async () => {
+    const bodies: Parameters<Brain>[0][] = [];
+    let big = false;
+    const inner = standIn({ seed: 4, ms: 0 });
+    const brain: Brain = async (body) => {
+      bodies.push(body);
+      const r = await inner(body);
+      return big ? { ...r, usage: { ...r.usage, cache_read_input_tokens: 150_000 } } : r;
+    };
+    const d = driver({ brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined });
+    const x = vsClaude();
+    const s = () => current(x.game);
+    const said = await d.chat('p1', 'p2', 'good luck!', s);
+    expect(said).toBe('(stand-in) heard: good luck!');
+    const seat = d.seats.p1!;
+    expect(seat.chat!.map((l) => [l.from, l.text])).toEqual([['p2', 'good luck!'], ['p1', '(stand-in) heard: good luck!']]);
+    expect(seat.chatCost).toBeGreaterThan(0);
+    // Its "say" gets its result at the start of the next message, as every tool call must.
+    expect(seat.pending).toEqual([expect.objectContaining({ result: 'said' })]);
+    // A line written before Claude's next decision rides that decision's message: no call of its own.
+    seat.inbox!.push('Claire: still there?');
+    big = true;
+    await d.answer(x, 'p1');
+    const last = bodies.at(-1)!.messages.at(-1)!.content.at(-1) as { text: string };
+    expect(last.text).toContain('Chat:\nClaire: still there?');
+    expect(seat.inbox).toEqual([]);
+    // That call read past the limit: the next starts afresh, with the log from the start and the recent chat.
+    expect(seat.compactDue).toBe(true);
+    big = false;
+    await d.chat('p1', 'p2', 'gg', s);
+    const fresh = bodies.at(-1)!.messages;
+    expect(fresh).toHaveLength(1);
+    expect((fresh[0]!.content.at(-1) as { text: string }).text).toMatch(/compacted[\s\S]*The recent chat:\nClaire: good luck![\s\S]*Chat:\nClaire: gg/);
+    expect(seat.compactDue).toBe(false);
+  });
 });
 

@@ -166,3 +166,56 @@ test('personas: add, export, import and delete your own; the built-in ones are r
   await expect(page.getByTestId('seat-claude')).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test("chat: Claude's name opens the chat, it answers right away, and the chat is in the log", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 }); // the smallest phone: the space check
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+    localStorage.setItem('tt3.games', JSON.stringify([{ id: s.id, title: 'Lawrence vs Claude', names: s.names, updatedAt: Date.now(), turn: 0 }]));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  await page.getByTestId('chat-p2').click();
+  await expect(page.getByTestId('chat-sheet')).toContainText('Nothing said yet');
+  await page.getByTestId('chat-input').fill('Good luck!');
+  await page.getByTestId('chat-send').click();
+  await expect(page.getByTestId('chat-sheet')).toContainText('Lawrence Good luck!');
+  await expect(page.getByTestId('chat-sheet')).toContainText('Claude (stand-in) heard: Good luck!');
+  await page.screenshot({ path: 'test-results/chat-sheet.png' });
+  await page.getByTestId('close-sheet').click();
+  // Another line, sent from the sheet and answered while it's closed, shows as a bubble.
+  await page.getByTestId('chat-p2').click();
+  await page.getByTestId('chat-input').fill('Nice play');
+  await page.getByTestId('chat-input').press('Enter');
+  await expect(page.getByTestId('chat-sheet')).toContainText('heard: Nice play');
+  await page.getByTestId('close-sheet').click();
+  await expect(page.getByTestId('chat-sheet')).toHaveCount(0);
+  // The chat is in the log, as speech.
+  await page.getByTestId('menu').click();
+  await page.getByTestId('log-button').click();
+  await expect(page.getByTestId('log-chat')).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
+
+test("chat in landscape: the box under the docked log; Claude's reply shows in a bubble over its battlefield, and a tap dismisses it", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  const side = page.locator('.side');
+  await side.getByTestId('chat-input').fill('Ready?');
+  await side.getByTestId('chat-send').click();
+  await expect(page.getByTestId('speech')).toContainText('heard: Ready?');
+  await expect(side.getByTestId('log-chat')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/chat-bubble.png' });
+  await page.getByTestId('speech').click();
+  await expect(page.getByTestId('speech')).toHaveCount(0);
+});

@@ -440,3 +440,23 @@ button { font: inherit; color: inherit; }
 .personas .persona-text { margin: 4px 0 0; white-space: pre-line; font-size: 13px; }
 .settings code { padding: 8px 10px; background: rgba(255, 255, 255, .06); border-radius: 6px; }
 .setup-foot .spinner { display: inline-block; vertical-align: middle; --role: var(--gold); }
+
+/* ----- chat with Claude (M6): its name opens the chat, its bubble over its battlefield, the lines in the log and the sheet */
+.stats .chatname { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; position: relative; }
+.chat-icon { font-size: 13px; }
+.unread { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); position: absolute; top: -2px; right: -6px; }
+.half { position: relative; }
+.speech { position: absolute; z-index: 6; left: 12px; right: 12px; top: 72px; max-width: 420px; margin: 0; padding: 8px 12px; border-radius: 14px; background: #f4efe2; color: #1b1b1b; font-size: 14px; line-height: 1.3; text-align: left; border: 2px solid var(--role, var(--gold)); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); animation: speech-in .18s ease-out; }
+.speech::before { content: ''; position: absolute; top: -8px; left: 22px; border: 8px solid transparent; border-top: 0; border-bottom-color: #f4efe2; }
+.speech .dots { font-weight: 700; letter-spacing: 2px; }
+@keyframes speech-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.log .chat-line { font-style: italic; color: var(--ink); }
+.log .chat-line b { font-style: normal; }
+.chat-sheet { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50dvh; overflow-y: auto; }
+.chat-sheet .chat-line b { margin-right: 4px; }
+.chat-box { padding: 6px 0 0; }
+.chat-box .row { display: flex; gap: 6px; }
+.chat-box input { flex: 1; min-width: 0; padding: 9px 10px; font-size: 16px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink); }
+.log-with-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.log-with-chat > .log-panel { flex: 1; min-height: 0; }
+.log-with-chat > .chat-box { padding: 6px 8px; border-top: 1px solid var(--line); }

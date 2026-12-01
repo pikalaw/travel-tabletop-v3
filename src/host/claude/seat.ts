@@ -45,6 +45,18 @@ export interface DecisionRecord {
   undone?: boolean;
 }
 
+/** One line of the chat between Claude and the person (M6), public to both. */
+export interface ChatLine {
+  from: PlayerId;
+  text: string;
+  /** Where it falls in the game's log: the number of events when it was said. */
+  at: number;
+  turn: number;
+}
+
+/** Past this many tokens of input, a call's conversation is compacted before the next (D27). */
+export const COMPACT_TOKENS = 100_000;
+
 export interface Seat {
   me: PlayerId;
   persona: Persona;
@@ -55,10 +67,70 @@ export interface Seat {
   /** The results of Claude's last tool calls, which open the next message. */
   pending: ToolResult[];
   records: DecisionRecord[];
+  /** The chat, both ways, oldest first (seats saved before M6 have none). */
+  chat?: ChatLine[];
+  /** The person's lines Claude hasn't been sent yet: they open its next message (D20). */
+  inbox?: string[];
+  /** What the chat replies cost, in dollars: decisions keep theirs in their records. */
+  chatCost?: number;
+  /** The last call's input passed COMPACT_TOKENS: the next call starts the conversation afresh (D27). */
+  compactDue?: boolean;
 }
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT): Seat {
-  return { me, persona, system: system(s.setup, me, persona, prompt), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [] };
+  return { me, persona, system: system(s.setup, me, persona, prompt), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [], chat: [], inbox: [], chatCost: 0 };
+}
+
+/** The person's line to Claude: in the chat at once, and sent with Claude's next call. */
+export function hear(seat: Seat, s: GameState, from: PlayerId, text: string): void {
+  (seat.chat ??= []).push({ from, text, at: s.events.length, turn: s.turn });
+  (seat.inbox ??= []).push(`${s.setup.players[from].name}: ${text}`);
+}
+
+const inputTokens = (u: Reply['usage']) => u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+
+/**
+ * Starts the conversation afresh when it has grown too long (D27): the next message carries the
+ * whole game's log from the start and the recent chat in place of the old exchanges. One call at
+ * full price; the cache takes over again from there. Returns the note that opens that message.
+ */
+function compactIfDue(seat: Seat, s: GameState): string {
+  if (!seat.compactDue) return '';
+  seat.compactDue = false;
+  seat.conversation = { messages: [] };
+  seat.pending = [];
+  seat.eventsSeen = 0;
+  // The chat before the lines still to be sent, which follow in the message as usual.
+  const chat = seat.chat ?? [];
+  const recent = chat.slice(0, chat.length - (seat.inbox?.length ?? 0)).slice(-20).map((l) => `${s.setup.players[l.from].name}: ${l.text}`);
+  return ['Your conversation so far was compacted to save space. Below is everything that has happened in this game from the start.', recent.length ? `The recent chat:\n${recent.join('\n')}` : ''].filter(Boolean).join('\n\n');
+}
+
+/** Notes a call's usage: past COMPACT_TOKENS of input, the conversation is compacted before the next call. */
+const noteSize = (seat: Seat, r: Reply) => { if (inputTokens(r.usage) > COMPACT_TOKENS) seat.compactDue = true; };
+
+/**
+ * Claude's reply to the person's chat when no question is open (M6): one call with what happened
+ * since and the chat, answered with "say" (or nothing). Returns what Claude said, or null.
+ */
+export async function reply(seat: Seat, s: GameState, brain: Brain): Promise<string | null> {
+  const inbox = seat.inbox ?? [];
+  if (!inbox.length) return null;
+  const opening = compactIfDue(seat, s);
+  const events = eventsSince(s, seat.eventsSeen);
+  seat.eventsSeen = s.events.length;
+  seat.inbox = [];
+  const text = [opening, turnText({ events, chat: inbox, board: '', question: 'No question for you now: reply with the say tool if you like.' })].filter(Boolean).join('\n\n');
+  seat.conversation = withTurn(seat.conversation, text, seat.pending);
+  const r = await brain(request(seat.persona.model, seat.system, seat.conversation));
+  seat.chatCost = (seat.chatCost ?? 0) + r.cost;
+  noteSize(seat, r);
+  seat.conversation = withReply(seat.conversation, r.content);
+  seat.pending = toolUses(r.content).map((u) => ({ toolUseId: u.id, result: u.name === 'say' ? 'said' : 'not now: no question is open' }));
+  const said = sayText(r.content) || ((chooseCall(r.content)?.input.say ?? '').trim());
+  if (!said) return null;
+  (seat.chat ??= []).push({ from: seat.me, text: said, at: s.events.length, turn: s.turn });
+  return said;
 }
 
 /** Questions with only one possible answer. */
@@ -99,7 +171,10 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
   }
   const question = questionText(s, q);
   const board = seatView(s, seat.me);
-  const text = turnText({ events: eventsSince(s, seat.eventsSeen), board, question });
+  const opening = compactIfDue(seat, s);
+  const chat = seat.inbox ?? [];
+  seat.inbox = [];
+  const text = [opening, turnText({ events: eventsSince(s, seat.eventsSeen), chat, board, question })].filter(Boolean).join('\n\n');
   seat.eventsSeen = s.events.length;
   const rec: DecisionRecord = { ...base, how: 'asked', question, board, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
   // One call: the text goes out after the results of Claude's last tool calls; every call in the reply gets a result next time.
@@ -108,6 +183,7 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     seat.conversation = withTurn(seat.conversation, message, results);
     const reply = await brain(request(seat.persona.model, seat.system, seat.conversation));
     rec.calls++; rec.ms += reply.ms; rec.cost += reply.cost; rec.usage!.push(reply.usage);
+    noteSize(seat, reply);
     seat.conversation = withReply(seat.conversation, reply.content);
     const call = chooseCall(reply.content);
     if (call?.input.reasoning && !rec.reasoning) rec.reasoning = call.input.reasoning;

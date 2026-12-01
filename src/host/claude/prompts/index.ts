@@ -2,6 +2,7 @@
 import * as v1 from './v1';
 import * as v2 from './v2';
 import * as v3 from './v3';
+import * as v4 from './v4';
 
 export interface Prompt { VERSION: string; RULES: string; APP: string; ANSWERING: string; NOTATION: string }
-export const PROMPTS: Record<string, Prompt> = { v1, v2, v3 };
+export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4 };
