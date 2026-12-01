@@ -1,10 +1,11 @@
 /** Claude's seat in the app (v3.5 M4 task 3): one call at a time, and the timing mask on every window. */
 import { describe, expect, it } from 'vitest';
 import { current, newGame } from '../../src/host/controller';
-import { chooseFor, startSession } from '../../src/host/session';
+import { choose, chooseFor, startSession, undoLast, type Session } from '../../src/host/session';
+import type { Move } from '../../src/host/controller';
 import { driver, MASK_MS, spent } from '../../src/host/claude/driver';
 import { standIn } from '../../src/host/claude/standin';
-import type { Brain } from '../../src/host/claude/seat';
+import { canRewind, rewind, type Brain, type Seat } from '../../src/host/claude/seat';
 import { deck, setup } from '../engine-support';
 
 describe("Claude's driver", () => {
@@ -96,3 +97,56 @@ describe("Claude's driver", () => {
   });
 });
 
+
+describe('Undo back through one pass of Claude’s (D18)', () => {
+  it('puts Claude’s conversation back as it was before the pass, so it is asked again with the same prefix', async () => {
+    const bodies: Parameters<Brain>[0][] = [];
+    const inner = standIn({ seed: 5, ms: 0 });
+    const brain: Brain = async (body) => { bodies.push(body); return inner(body); };
+    const fast = { brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined };
+    const claude = driver(fast), person = driver(fast);
+    // The person's moves, picked by a second stand-in and made as the person makes them.
+    const byPerson = (y: Session, m: Move) => (m.kind === 'passAhead' ? choose(y, { kind: 'pass' }, { ahead: m.until }) : choose(y, m));
+    let x = startSession(newGame(setup(deck('mountain', ['goblin'], 40), deck('forest', ['bear'], 40)), 3), { p1: { kind: 'claude', persona: 'teacher' } });
+    let mark: string | null = null;
+    for (let i = 0; i < 400 && !mark; i++) {
+      const d = current(x.game).decision;
+      if (!d) break;
+      const who = d.player === 'p1' ? claude : person;
+      const before = d.player === 'p1' ? JSON.stringify(claude.seats.p1 ? { m: claude.seats.p1.conversation.messages, p: claude.seats.p1.pending, e: claude.seats.p1.eventsSeen } : null) : null;
+      const move = await who.answer(x, d.player);
+      const next = d.player === 'p1' ? chooseFor(x, 'p1', move) : byPerson(x, move);
+      if ('refused' in next) throw new Error(next.refused);
+      x = next;
+      const rec = claude.seats.p1?.records.at(-1);
+      const manuals = x.game.record.choices.filter((c) => !c.auto);
+      if (d.player === 'p1' && rec?.how === 'asked' && move.kind === 'pass' && manuals.at(-2)?.player === 'p2' && canRewind(claude.seats.p1)) mark = before;
+    }
+    expect(mark).not.toBeNull();
+    const seat = claude.seats.p1!;
+    expect(seat.conversation.messages.length).toBeGreaterThan(JSON.parse(mark!).m.length);
+    const back = undoLast(undoLast(x));
+    expect(rewind(seat, current(back.game))).toBe(true);
+    expect(JSON.stringify({ m: seat.conversation.messages, p: seat.pending, e: seat.eventsSeen })).toBe(mark);
+    expect(seat.records.at(-1)!.undone).toBe(true);
+    expect(canRewind(seat)).toBe(false); // never more than that one pass
+    // Asked again later, its request starts with the bytes the cache already holds.
+    const prefix = JSON.stringify(seat.conversation.messages);
+    let y = back;
+    while (current(y.game).decision?.player === 'p2') { const r = byPerson(y, await person.answer(y, 'p2')); if ('refused' in r) throw new Error(r.refused); y = r; }
+    expect(current(y.game).decision?.player).toBe('p1');
+    const n = bodies.length;
+    await claude.answer(y, 'p1');
+    expect(bodies.length).toBeGreaterThan(n);
+    expect(JSON.stringify(bodies.at(-1)!.messages).startsWith(prefix.slice(0, -1))).toBe(true);
+  });
+
+  it('refuses after a compaction, or when Claude’s last move wasn’t a pass', () => {
+    const seat = { mark: { record: 0, messages: 0, pending: [], eventsSeen: 0, inbox: [], chat: 0, compactDue: false, compactions: 0 }, records: [{ choice: { kind: 'pass' } }], conversation: { messages: [] }, compactions: 1 } as unknown as Seat;
+    expect(canRewind(seat)).toBe(false);
+    seat.compactions = 0;
+    expect(canRewind(seat)).toBe(true);
+    seat.records[0]!.choice = { kind: 'concede', player: 'p1' };
+    expect(canRewind(seat)).toBe(false);
+  });
+});

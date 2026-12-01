@@ -9,7 +9,7 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
 import { persona as personaById } from './personas';
-import { decide, hear, newSeat, reply, type Brain, type Seat } from './seat';
+import { decide, hear, markBefore, newSeat, reply, type Brain, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
 export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 3500];
@@ -77,6 +77,7 @@ export function driver(o: {
         const start = now();
         const wait = MASK_MS[Math.floor(random() * MASK_MS.length)]!;
         const made = seat.records.length;
+        markBefore(seat);
         const move = await decide(seat, s, o.brain);
         // A line Claude says with its move joins the chat (M6).
         const rec = seat.records.length > made ? seat.records.at(-1) : undefined;

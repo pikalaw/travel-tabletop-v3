@@ -220,3 +220,44 @@ test("chat in landscape: the box under the docked log; Claude's reply shows in a
   await page.getByTestId('speech').click();
   await expect(page.getByTestId('speech')).toHaveCount(0);
 });
+
+test("undo back through one pass of Claude's: the person's move and Claude's pass go, and Claude forgets the pass", async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+    localStorage.setItem('tt3.games', JSON.stringify([{ id: s.id, title: 'Lawrence vs Claude', names: s.names, updatedAt: Date.now(), turn: 0 }]));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  type Logged = { player: string; auto: boolean; choice: { kind: string } };
+  const saved = () => page.evaluate(() => ({
+    choices: (JSON.parse(localStorage.getItem('tt3.game.vs-claude')!) as { choices: Logged[] }).choices,
+    records: (JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude') ?? '{"seats":{}}') as { seats: { p2?: { records: { undone?: boolean }[] } } }).seats.p2?.records ?? [],
+  }));
+  // Play until the person's move was answered by a pass of Claude's, and it's the person's turn to decide.
+  let found = false;
+  for (let i = 0; i < 150 && !found; i++) {
+    await playRandomly(page, 70 + i, 1, false, true);
+    await expect(page.getByTestId('thinking')).toHaveCount(0, { timeout: 20_000 }); // look once Claude has answered
+    const manual = (await saved()).choices.filter((c) => !c.auto);
+    found = manual.at(-1)?.player === 'p2' && manual.at(-1)?.choice.kind === 'pass' && manual.at(-2)?.player === 'p1' && await page.getByTestId('undo').isEnabled();
+  }
+  expect(found, 'a pass of Claude after a move of the person').toBe(true);
+  const before = await saved();
+  const manual = before.choices.filter((c) => !c.auto);
+  await page.getByTestId('undo').click();
+  await expect(page.getByTestId('confirm-undo'), 'no confirmation for Claude\'s pass').toHaveCount(0);
+  // Both moves are gone, Claude's decision is marked undone, and Undo stops there (never past more of Claude's).
+  await expect.poll(async () => (await saved()).choices.filter((c) => !c.auto).length).toBe(manual.length - 2);
+  expect((await saved()).records.at(-1)!.undone).toBe(true);
+  // Redo brings back the person's move, then stops: Claude passes again for itself.
+  await page.getByTestId('menu').click();
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect.poll(async () => (await saved()).choices.filter((c) => !c.auto).length).toBeGreaterThanOrEqual(manual.length - 1);
+  await expect.poll(async () => (await saved()).records.length, { timeout: 20_000 }).toBeGreaterThan(before.records.length);
+  expect(errors).toEqual([]);
+});

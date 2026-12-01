@@ -11,6 +11,7 @@ import { canRedo, canUndo, current } from '../host/controller';
 import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, spent, type Driver } from '../host/claude/driver';
+import { canRewind, rewind } from '../host/claude/seat';
 import { deviceBrain, perGameLimit } from '../host/claude/brains';
 import { failureText } from '../host/claude/failures';
 import { Board, type Marks } from './Board';
@@ -426,13 +427,28 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   }
 
   // ----- undo, with confirmation when it takes back the other player's decision
-  const lastManual = [...session.game.record.choices].reverse().find((c) => !c.auto);
-  // Against Claude, Undo takes back only the person's moves since Claude last acted (D18): Claude's
-  // conversation has seen its own moves, and can't unsee them.
+  const manuals = session.game.record.choices.filter((c) => !c.auto);
+  const lastManual = manuals.at(-1);
+  // Against Claude, Undo takes back the person's moves since Claude last acted, and back through one
+  // pass of Claude's made after the person's move: Claude's conversation goes back to before that pass
+  // (D18). Not while Claude decides or replies, and never past any other move of Claude's.
   const person = alone(session);
-  const undoable = canUndo(session.game) && !(person && lastManual && lastManual.player !== person);
-  const doUndo = () => { setPlay(null); setIntent(null); setMenu(null); onChange(undoLast(session)); };
-  const askUndo = () => { if (lastManual && lastManual.player !== me) setMenu('undo'); else doUndo(); };
+  const claudeState = claudeSeat ? claudeSide.current.seats[claudeSeat] : undefined;
+  const throughClaudePass = !!person && !!claudeSeat && !claude && !composing && lastManual?.player === claudeSeat
+    && lastManual.choice.kind === 'pass' && manuals.at(-2)?.player === person && canRewind(claudeState);
+  const undoable = canUndo(session.game) && (!(person && lastManual && lastManual.player !== person) || throughClaudePass);
+  const doUndo = () => {
+    setPlay(null); setIntent(null); setMenu(null);
+    askedAt.current = -1; // a redo can come back to the same position: Claude is asked there again
+    if (!throughClaudePass) { onChange(undoLast(session)); return; }
+    const back = undoLast(undoLast(session));
+    rewind(claudeState!, current(back.game));
+    saveClaude(spec.id, claudeSide.current);
+    onChange(back);
+  };
+  const askUndo = () => { if (lastManual && lastManual.player !== me && !throughClaudePass) setMenu('undo'); else doUndo(); };
+  // Redo stops before Claude's undone pass: Claude makes its move again for itself.
+  const redoable = canRedo(session.game) && !(claudeSeat && session.game.redo.at(-1)?.player === claudeSeat);
 
   // ----- the prompt panel
   const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick };
@@ -511,7 +527,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         <Sheet title="Menu" onClose={() => setMenu(null)}>
           <div class="menu">
             {!landscape && <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>}
-            <button class="btn" disabled={!canRedo(session.game)} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
+            <button class="btn" disabled={!redoable} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
             <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">Help</button>
             {d && !off && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}

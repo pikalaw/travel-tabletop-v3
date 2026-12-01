@@ -75,6 +75,52 @@ export interface Seat {
   chatCost?: number;
   /** The last call's input passed COMPACT_TOKENS: the next call starts the conversation afresh (D27). */
   compactDue?: boolean;
+  /** How many times the conversation was compacted: a rewind can't reach back past one. */
+  compactions?: number;
+  /** Claude's side just before its last decision, so an undo back through that one pass can put it back (D18, revised). */
+  mark?: SeatMark;
+}
+
+/**
+ * Claude's side just before a decision: where its conversation stood (it only grows, so a length
+ * is enough), the tool results it still owed, how far into the log it had read, and its chat.
+ */
+export interface SeatMark { record: number; messages: number; pending: ToolResult[]; eventsSeen: number; inbox: string[]; chat: number; compactDue: boolean; compactions: number }
+
+/** Notes Claude's side before a decision (the driver does, before each). */
+export function markBefore(seat: Seat): void {
+  seat.mark = {
+    record: seat.records.length, messages: seat.conversation.messages.length, pending: [...seat.pending], eventsSeen: seat.eventsSeen,
+    inbox: [...(seat.inbox ?? [])], chat: (seat.chat ?? []).length, compactDue: !!seat.compactDue, compactions: seat.compactions ?? 0,
+  };
+}
+
+/** Whether Claude's last decision can be taken back: it was a pass that was played, nothing has been asked since, and its conversation wasn't compacted after. */
+export function canRewind(seat: Seat | undefined): boolean {
+  const m = seat?.mark;
+  const last = seat?.records.at(-1);
+  if (!seat || !m || !last || last.undone || m.record !== seat.records.length - 1) return false;
+  return (last.choice.kind === 'pass' || last.choice.kind === 'passAhead') && (seat.compactions ?? 0) === m.compactions && seat.conversation.messages.length >= m.messages;
+}
+
+/**
+ * Takes back Claude's last decision, a pass (D18, revised): its side as it was before, so it's asked
+ * again and the next call starts with the same bytes (the cache still holds them). The chat since
+ * stays in the chat, and reaches Claude again with its next message. `s` is the game after the undo.
+ * The decision record stays, marked undone. Returns false, changing nothing, when it can't.
+ */
+export function rewind(seat: Seat, s: GameState): boolean {
+  if (!canRewind(seat)) return false;
+  const m = seat.mark!;
+  seat.conversation = { messages: seat.conversation.messages.slice(0, m.messages) };
+  seat.pending = m.pending;
+  seat.eventsSeen = Math.min(m.eventsSeen, s.events.length);
+  seat.compactDue = m.compactDue;
+  const heardSince = (seat.chat ?? []).slice(m.chat).map((l) => (l.from === seat.me ? `(you said) ${l.text}` : `${s.setup.players[l.from].name}: ${l.text}`));
+  seat.inbox = [...m.inbox, ...heardSince];
+  seat.records.at(-1)!.undone = true;
+  delete seat.mark;
+  return true;
 }
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT): Seat {
@@ -97,6 +143,7 @@ const inputTokens = (u: Reply['usage']) => u.input_tokens + (u.cache_read_input_
 function compactIfDue(seat: Seat, s: GameState): string {
   if (!seat.compactDue) return '';
   seat.compactDue = false;
+  seat.compactions = (seat.compactions ?? 0) + 1;
   seat.conversation = { messages: [] };
   seat.pending = [];
   seat.eventsSeen = 0;
