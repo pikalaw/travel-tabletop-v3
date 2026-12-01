@@ -103,6 +103,10 @@ button { font: inherit; color: inherit; }
 .name, .turn, .emptyturn, .by, .who { color: var(--role, var(--ink)); font-weight: 700; }
 
 .stats { display: flex; align-items: center; gap: 8px; padding: 4px 8px; height: 32px; white-space: nowrap; flex: none; position: relative; }
+/* A crowded stats bar (a long name, "passes this turn", target rings) scrolls sideways rather than pushing the pile icons off screen. */
+.stats { overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.stats::-webkit-scrollbar { display: none; }
+.stats > * { flex: none; }
 .stats.pickable { box-shadow: 0 0 0 2px var(--gold) inset; border-radius: 6px; cursor: pointer; }
 .stats.picked { background: rgba(201, 166, 90, .25); }
 .life { font-weight: 800; font-size: 15px; }
@@ -448,7 +452,7 @@ button { font: inherit; color: inherit; }
 /* ----- chat with Claude (M6): its name opens the chat, its bubble over its battlefield, the lines in the log and the sheet */
 .stats .chatname { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; position: relative; }
 .chat-icon { font-size: 13px; }
-.unread { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); position: absolute; top: -2px; right: -6px; }
+.unread { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); position: absolute; top: 0; right: -6px; }
 .half { position: relative; }
 .speech { position: absolute; z-index: 6; left: 12px; right: 12px; top: 72px; max-width: 420px; margin: 0; padding: 8px 12px; border-radius: 14px; background: #f4efe2; color: #1b1b1b; font-size: 14px; line-height: 1.3; text-align: left; border: 2px solid var(--role, var(--gold)); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); animation: speech-in .18s ease-out; }
 .speech::before { content: ''; position: absolute; top: -8px; left: 22px; border: 8px solid transparent; border-top: 0; border-bottom-color: #f4efe2; }

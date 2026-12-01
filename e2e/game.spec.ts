@@ -258,6 +258,10 @@ test('pass ahead (») passes until end of turn in one tap, out loud, with no que
   await page.getByTestId('pass-ahead').click();
   await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.getByTestId('passing-p1')).toHaveText('passes this turn');
+  // A crowded stats bar scrolls sideways: the pile icons at its end stay reachable on a phone.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.getByTestId('exile-p1').click();
+  await expect(page.locator('.sheet')).toContainText(/exile/i);
   await expect(page.locator('.band, [data-testid="band"]').first()).toContainText(/end step|turn 2/i);
 });
 
