@@ -20,4 +20,27 @@ export const PERSONAS: Persona[] = [
   },
 ];
 
-export const persona = (id: string): Persona => PERSONAS.find((p) => p.id === id) ?? PERSONAS[0]!;
+/** Where the device keeps the person's own personas (M5): a name and a voice, on the one model. */
+export const OWN_PERSONAS_ITEM = 'tt3.claude.personas';
+/** The model every persona plays on (decided at M1: one model, one set of prompts). */
+export const MODEL = 'claude-sonnet-5-5';
+
+/** The person's own personas saved on this device. */
+export function ownPersonas(storage: Pick<Storage, 'getItem'>): Persona[] {
+  try {
+    const list = JSON.parse(storage.getItem(OWN_PERSONAS_ITEM) ?? '[]') as Persona[];
+    return Array.isArray(list) ? list.filter((p) => p?.id && p.name && p.text).map((p) => ({ ...p, model: MODEL })) : [];
+  } catch { return []; }
+}
+
+/** Saves the person's own personas. */
+export function saveOwnPersonas(storage: Pick<Storage, 'setItem'>, list: Persona[]): void {
+  storage.setItem(OWN_PERSONAS_ITEM, JSON.stringify(list.map(({ id, name, text }) => ({ id, name, text }))));
+}
+
+/** The built-in personas, then the person's own. */
+export const allPersonas = (storage: Pick<Storage, 'getItem'>): Persona[] => [...PERSONAS, ...ownPersonas(storage)];
+
+/** A persona by id, built-in or the person's own (with storage); the first built-in one if it's gone. */
+export const persona = (id: string, storage?: Pick<Storage, 'getItem'>): Persona =>
+  (storage ? allPersonas(storage) : PERSONAS).find((p) => p.id === id) ?? PERSONAS[0]!;

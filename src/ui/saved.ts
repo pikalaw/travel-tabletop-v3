@@ -178,8 +178,22 @@ export function loadClaude(id: string): ClaudeSave | null {
 export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
   const last = x.game.states[x.game.states.length - 1]!;
   const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), ...(claude ? { claude } : {}) };
-  const name = `${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`;
-  const file = new File([JSON.stringify(record)], name, { type: 'application/json' });
+  await shareFile(`${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`, JSON.stringify(record));
+}
+
+/** Every refused answer of Claude's in the games saved on this device (M5: the Claude errors log, D6), newest game first. */
+export function refusals(): object[] {
+  return listGames().flatMap((g) => {
+    const side = loadClaude(g.id);
+    return Object.values(side?.seats ?? {}).flatMap((seat) => seat.records.filter((r) => r.refusals?.length).map((r) => ({
+      game: g.title, gameId: g.id, turn: r.turn, step: r.step, kind: r.kind, how: r.how, question: r.question, answer: r.answer, refusals: r.refusals, choice: r.choice,
+    })));
+  });
+}
+
+/** Shares a JSON file where the device can (iOS: Save to Files, AirDrop), else downloads it. */
+export async function shareFile(name: string, json: string): Promise<void> {
+  const file = new File([json], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
   } catch (e) {

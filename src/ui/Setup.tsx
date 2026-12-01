@@ -16,7 +16,7 @@ import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
 import { checkKey, failureText } from '../host/claude/failures';
 import { pickPackets, randomPick } from '../host/claude/packets';
-import { PERSONAS, persona as personaById } from '../host/claude/personas';
+import { allPersonas, PERSONAS, persona as personaById } from '../host/claude/personas';
 import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/claude/brains';
 import { lastSetup, newGameId, rememberSetup, titleOf, type GameSpec } from './saved';
 
@@ -34,17 +34,26 @@ interface Opponent { claude: boolean; persona: string; packets: PacketWay }
 
 /** Player 2: a person, or Claude with its persona and how its packets are chosen. */
 function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => void }) {
+  // Claude needs a connection: offline, it's shown but can't be picked, with the reason (D24).
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => { setOnline(false); onChange({ ...o, claude: false }); };
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  });
+  const personas = allPersonas(localStorage);
   return (
     <section class="seat-choice" data-testid="seat-choice">
       <div class="segmented" role="radiogroup" aria-label="Player 2">
         <button role="radio" aria-checked={!o.claude} class={`btn ${!o.claude ? 'on' : ''}`} onClick={() => onChange({ ...o, claude: false })} data-testid="seat-person">A person</button>
-        <button role="radio" aria-checked={o.claude} class={`btn ${o.claude ? 'on' : ''}`} onClick={() => onChange({ ...o, claude: true })} data-testid="seat-claude">Claude</button>
+        <button role="radio" aria-checked={o.claude} class={`btn ${o.claude ? 'on' : ''}`} disabled={!online} onClick={() => onChange({ ...o, claude: true })} data-testid="seat-claude">Claude</button>
       </div>
+      {!online && <p class="dim small" data-testid="claude-offline">Claude needs an internet connection, and this device is offline.</p>}
       {o.claude && (
         <>
           <h3>Persona</h3>
           <div class="choice-list" role="radiogroup" aria-label="Persona">
-            {PERSONAS.map((p) => (
+            {personas.map((p) => (
               <button key={p.id} role="radio" aria-checked={o.persona === p.id} class={`btn ${o.persona === p.id ? 'on' : ''}`} onClick={() => onChange({ ...o, persona: p.id })} data-testid={`persona-${p.id}`}>{p.name}</button>
             ))}
           </div>
@@ -158,7 +167,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     try {
       if (opponent.packets === 'claude') {
         setBusy('Claude is choosing its packets…');
-        const pick = await pickPackets(personaById(opponent.persona), brain, seed);
+        const pick = await pickPackets(personaById(opponent.persona, localStorage), brain, seed);
         setPackets((x) => ({ ...x, p2: pick.packets }));
         claudePlays = pick.play;
         say = pick.say;

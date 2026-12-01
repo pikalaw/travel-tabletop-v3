@@ -31,7 +31,10 @@ export interface Driver {
 export const spent = (seats: Driver['seats']): number => Object.values(seats).reduce((n, seat) => n + seat.records.reduce((m, r) => m + r.cost, 0), 0);
 
 export function driver(o: {
-  brain: Brain; personaOf: (p: PlayerId) => string;
+  brain: Brain;
+  /** The persona of each Claude seat: its id, resolved with `storage` when given (the person's own personas). */
+  personaOf: (p: PlayerId) => string;
+  storage?: Pick<Storage, 'getItem'>;
   /** Seats saved with the game, to go on with (D19). */
   seats?: Driver['seats'];
   sleep?: (ms: number) => Promise<void>; now?: () => number; random?: () => number;
@@ -54,7 +57,7 @@ export function driver(o: {
     answer(x, p) {
       const run = async () => {
         const s = current(x.game);
-        const seat = (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p))));
+        const seat = (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage)));
         const start = now();
         const wait = MASK_MS[Math.floor(random() * MASK_MS.length)]!;
         const move = await decide(seat, s, o.brain);

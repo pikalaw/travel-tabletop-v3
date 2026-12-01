@@ -426,5 +426,9 @@ button { font: inherit; color: inherit; }
 .settings section { padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
 .settings .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .settings input[type=password] { flex: 1 1 220px; min-width: 0; padding: 10px; font-size: 16px; }
+.settings .persona-form { display: flex; flex-direction: column; gap: 8px; }
+.settings .persona-form input, .settings .persona-form textarea { padding: 10px; font-size: 16px; font-family: inherit; }
+.settings input[type=number] { width: 6em; padding: 10px; font-size: 16px; }
+.settings .row b { flex: 1; }
 .settings code { padding: 8px 10px; background: rgba(255, 255, 255, .06); border-radius: 6px; }
 .setup-foot .spinner { display: inline-block; vertical-align: middle; --role: var(--gold); }

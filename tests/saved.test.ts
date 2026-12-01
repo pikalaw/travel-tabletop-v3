@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isClaude, people, seatsOf } from '../src/host/seats';
 
@@ -37,6 +37,9 @@ describe('saved games', () => {
     const side = { seats: { p2: { me: 'p2', records: [{ cost: 0.01 }] } }, allowed: 3 } as unknown as Parameters<typeof saveClaude>[1];
     saveClaude('c', side);
     expect(loadClaude('c')).toEqual(side);
+    expect(refusals()).toEqual([]);
+    saveClaude('c', { ...side, seats: { p2: { me: 'p2', records: [{ turn: 3, kind: 'priority', cost: 0, refusals: ['Not enough mana'] }, { turn: 4, cost: 0 }] } } } as unknown as typeof side);
+    expect(refusals()).toEqual([expect.objectContaining({ gameId: 'c', game: 'Lawrence vs Claire', turn: 3, refusals: ['Not enough mana'] })]);
     deleteGames(['c']);
     expect(loadClaude('c')).toBeNull();
   });

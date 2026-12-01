@@ -175,7 +175,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     askedAt.current = at;
     const brain = deviceBrain(localStorage);
     if (!brain) { setFailure({ text: 'Claude needs your API key: add it in Settings, on the home screen.' }); return; }
-    claudeDriver.current ??= driver({ brain, seats: side.seats, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
+    claudeDriver.current ??= driver({ brain, seats: side.seats, storage: localStorage, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
     const drv = claudeDriver.current;
     drv.answer(session, claude).then((m) => {
       const now = latest.current.session;

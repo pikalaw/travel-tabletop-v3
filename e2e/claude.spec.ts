@@ -122,3 +122,30 @@ test("Claude's limit, memory and record: its turn pauses at the limit, a reload 
   await expect.poll(async () => page.evaluate(() => (JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { allowed: number }).allowed)).toBeCloseTo(0.01);
   expect(errors).toEqual([]);
 });
+
+test('settings: a persona of your own shows in setup; offline, Claude is shown but disabled', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await page.evaluate(() => localStorage.clear());
+  await page.getByTestId('settings-button').click();
+  await expect(page.getByTestId('prices')).toContainText('per million tokens');
+  await expect(page.getByTestId('export-refusals')).toHaveText('Export (0)');
+  await page.getByTestId('persona-add').click();
+  await page.getByTestId('persona-name').fill('The Grumpy Uncle');
+  await page.getByTestId('persona-text').fill('You are a grumpy uncle who hates losing.');
+  await page.getByTestId('persona-save').click();
+  await expect(page.getByTestId('persona-edit-The Grumpy Uncle')).toBeVisible();
+  await page.getByTestId('settings-back').click();
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('tab-p2').click();
+  await page.getByTestId('seat-claude').click();
+  await expect(page.locator('[data-testid^="persona-own-"]')).toHaveText('The Grumpy Uncle');
+  await context.setOffline(true);
+  await expect(page.getByTestId('seat-claude')).toBeDisabled();
+  await expect(page.getByTestId('claude-offline')).toBeVisible();
+  await expect(page.getByTestId('seat-person')).toHaveAttribute('aria-checked', 'true');
+  await context.setOffline(false);
+  await expect(page.getByTestId('seat-claude')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
