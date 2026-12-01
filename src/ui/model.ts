@@ -134,6 +134,46 @@ export function battlefieldRow(s: GameState, p: PlayerId): Permanent[] {
   return out;
 }
 
+/** Identical permanents drawn as one card with a count (PRD, "Heaps"): `ids` in row order, the first drawn. */
+export interface Heap { perm: Permanent; ids: ObjectId[] }
+
+/**
+ * What makes two permanents identical for a heap: the same card under the same controller, in the
+ * same state, with the same characteristics now. Undefined for one that never joins a heap: one
+ * with attachments, one in combat, or one that other cards point back to (exiled with it).
+ */
+function heapKey(s: GameState, perm: Permanent): string | undefined {
+  const o = s.objects[perm.id]!;
+  if (perm.attached.length || perm.attacking || perm.blocking) return undefined;
+  if (Object.values(s.objects).some((x) => x.exiledWith === perm.id)) return undefined;
+  const c = characteristics(s, o);
+  return JSON.stringify([
+    o.card, o.controller, o.tapped, perm.sick, perm.damage, o.deathtouched, perm.counters, o.chosenColor ?? null, !!o.tokenCopy, !!o.notLegendary,
+    c.name, c.supertypes, c.types, c.subtypes, c.power, c.toughness, c.colors, c.keywords, c.abilitiesRemoved,
+    c.triggered.map((a) => a.key), c.activated.map((a) => a.key), c.restrictions,
+  ]);
+}
+
+/**
+ * A battlefield row with identical permanents gathered into heaps, each where its first card sits.
+ * `apart` keeps a card out of any heap (picked, pulsing, targeted, blocking: drawn on its own so
+ * what marks it shows); `look` adds what else the board marks a card by (glowing, pickable), so a
+ * heap never mixes cards drawn differently.
+ */
+export function heaps(s: GameState, row: Permanent[], apart: (id: ObjectId) => boolean = () => false, look: (id: ObjectId) => string = () => ''): Heap[] {
+  const out: Heap[] = [];
+  const open = new Map<string, Heap>();
+  for (const perm of row) {
+    const key = apart(perm.id) ? undefined : heapKey(s, perm);
+    const heap = key === undefined ? undefined : open.get(key + look(perm.id));
+    if (heap) { heap.ids.push(perm.id); continue; }
+    const made = { perm, ids: [perm.id] };
+    out.push(made);
+    if (key !== undefined) open.set(key + look(perm.id), made);
+  }
+  return out;
+}
+
 export interface StackItem {
   id: ObjectId;
   /** 1 is the top, which resolves first. */

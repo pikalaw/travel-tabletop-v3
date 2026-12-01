@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, landsStrip, ptBreakdown, siblings, stackItems, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, heaps, landsStrip, ptBreakdown, siblings, stackItems, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -32,6 +32,22 @@ describe('the view model', () => {
     const row = battlefieldRow(after, 'p1');
     expect(row.find((p) => p.name === 'Capital Guard')?.sick).toBe(true);
     expect(row.find((p) => p.name === 'Komodo Rhino')?.sick).toBe(false);
+  });
+
+  it('gathers identical permanents into heaps, and keeps apart any that differ or are marked', () => {
+    const { s, ids } = board({ p1: ['Capital Guard', 'Komodo Rhino', 'Capital Guard', 'Capital Guard'] });
+    const [g1, rhino, g2, g3] = ids.p1 as [string, string, string, string];
+    const shape = (st: GameState, apart?: (id: string) => boolean) => heaps(st, battlefieldRow(st, 'p1'), apart).map((h) => h.ids);
+    expect(shape(s)).toEqual([[g1, g2, g3], [rhino]]); // each heap sits where its first card does
+    const changed = (f: (st: GameState) => void) => { const st = structuredClone(s); f(st); return st; };
+    expect(shape(changed((st) => { st.objects[g2]!.tapped = true; }))).toEqual([[g1, g3], [rhino], [g2]]);
+    expect(shape(changed((st) => { st.objects[g3]!.counters['+1/+1'] = 1; }))).toEqual([[g1, g2], [rhino], [g3]]);
+    expect(shape(changed((st) => { st.objects[g1]!.damage = 1; }))).toEqual([[g1], [rhino], [g2, g3]]);
+    expect(shape(changed((st) => { st.objects[g1]!.attacking = 'p2'; }))).toEqual([[g1], [rhino], [g2, g3]]);
+    expect(shape(changed((st) => { st.objects[g1]!.controlledSince = st.turn; }))).toEqual([[g1], [rhino], [g2, g3]]); // summoning sick
+    expect(shape(s, (id) => id === g2)).toEqual([[g1, g3], [rhino], [g2]]);
+    // How the board marks a card (glowing, pickable) splits a heap too.
+    expect(heaps(s, battlefieldRow(s, 'p1'), undefined, (id) => (id === g3 ? 'glow' : '')).map((h) => h.ids)).toEqual([[g1, g2], [rhino], [g3]]);
   });
 
   it('steps a full view through the row, strip or hand a card sits in, and never into a hidden hand', () => {

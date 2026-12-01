@@ -121,8 +121,14 @@ button { font: inherit; color: inherit; }
 
 .field { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: safe center; gap: 6px; padding: 14px 6px 6px; overflow-x: auto; }
 .card { position: relative; height: 100%; max-height: 150px; aspect-ratio: 63 / 88; flex: none; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s; }
-.field { --ch: min(100%, max(76px, calc((100vw - 6px - 6px * var(--n)) / var(--n) * 1.397))); }
-.field > .card, .field > .group { height: var(--ch); }
+.fieldbox { flex: 1; min-height: 0; display: flex; position: relative; }
+.fieldbox > .field { min-width: 0; }
+/* Cards keep their size; a crowded row scrolls, with a count of the cards past each edge. */
+.field > .group { height: 100%; max-height: 150px; }
+.edge { position: absolute; top: 50%; transform: translateY(-50%); z-index: 4; padding: 6px 8px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--ink); background: rgba(0, 0, 0, .75); border: 1px solid var(--line); }
+.edge.left { left: 2px; }
+.edge.right { right: 2px; }
+.edge.pickable { border-color: var(--gold); color: #f3dfae; box-shadow: 0 0 8px rgba(201, 166, 90, .7); }
 /* An Aura or Equipment: a third of it shows to the left of what it's attached to, which overlaps the rest. */
 .group { display: flex; align-items: center; flex: none; }
 .group > .card { height: 100%; z-index: 1; }
@@ -132,6 +138,13 @@ button { font: inherit; color: inherit; }
 .att-slot .link { position: absolute; right: -10px; top: 50%; transform: translateY(-50%); z-index: 3; font-size: 13px; line-height: 1; padding: 3px; border-radius: 50%; background: rgba(0, 0, 0, .85); border: 1.5px solid var(--gold); pointer-events: none; }
 .card img { height: 100%; width: 100%; border-radius: 6px; display: block; position: relative; }
 .card.tapped { transform: rotate(12deg) scale(.92); opacity: .8; }
+/* A heap (PRD, "Heaps"): two card edges behind it, and "×N" at its top right, over the mana cost. */
+.card.heap img { z-index: 1; }
+.card.heap::before, .card.heap::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: 6px; background: #1d1d1d; border: 1px solid rgba(255, 255, 255, .35); }
+.card.heap::before { transform: translate(6px, -6px); }
+.card.heap::after { transform: translate(3px, -3px); }
+.heap-count { position: absolute; top: 2px; right: 2px; z-index: 3; padding: 1px 6px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, .85); border: 1.5px solid var(--gold); animation: heap-pulse .3s ease-out; pointer-events: none; }
+@keyframes heap-pulse { from { transform: scale(1.35); } to { transform: scale(1); } }
 .card.pickable img { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(201, 166, 90, .7); }
 .card.picked img { box-shadow: 0 0 0 3px #fff, 0 0 12px rgba(255, 255, 255, .7); }
 .card.glow img { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(201, 166, 90, .55); }
@@ -318,16 +331,16 @@ button { font: inherit; color: inherit; }
   .half { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .half.opp { grid-template-rows: auto minmax(0, 1fr); }
   .half.me { grid-template-rows: minmax(0, 1fr) auto; }
-  .half .field { grid-column: 1 / -1; }
-  .half.me .field { grid-row: 1; }
+  .half .fieldbox { grid-column: 1 / -1; }
+  .half.me .fieldbox { grid-row: 1; }
   .half.me .stats { grid-row: 2; grid-column: 1; }
   .half.me .lands { grid-row: 2; grid-column: 2; }
   .half .stats { height: 34px; border-right: 1px solid var(--line); }
   .half .lands { height: 34px; border-top: 0; border-bottom: 0; }
   .half.opp .stats, .half.opp .lands { border-bottom: 1px solid var(--line); }
   .half.me .stats, .half.me .lands { border-top: 1px solid var(--line); }
-  .field { --ch: min(100%, max(76px, calc((100vw - var(--side) - 6px - 8px * var(--n)) / var(--n) * 1.397))); padding: 16px 10px 8px; gap: 8px; }
-  .card { max-height: 240px; }
+  .field { padding: 16px 10px 8px; gap: 8px; }
+  .card, .field > .group { max-height: 240px; }
   .chip { font-size: 12px; }
 
   /* The hand: bigger cards, overlapping only when they don't fit. */
@@ -379,7 +392,7 @@ button { font: inherit; color: inherit; }
 
 /* A tablet held upright: the portrait layout, with bigger cards. */
 @media (orientation: portrait) and (min-width: 700px) {
-  .card { max-height: 230px; }
+  .card, .field > .group { max-height: 230px; }
   .field { padding: 16px 10px 8px; gap: 8px; }
   .hand { height: 168px; }
   .hand .card { height: 150px; }

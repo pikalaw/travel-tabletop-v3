@@ -10,7 +10,7 @@ import type { GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { stillPassing, type PassAhead } from '../host/controller';
 import { pressIsLong } from './longpress';
-import { battlefieldRow, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Permanent, type Pulse } from './model';
+import { battlefieldRow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Permanent, type Pulse } from './model';
 
 /** What the board highlights, and where taps go. */
 export interface Marks {
@@ -94,16 +94,19 @@ function LandsStrip({ s, p, marks, h }: { s: GameState; p: PlayerId; marks: Mark
   );
 }
 
-function CardTile({ s, perm, marks, rings, h, attackerOf }: {
+function CardTile({ s, perm, marks, rings, h, attackerOf, count = 1 }: {
   s: GameState; perm: Permanent; marks: Marks; rings: ReturnType<typeof targetRings>; h: BoardHandlers; attackerOf?: string;
+  /** A heap: this many identical cards, drawn as this one with "×N"; a tap acts on this one. */
+  count?: number;
 }) {
   const pick = marks.selectable.has(perm.id);
   const pulse = marks.pulse.get(perm.id);
   const cls = ['card', pulse ? `pulse ${pulse.kind}` : '', perm.tapped ? 'tapped' : '', pick ? 'pickable' : '', marks.selected.has(perm.id) ? 'picked' : '',
-    marks.glow.has(perm.id) ? 'glow' : '', marks.paying.has(perm.id) ? 'paying' : ''].filter(Boolean).join(' ');
+    marks.glow.has(perm.id) ? 'glow' : '', marks.paying.has(perm.id) ? 'paying' : '', count > 1 ? 'heap' : ''].filter(Boolean).join(' ');
   return (
     <div class={cls} data-target={perm.id} data-card={perm.id} data-testid={`perm-${perm.name}`} onClick={() => h.onCard(perm.id)}>
       <img src={perm.image} alt={perm.name} draggable={false} />
+      {count > 1 && <span class="heap-count" key={count} data-testid="heap-count">×{count}</span>}
       {perm.sick && !perm.attacking && <span class="sick" title="Summoning sick: it can't attack or tap yet">zZ</span>}
       {perm.attacking && <span class="atk">ATK</span>}
       {perm.blocking && <span class="atk blk">BLK</span>}
@@ -121,32 +124,80 @@ function CardTile({ s, perm, marks, rings, h, attackerOf }: {
   );
 }
 
-/** How much of an attached card shows beside what it's attached to. */
-const ATTACHED_SHARE = 0.34;
+/** Cards past the edges of a scrolled row: how many on each side, and whether one of them can be picked. */
+interface Edges { left: number; right: number; leftPick: boolean; rightPick: boolean }
+const NO_EDGES: Edges = { left: 0, right: 0, leftPick: false, rightPick: false };
 
+/**
+ * Counts the cards (or groups) of a row that are mostly out of view, measured after every render,
+ * on a scroll, and on a resize.
+ */
+function useEdges(ref: { current: HTMLDivElement | null }): Edges {
+  const [edges, setEdges] = useState(NO_EDGES);
+  const measure = useRef<() => void>(() => undefined);
+  measure.current = () => {
+    const el = ref.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const next = { ...NO_EDGES };
+    for (const unit of Array.from(el.children) as HTMLElement[]) {
+      const r = unit.getBoundingClientRect();
+      const pick = !!unit.querySelector('.pickable') || unit.classList.contains('pickable');
+      if (r.left + r.width / 2 < box.left) { next.left++; next.leftPick ||= pick; }
+      else if (r.right - r.width / 2 > box.right) { next.right++; next.rightPick ||= pick; }
+    }
+    setEdges((e) => (e.left === next.left && e.right === next.right && e.leftPick === next.leftPick && e.rightPick === next.rightPick ? e : next));
+  };
+  useLayoutEffect(() => measure.current());
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const again = () => measure.current();
+    el?.addEventListener('scroll', again);
+    el?.addEventListener('load', again, true);
+    window.addEventListener('resize', again);
+    return () => { el?.removeEventListener('scroll', again); el?.removeEventListener('load', again, true); window.removeEventListener('resize', again); };
+  }, []);
+  return edges;
+}
+
+/**
+ * A battlefield row (PRD, "Board layout"): cards keep their size, and a crowded row scrolls
+ * sideways, with a count at each edge of the cards past it, lit when one of them can be picked.
+ */
 function Field({ s, p, marks, rings, h }: { s: GameState; p: PlayerId; marks: Marks; rings: ReturnType<typeof targetRings>; h: BoardHandlers }) {
   const row = battlefieldRow(s, p);
   const names = new Map(row.map((x) => [x.id, x.name]));
+  // A card the board marks on its own (picked, paid with, pulsing, targeted, blocking or blocked) stays out of heaps.
+  const blocked = new Set(marks.blocks.values());
+  const apart = (id: ObjectId) => marks.selected.has(id) || marks.paying.has(id) || marks.pulse.has(id) || rings.has(id) || marks.blocks.has(id) || blocked.has(id);
+  const look = (id: ObjectId) => `${marks.glow.has(id)} ${marks.selectable.has(id)}`;
+  const ref = useRef<HTMLDivElement>(null);
+  const edges = useEdges(ref);
+  const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
-    <div class="field" style={{ '--n': Math.max(row.reduce((n, x) => n + 1 + ATTACHED_SHARE * x.attached.length, 0), 3) }} data-testid={`field-${p}`}>
-      {row.map((perm) => {
-        const a = marks.blocks.get(perm.id);
-        const attackerName = a ? (names.get(a) ?? battlefieldRow(s, other(p)).find((x) => x.id === a)?.name) : undefined;
-        const tile = <CardTile key={perm.id} s={s} perm={perm} marks={marks} rings={rings} h={h} {...(attackerName ? { attackerOf: attackerName } : {})} />;
-        if (!perm.attached.length) return tile;
-        // Its Auras and Equipment sit to its left, a third of each showing, linked to it.
-        return (
-          <div key={perm.id} class="group" data-testid={`group-${perm.name}`}>
-            {perm.attached.map((x) => (
-              <div key={x.id} class={`att-slot ${x.controller}`}>
-                <CardTile s={s} perm={x} marks={marks} rings={rings} h={h} />
-                <span class="link" aria-label={`attached to ${perm.name}`}>🔗</span>
-              </div>
-            ))}
-            {tile}
-          </div>
-        );
-      })}
+    <div class="fieldbox">
+      <div class="field" ref={ref} data-testid={`field-${p}`}>
+        {heaps(s, row, apart, look).map(({ perm, ids }) => {
+          const a = marks.blocks.get(perm.id);
+          const attackerName = a ? (names.get(a) ?? battlefieldRow(s, other(p)).find((x) => x.id === a)?.name) : undefined;
+          const tile = <CardTile key={perm.id} s={s} perm={perm} marks={marks} rings={rings} h={h} count={ids.length} {...(attackerName ? { attackerOf: attackerName } : {})} />;
+          if (!perm.attached.length) return tile;
+          // Its Auras and Equipment sit to its left, a third of each showing, linked to it.
+          return (
+            <div key={perm.id} class="group" data-testid={`group-${perm.name}`}>
+              {perm.attached.map((x) => (
+                <div key={x.id} class={`att-slot ${x.controller}`}>
+                  <CardTile s={s} perm={x} marks={marks} rings={rings} h={h} />
+                  <span class="link" aria-label={`attached to ${perm.name}`}>🔗</span>
+                </div>
+              ))}
+              {tile}
+            </div>
+          );
+        })}
+      </div>
+      {edges.left > 0 && <button class={`edge left ${edges.leftPick ? 'pickable' : ''}`} data-testid={`edge-left-${p}`} onClick={() => scroll(-1)}>‹ +{edges.left}</button>}
+      {edges.right > 0 && <button class={`edge right ${edges.rightPick ? 'pickable' : ''}`} data-testid={`edge-right-${p}`} onClick={() => scroll(1)}>+{edges.right} ›</button>}
     </div>
   );
 }
