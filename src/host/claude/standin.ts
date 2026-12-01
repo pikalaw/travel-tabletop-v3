@@ -30,7 +30,8 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
     cachedChars = total;
     // Like the real cache: what an earlier call cached is read; the rest is new, mostly written to the cache.
     const fresh = Math.ceil((total - read) / 4);
-    const usage = { input_tokens: Math.min(100, fresh), output_tokens: 60, cache_read_input_tokens: Math.ceil(read / 4), cache_creation_input_tokens: Math.max(0, fresh - 100) };
+    const written = Math.max(0, fresh - 100);
+    const usage = { input_tokens: Math.min(100, fresh), output_tokens: 60, cache_read_input_tokens: Math.ceil(read / 4), cache_creation_input_tokens: written, cache_creation: { ephemeral_1h_input_tokens: written } };
     return { content, usage, stopReason: 'tool_use', ms: opts.ms ?? 2500, cost: cost(body.model, usage), attempts: 1 };
   };
 }

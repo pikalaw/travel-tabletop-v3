@@ -158,4 +158,15 @@ export const POSITIONS: Position[] = [
     build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, hand1: { land: 'Mountain', soldier: 'Fire Nation Soldier' } }); return { s: t.s, ids: t.ids }; },
     good: (c, ids) => c.kind === 'play' && c.object === ids.land,
   },
+  {
+    // From Lawrence's first game (docs/claude-mistakes.md): an airbended Koala-Sheep sat in exile for five turns.
+    name: 'recast the airbended card', expect: 'cast the airbended Koala-Sheep from exile for {2}: the two open Plains pay for it', claude: 'p1',
+    build: () => {
+      const t = table({ p1: { sheep: 'Koala-Sheep', a: 'Plains', b: 'Plains', c: 'Plains', d: 'Plains' }, hand1: { reversal: "Airbender's Reversal" } });
+      let s = ok(t.s, { kind: 'cast', object: t.ids.reversal!, modes: [1], targets: [[t.ids.sheep!]] });
+      s = passUntil(s, (x) => !x.zones.stack.length && x.decision?.kind === 'priority' && x.decision.player === 'p1');
+      return { s, ids: { ...t.ids, exiled: s.zones['p1.exile'][0]! } };
+    },
+    good: (c, ids) => c.kind === 'cast' && c.object === ids.exiled,
+  },
 ];

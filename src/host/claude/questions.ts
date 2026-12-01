@@ -6,7 +6,7 @@
  * each additional-cost option is its own option, with the range of X, the target slots, and what
  * the cost takes, so Claude answers an action in one call.
  */
-import { activatedOf, answer, attackCandidates, characteristics, blockCandidates, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions, whyNot } from '../../engine/engine';
+import { activatedOf, answer, attackCandidates, characteristics, blockCandidates, insteadCost, legalActions, proposedSplit, spellOf, targetOptions, triggerTargetOptions, whyNot } from '../../engine/engine';
 import type { Choice, GameState, ObjectId, PlayerId, Target } from '../../engine/types';
 import { combatAhead, type Move } from '../controller';
 import { nextNeed, type Intent } from '../steps';
@@ -156,7 +156,10 @@ function priorityOptions(s: GameState, p: PlayerId): Option[] {
     }
     else if (c.kind === 'play') out.push({ label: `Play ${cardRef(s, c.object)}`, choice: c });
     else if (c.kind === 'cast') {
-      const cost = costText(s.setup.cards[s.objects[c.object]!.card]!.manaCost);
+      // What casting it costs now: a permission's cost in place of the mana cost (airbending's {2}, flashback, free), as the engine charges.
+      const printedCost = costText(s.setup.cards[s.objects[c.object]!.card]!.manaCost);
+      const instead = insteadCost(s, p, c.object);
+      const cost = instead ? `${instead === 'free' ? 'free' : instead}${printedCost ? ` (instead of its mana cost ${printedCost})` : ''}` : printedCost;
       for (const i of branches(s, p, { kind: 'cast', object: c.object, targets: [] })) {
         const choice: Choice = { kind: 'cast', object: c.object, ...(i.modes ? { modes: i.modes } : {}), ...(i.cost !== undefined ? { cost: i.cost } : {}) };
         const o = branchOption(s, p, i, `Cast ${cardRef(s, c.object)}${cost ? ` for ${cost}` : ''}${modeWords(s, c.object, i.modes)}${costWords(s, c.object, i.cost)}`, choice);

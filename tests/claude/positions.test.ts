@@ -20,6 +20,7 @@ const answers: Record<string, { right: (i: Record<string, string>) => Move; wron
   'menace': { right: (i) => ({ kind: 'attack', attackers: [i.rat!] }), wrong: () => ({ kind: 'attack', attackers: [] }) },
   'crack-back': { right: (i) => ({ kind: 'attack', attackers: [i.moose!] }), wrong: (i) => ({ kind: 'attack', attackers: [i.sloth!, i.moose!] }) },
   'land drop': { right: (i) => ({ kind: 'play', object: i.land! }), wrong: () => ({ kind: 'pass' }) },
+  'recast the airbended card': { right: (i) => ({ kind: 'cast', object: i.exiled! }), wrong: () => ({ kind: 'pass' }) },
 };
 
 describe('test positions', () => {

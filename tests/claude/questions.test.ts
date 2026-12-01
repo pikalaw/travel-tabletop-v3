@@ -5,6 +5,8 @@ import { answer } from '../../src/engine/engine';
 import type { Choice, GameState } from '../../src/engine/types';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from '../../src/host/claude/questions';
 import { randomGameStates } from './games';
+import { act } from '../engine-support';
+import { board, lands, passBoth, settle } from '../cards/harness';
 
 /** Whether the engine takes it; an announcement of passing ahead is a pass. */
 const accepted = (s: GameState, c: Choice | Move) => {
@@ -80,4 +82,15 @@ describe('questions for Claude', () => {
     const withTargets = (q as { options: { slots?: { upTo: boolean }[] }[] }).options.findIndex(required) + 1;
     expect(toChoice(q, { option: withTargets })).toMatchObject({ error: expect.stringContaining('targets') });
   }, 120_000);
+
+  it('an option to cast says what it costs now: an airbended card for {2}, not its mana cost', () => {
+    // Lawrence's game, turn 14: an airbended Koala-Sheep was offered "for {2}{W}", so Claude never recast it.
+    const { s, ids } = board({ p1: ['Koala-Sheep', ...lands(4, 'Plains')], hand1: ["Airbender's Reversal"] });
+    const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, modes: [1], targets: [[ids.p1[0]!]] })));
+    const sheep = t.zones['p1.exile'][0]!;
+    const q = ask(t)!;
+    expect(q.kind).toBe('priority');
+    expect(questionText(t, q)).toContain(`Cast Koala-Sheep [${sheep}] for {2} (instead of its mana cost {2}{W})`);
+  });
 });
+

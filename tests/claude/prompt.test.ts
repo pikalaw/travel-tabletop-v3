@@ -69,3 +69,12 @@ describe("Claude's prompt", () => {
     expect(last.content[0]).toMatchObject({ type: 'tool_result' });
   });
 });
+
+describe("the game's cache", () => {
+  it('keeps every breakpoint an hour, system text saved with five minutes included', () => {
+    const c = withTurn({ messages: [] }, 'hello');
+    const body = request('claude-sonnet-5-5', [{ type: 'text', text: 'system', cache_control: { type: 'ephemeral' } }], c);
+    expect(body.system[0]!.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+    expect(body.messages.at(-1)!.content.at(-1)!.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+  });
+});

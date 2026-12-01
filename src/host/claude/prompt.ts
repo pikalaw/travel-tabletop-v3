@@ -24,10 +24,20 @@ import * as v4 from './prompts/v4';
 export const PROMPT = v4;
 import { costText } from './view';
 
+/** A cache breakpoint. */
+export interface CacheControl { type: 'ephemeral'; ttl?: '5m' | '1h' }
+
+/**
+ * A game's breakpoints keep their cache for an hour, not the default five minutes: a person's turn
+ * often runs past five, and every expiry wrote the whole conversation again at full price (about
+ * half the cost of Lawrence's first game). An hour's write costs 2x the input price, not 1.25x.
+ */
+export const GAME_CACHE: CacheControl = { type: 'ephemeral', ttl: '1h' };
+
 export type Block =
-  | { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
-  | { type: 'tool_use'; id: string; name: string; input: unknown; cache_control?: { type: 'ephemeral' } }
-  | { type: 'tool_result'; tool_use_id: string; content: string; cache_control?: { type: 'ephemeral' } };
+  | { type: 'text'; text: string; cache_control?: CacheControl }
+  | { type: 'tool_use'; id: string; name: string; input: unknown; cache_control?: CacheControl }
+  | { type: 'tool_result'; tool_use_id: string; content: string; cache_control?: CacheControl };
 
 export interface Message { role: 'user' | 'assistant'; content: Block[] }
 
@@ -93,7 +103,7 @@ export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prom
     prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION,
     `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`,
   ].join('\n\n');
-  return [{ type: 'text', text, cache_control: { type: 'ephemeral' } }];
+  return [{ type: 'text', text, cache_control: GAME_CACHE }];
 }
 
 /** The text of one turn's message: what happened, any chat, the board, the question. */
@@ -126,8 +136,11 @@ export const withReply = (c: Conversation, content: Block[]): Conversation => ({
 export function request(model: string, systemBlocks: Block[], c: Conversation, maxTokens = 1024) {
   const messages = c.messages.map((m, i) => {
     if (i !== c.messages.length - 1) return m;
-    const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: { type: 'ephemeral' as const } } : b));
+    const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: GAME_CACHE } : b));
     return { ...m, content };
   });
-  return { model, max_tokens: maxTokens, system: systemBlocks, tools: TOOLS, tool_choice: { type: 'auto' as const }, messages };
+  // Every breakpoint the same hour: a longer one may not follow a shorter one, and seats saved before
+  // the hour carry five-minute system text.
+  const system = systemBlocks.map((b) => (b.cache_control ? { ...b, cache_control: GAME_CACHE } : b));
+  return { model, max_tokens: maxTokens, system, tools: TOOLS, tool_choice: { type: 'auto' as const }, messages };
 }

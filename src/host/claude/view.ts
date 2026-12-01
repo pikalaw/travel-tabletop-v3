@@ -41,7 +41,8 @@ export function cardRef(s: GameState, id: ObjectId): string {
 /** A target in words: a card, or "you" / the other player's name. */
 export function targetRef(s: GameState, me: PlayerId, t: Target): string {
   if (t === 'p1' || t === 'p2') return t === me ? 'you' : name(s, t);
-  return cardRef(s, t);
+  // A card that left play is a new object (400.7): the target is gone, and the spell will do nothing to it.
+  return s.objects[t] ? cardRef(s, t) : `a card that has left play [${t}], no longer a legal target`;
 }
 
 /** One permanent: name and id, then what a player sees on the table. */
@@ -111,9 +112,9 @@ function stack(s: GameState, me: PlayerId): string[] {
   return ['Stack (top first):', ...ids.map((id) => {
     const o = s.objects[id]!;
     const who = o.controller === me ? 'yours' : name(s, o.controller);
-    const what = o.ability ? `${o.ability.sourceName}'s ${o.ability.kind} ability: ${o.ability.def.text}` : cardRef(s, id);
+    const what = o.ability ? `${o.ability.sourceName}'s ${o.ability.kind} ability: ${o.ability.def.text} [${id}]` : cardRef(s, id);
     const targets = (o.targets ?? []).flat();
-    return `  ${what} [${id}] (${who})${targets.length ? ` targeting ${targets.map((t) => targetRef(s, me, t)).join(', ')}` : ''}`;
+    return `  ${what} (${who})${targets.length ? ` targeting ${targets.map((t) => targetRef(s, me, t)).join(', ')}` : ''}`;
   })];
 }
 

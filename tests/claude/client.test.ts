@@ -62,6 +62,13 @@ describe('the API client', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("prices an hour's cache writes at 2x input and five minutes' at 1.25x, from the usage breakdown", () => {
+    const m = 'claude-sonnet-5-5'; // $2 in, $10 out, $2.50 and $4 a million written, $0.10 read
+    expect(cost(m, { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 1e6, cache_creation: { ephemeral_1h_input_tokens: 1e6 } })).toBeCloseTo(4);
+    expect(cost(m, { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 1e6 })).toBeCloseTo(2.5); // no breakdown: five minutes
+    expect(cost(m, { input_tokens: 1e6, output_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 3e6, cache_creation: { ephemeral_5m_input_tokens: 1e6, ephemeral_1h_input_tokens: 2e6 } })).toBeCloseTo(2 + 10 + 0.1 + 2.5 + 8);
+  });
+
   it('refuses to price a model it has no price for', () => {
     expect(() => cost('claude-unknown', { input_tokens: 1, output_tokens: 1 })).toThrow(/No price/);
   });

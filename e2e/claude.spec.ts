@@ -118,8 +118,9 @@ test("Claude's limit, memory and record: its turn pauses at the limit, a reload 
   await page.reload();
   await expect(failure).toContainText('past its');
   await page.getByTestId('claude-retry').click();
-  await expect(failure).toHaveCount(0);
+  // Allowing more raises the game's limit by that much: Claude goes on (or, past the raised limit too, pauses at it).
   await expect.poll(async () => page.evaluate(() => (JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { allowed: number }).allowed)).toBeCloseTo(0.01);
+  await expect.poll(async () => page.evaluate(() => document.querySelector('[data-testid=claude-failure]')?.textContent ?? '')).not.toContain('$0.01 limit');
   expect(errors).toEqual([]);
 });
 

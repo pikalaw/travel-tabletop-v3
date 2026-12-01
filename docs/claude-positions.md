@@ -10,3 +10,4 @@ Runs of `scripts/measure-claude.ts --positions` (v3.5 M1 task 7 onwards): small 
 | 2026-11-30T19-44-07-v2-sonnet-5-5-positions | claude-sonnet-5-5 | teacher | 24/24 | none |
 | 2026-11-30T21-05-32-v3-sonnet-5-5-positions | claude-sonnet-5-5 | teacher | 39/39 | none |
 | 2026-11-30T21-07-44-v3-sonnet-5-5-positions | claude-sonnet-5-5 | teacher | 5/5 | none |
+| 2026-12-01T14-51-57-v4-sonnet-5-5-positions | claude-sonnet-5-5 | teacher | 3/3 | none |
