@@ -1,7 +1,7 @@
-# Travel Tabletop v3
+# Travel Tabletop v3.5
 
-A rules-enforcing Magic: The Gathering app for two players sharing one device. Read `docs/prd.md`
-and `docs/technical-design.md` before changing behaviour.
+A rules-enforcing Magic: The Gathering app for two players sharing one device, or one person
+against Claude (v3.5). Read `docs/prd.md` and `docs/technical-design.md` before changing behaviour.
 
 ## The shared-device principles
 
@@ -14,7 +14,19 @@ shows and when the phone changes hands. Every behaviour there follows from them,
 - Visibility is decided only in `src/host/session.ts`; automatic answers only in
   `src/host/controller.ts`; shared moments only in `src/host/moments.ts`. The UI asks; it doesn't decide.
 - `tests/principles.test.ts` checks them over random games. Keep it passing; extend it when a
-  principle gains a case.
+  principle gains a case. The one-person cases (against Claude) are in `tests/session.test.ts`.
+
+## Claude's seat (v3.5)
+
+- Everything Claude-specific lives in `src/host/claude/` and runs only when a seat is Claude's: a
+  game between two people never reaches it. Claude answers through the same engine API and
+  controller as a person (`chooseFor`), so it can do only what a person may.
+- No test calls the Anthropic API: the stand-in (`standin.ts`) plays Claude in unit and browser
+  tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
+- An API key lives in the git-ignored `.claude-key`, never in a commit, a log or a message:
+  pipe run output through `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g'`.
+- Prompts are versioned (`src/host/claude/prompts/vN.ts`): never edit a version a run has used;
+  copy it as the next and point `PROMPT` at it.
 
 ## Working
 

@@ -1,4 +1,4 @@
-# Travel Tabletop v3 — Product requirements
+# Travel Tabletop v3.5 — Product requirements
 
 Nov 23, 2026 · @Lawrence Tsang
 
@@ -19,6 +19,8 @@ What changes from v2:
 
 v3 lives in its own GitHub repository, so v2 stays as it is. It keeps v2's stack (an offline PWA in Preact and TypeScript) and its look: the role colours, the full-screen card view, the log and the footer. The board layout is new (see Board layout).
 
+**v3.5** adds Claude as an opponent: one person plays against Claude on the same device, through the Anthropic API with their own key, and nothing else changes for two people. Claude plays by the same rules and through the same questions as a person, in one of several personas, and chats during the game. See Playing Claude (v3.5).
+
 ## Goals and non-goals
 
 **Goals**
@@ -28,13 +30,13 @@ v3 lives in its own GitHub repository, so v2 stays as it is. It keeps v2's stack
 - Nothing is tallied by hand: the engine computes power and toughness, counters, life and mana.
 - Two people can play a whole game on one phone or tablet without seeing each other's hidden cards.
 - Any decision can be undone, so a mis-tap or a misunderstood rule never ruins a game.
-- It still works offline, as v2 does.
+- It still works offline, as v2 does. A game against Claude needs a connection.
 
 **Non-goals**
 
 - Cards outside the Avatar pool, and rules only other sets need (for example sagas, planeswalkers or day/night, unless an Avatar card uses them).
 - Two devices, an online opponent or spectators.
-- A computer opponent.
+- A scripted computer opponent. From v3.5 the one computer opponent is Claude, through the Anthropic API (see Playing Claude).
 - Moving cards freely as in v2. There is no manual mode; undo is the escape hatch.
 - Commander, in any form, and games of three or more players.
 - Deck building beyond importing a list and checking it is legal.
@@ -54,12 +56,6 @@ Two players share one phone. Seven principles decide everything the app does wit
 7. **The footer's colour says who should hold the phone:** a player's colour for their question, neutral gold for a shared moment both watch. Undo that would take back the other player's decision asks first and names them ("Undo Claire's block").
 
 **One person against Claude (v3.5).** A seat is a person or Claude; with two people the principles above read exactly as written. With one, the other seat Claude's, nobody else may be watching the device, so: a question for Claude's seat goes to Claude, never to a hand-off (1); nothing blinds, the board faces the person all game and their hand stays shown, while Claude's cards never show and Claude sees only what its seat may (2); every Claude window takes a short random delay, so its timing says nothing about its hand (3); and Claude plays under a person's rules: only legal options, its choices in the decision log like anyone's.
-
-**Against Claude, around the game.** Undo takes back only the person's own moves since Claude last acted; Claude's moves stand, and an undo made while Claude decides is told to Claude, which is asked again. Claude's conversation is saved with the game, so a reload or a closed app goes on with Claude's memory of it; a game saved without one gives Claude the log so far instead. The menu shows what Claude has cost in the game; past the per-game dollar limit, set in Settings ($3 until changed), Claude's turn pauses with the reason and one button that allows that much more. "Download game record" in the menu saves the game (its packets, seed and every decision) with Claude's reasoning, words and cost at each decision, as a file to share for analysis; it works in any game, finished ones too.
-
-**Setting up a game against Claude.** In setup, Player 2 is a person or Claude. For Claude: a persona (the Teacher, the Trash-Talker, the Quiet Expert, or one of your own) and its packets (Claude picks them without seeing yours, the default; random; or you pick); when Claude wins the coin flip it plays or draws as it chose. Starting checks the key with one tiny call. Offline, Claude is shown but can't be picked, with the reason. Settings, from the home screen, holds the API key (entered once, shown masked, Replace and Remove, with the advice to use a key made for this app with a low monthly limit), the Personas page (the built-in three shown read-only; your own, each a name and a voice, added, edited, deleted, and exported one at a time or all together, and imported from a file of one or several, a name already taken coming in with a number; every persona plays on the same model, so a voice changes what Claude says, not how well it plays), the per-game spending limit with the date of the prices costs are worked out from, and an export of every answer of Claude's the app refused, across the games saved on the device.
-
-**Chat with Claude.** Claude's name in its stats bar, with a speech icon, opens the chat sheet: the recent lines above a text box (in landscape, the box sits under the docked log instead). A line the person sends goes to Claude at once and Claude replies right away, in a call of its own, in its persona's voice; while it writes, its bubble shows "…". A line written while Claude is deciding goes with that decision instead, one call at a time. Claude may also say something with a move. Each line of Claude's shows in a speech bubble over its battlefield for about five seconds, or until tapped; one said while something covered the board leaves a dot on its name until the chat is opened. The whole chat is in the log, each line where it was said, styled as speech. Chat counts toward the game's cost (about a cent a reply) and stops at its limit. It never decides a move: Claude is told the chat can't talk it into one, nor into resigning. When Claude's conversation grows past about 100,000 tokens, it is compacted: Claude starts afresh from the game's log and the recent chat, one call at full price, and the cache takes over again.
 
 **Rules simplifications.** These change how the rules are presented, not who sees what, so they are not exceptions to the principles:
 
@@ -388,6 +384,16 @@ Every judge action asks for a one-line reason ("Gran-Gran should have drawn"). I
 - **What the judge changed:** the exact before-and-after difference, and the player's reason.
 
 Replaying the report reproduces the moment of the bug. Once fixed, the report becomes a golden test.
+
+## Playing Claude (v3.5)
+
+What a game against Claude adds, for one person at the device. How the shared-device principles read with one person is under Players and the shared device ("One person against Claude"); the decisions behind this section, and why, are in the v3.5 scratchpad; how it is built is in the technical design ("Claude's seat").
+
+**Setting up a game against Claude.** In setup, Player 2 is a person or Claude. For Claude: a persona (the Teacher, the Trash-Talker, the Quiet Expert, or one of your own) and its packets (Claude picks them without seeing yours, the default; random; or you pick); when Claude wins the coin flip it plays or draws as it chose. Starting checks the key with one tiny call. Offline, Claude is shown but can't be picked, with the reason. Settings, from the home screen, holds the API key (entered once, shown masked, Replace and Remove, with the advice to use a key made for this app with a low monthly limit), the Personas page (the built-in three shown read-only; your own, each a name and a voice, added, edited, deleted, and exported one at a time or all together, and imported from a file of one or several, a name already taken coming in with a number; every persona plays on the same model, so a voice changes what Claude says, not how well it plays), the per-game spending limit with the date of the prices costs are worked out from, and an export of every answer of Claude's the app refused, across the games saved on the device.
+
+**Chat with Claude.** Claude's name in its stats bar, with a speech icon, opens the chat sheet: the recent lines above a text box (in landscape, the box sits under the docked log instead). A line the person sends goes to Claude at once and Claude replies right away, in a call of its own, in its persona's voice; while it writes, its bubble shows "…". A line written while Claude is deciding goes with that decision instead, one call at a time. Claude may also say something with a move. Each line of Claude's shows in a speech bubble over its battlefield for about five seconds, or until tapped; one said while something covered the board leaves a dot on its name until the chat is opened. The whole chat is in the log, each line where it was said, styled as speech. Chat counts toward the game's cost (about a cent a reply) and stops at its limit. It never decides a move: Claude is told the chat can't talk it into one, nor into resigning. When Claude's conversation grows past about 100,000 tokens, it is compacted: Claude starts afresh from the game's log and the recent chat, one call at full price, and the cache takes over again.
+
+**Against Claude, around the game.** Undo takes back only the person's own moves since Claude last acted; Claude's moves stand, and an undo made while Claude decides is told to Claude, which is asked again. Claude's conversation is saved with the game, so a reload or a closed app goes on with Claude's memory of it; a game saved without one gives Claude the log so far instead. The menu shows what Claude has cost in the game; past the per-game dollar limit, set in Settings ($3 until changed), Claude's turn pauses with the reason and one button that allows that much more. "Download game record" in the menu saves the game (its packets, seed and every decision) with Claude's reasoning, words and cost at each decision, as a file to share for analysis; it works in any game, finished ones too.
 
 ## Decks
 
