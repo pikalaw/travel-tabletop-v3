@@ -477,3 +477,6 @@ button { font: inherit; color: inherit; }
 .log-with-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .log-with-chat > .log-panel { flex: 1; min-height: 0; }
 .log-with-chat > .chat-box { padding: 6px 8px; border-top: 1px solid var(--line); }
+
+/* Momo on the home screen: a round crop of his card's art, between the game lists. */
+.momo { width: 72px; height: 72px; margin: 14px auto; border-radius: 50%; background-size: 232% auto; background-position: 67% 15%; box-shadow: 0 0 0 2px var(--line); }

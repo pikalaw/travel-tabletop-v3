@@ -19,8 +19,8 @@ export default defineConfig({
       injectRegister: false,
       injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png}', 'cards/*.jpg'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 },
       manifest: {
-        name: 'Travel Tabletop v3.5',
-        short_name: 'Tabletop v3.5',
+        name: 'Travel Tabletop',
+        short_name: 'Tabletop',
         description: 'A rules-enforcing Magic: The Gathering game for two players on one device. Works offline.',
         start_url: './',
         scope: './',

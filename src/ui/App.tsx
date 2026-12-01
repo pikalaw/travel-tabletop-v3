@@ -96,7 +96,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
   const canStart = canStartGame();
   return (
     <main class="home">
-      <h1>Travel Tabletop v3.5</h1>
+      <h1>Travel Tabletop</h1>
       <p>A rules-enforcing Magic: The Gathering game for two players on one device, or one against Claude, with the Avatar card pool.</p>
       {missing && <p class="note" data-testid="missing-game">That game isn't saved on this device.</p>}
       <div class="home-actions">

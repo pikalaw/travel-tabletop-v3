@@ -4,6 +4,11 @@
  */
 import { useState } from 'preact/hooks';
 import { deleteGames, FINISHED_KEEP, type GameEntry } from './saved';
+import { pool } from '../cards/pool';
+import { cardImage } from './model';
+
+/** Momo, from his card's art, between the games in progress and the finished ones (PRD, "Home screen"). */
+const MOMO = cardImage(Object.keys(pool.cards).find((id) => pool.cards[id]!.name === 'Momo, Friendly Flier') ?? '');
 
 const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 
@@ -43,6 +48,7 @@ export function Games({ games, onOpen, onChange }: { games: GameEntry[]; onOpen:
           <ul class="game-list" data-testid="ongoing">{playing.map((g) => row(g, 'Resume', `turn ${g.turn}`))}</ul>
         </section>
       )}
+      <div class="momo" role="img" aria-label="Momo" style={{ backgroundImage: `url(${MOMO})` }} data-testid="momo" />
       {finished.length > 0 && (
         <section>
           <div class="section-head">

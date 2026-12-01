@@ -6,8 +6,12 @@ test('the home screen loads with its version and no errors', async ({ page }) =>
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Travel Tabletop v3.5' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Travel Tabletop' })).toBeVisible();
   await expect(page.locator('.version')).toHaveText(/^v\d+\.\d+\.\d+ · \w+$/);
+  // Momo shows always, even with no games, from his card's art.
+  await expect(page.getByTestId('momo')).toBeVisible();
+  expect(await page.getByTestId('momo').evaluate((e) => getComputedStyle(e).backgroundImage)).toMatch(/cards\/6e460810.*\.jpg/);
+  await page.screenshot({ path: 'test-results/home-momo.png' });
   expect(errors).toEqual([]);
 });
 
