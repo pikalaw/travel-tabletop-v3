@@ -123,7 +123,7 @@ test("Claude's limit, memory and record: its turn pauses at the limit, a reload 
   expect(errors).toEqual([]);
 });
 
-test('settings: a persona of your own shows in setup; offline, Claude is shown but disabled', async ({ page, context }) => {
+test('personas: add, export, import and delete your own; the built-in ones are read-only; yours show in setup; offline, Claude is disabled', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./');
@@ -131,11 +131,28 @@ test('settings: a persona of your own shows in setup; offline, Claude is shown b
   await page.getByTestId('settings-button').click();
   await expect(page.getByTestId('prices')).toContainText('per million tokens');
   await expect(page.getByTestId('export-refusals')).toHaveText('Export (0)');
+  await page.getByTestId('open-personas').click();
+  // The built-in ones show their text, with nothing to change.
+  await expect(page.getByTestId('builtin-teacher').locator('button')).toHaveText(['Show']);
+  await expect(page.getByTestId('persona-export-all')).toBeDisabled();
   await page.getByTestId('persona-add').click();
   await page.getByTestId('persona-name').fill('The Grumpy Uncle');
   await page.getByTestId('persona-text').fill('You are a grumpy uncle who hates losing.');
   await page.getByTestId('persona-save').click();
-  await expect(page.getByTestId('persona-edit-The Grumpy Uncle')).toBeVisible();
+  await expect(page.getByTestId('own-The Grumpy Uncle')).toBeVisible();
+  // Export one, then import it back: it comes in as a copy, never over the original.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('persona-export').click()]);
+  const path = await download.path();
+  await page.getByTestId('persona-file').setInputFiles(path);
+  await expect(page.getByTestId('persona-note')).toHaveText('Imported The Grumpy Uncle (2).');
+  await expect(page.getByTestId('own-The Grumpy Uncle (2)')).toBeVisible();
+  await page.getByTestId('persona-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"x":1}') });
+  await expect(page.getByTestId('persona-note')).toContainText('No personas');
+  // Delete asks first.
+  await page.getByTestId('own-The Grumpy Uncle (2)').getByTestId('persona-delete').click();
+  await page.getByTestId('persona-delete-yes').click();
+  await expect(page.getByTestId('own-The Grumpy Uncle (2)')).toHaveCount(0);
+  await page.getByTestId('personas-back').click();
   await page.getByTestId('settings-back').click();
   await page.getByTestId('new-game').click();
   await page.getByTestId('tab-p2').click();

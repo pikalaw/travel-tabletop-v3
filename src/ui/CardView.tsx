@@ -7,7 +7,35 @@ import { pool } from '../cards/pool';
 import { activatedOf, characteristics, whyNot } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, nameOf, ptBreakdown, restrictionWords } from './model';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useSwipe } from './swipe';
+
+/**
+ * Held upright, the picture stays at the top and gives way to the text (as in v2): scrolling the text
+ * up shrinks the picture, down to a third of the view, before the text passes under it; scrolling
+ * back regrows it. The picture keeps its place in the flow (height + gap = its full size), so the
+ * text follows the finger one to one; the scroll position is only read, so a fling keeps its momentum.
+ */
+function useShrinkingPicture() {
+  const ref = useRef<HTMLDivElement>(null);
+  const fit = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (!matchMedia('(orientation: portrait)').matches) { for (const v of ['--pic-h', '--pic-gap', '--text-min']) el.style.removeProperty(v); return; }
+    const full = Math.min(innerWidth * 0.72, 320) * 88 / 63, least = Math.min(full, el.clientHeight / 3);
+    const h = Math.max(least, full - el.scrollTop);
+    el.style.setProperty('--pic-h', `${h}px`);
+    el.style.setProperty('--pic-gap', `${full - h}px`);
+    // Short text still scrolls far enough to shrink the picture all the way: the text gets the room it frees.
+    el.style.setProperty('--text-min', `${el.clientHeight - least - 40}px`);
+  };
+  useLayoutEffect(() => {
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, []);
+  return { ref, onScroll: fit };
+}
 
 export type CardAction = { kind: 'cast' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
@@ -27,6 +55,7 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
     down: onClose,
     side: (step) => { const i = siblings.indexOf(id); const next = siblings[i + step]; if (i >= 0 && next) onNavigate(next); },
   });
+  const picture = useShrinkingPicture();
   if (!o) return null;
   const card = pool.cards[o.card];
   const printed = s.setup.cards[o.card]!;
@@ -56,8 +85,8 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
   );
   return (
     <div class="sheet full" data-testid="card-view" onClick={onClose}>
-      <div class="full-inner" onClick={(e) => e.stopPropagation()}>
-        <img class="full-img" src={imageOf(s, id)} alt={c.name} draggable={false} data-testid="full-img" {...swipe} />
+      <div class="full-inner" ref={picture.ref} onScroll={picture.onScroll} onClick={(e) => e.stopPropagation()}>
+        <div class="full-pic"><img class="full-img" src={imageOf(s, id)} alt={c.name} draggable={false} data-testid="full-img" {...swipe} /></div>
         {group.length > 1 && (
           <div class="thumbs" data-testid="thumbs">
             {group.map((g, i) => (

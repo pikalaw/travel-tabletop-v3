@@ -117,3 +117,27 @@ test('a long press on any card opens its full view; the menu opens the log and i
   await page.getByTestId('close-log').tap();
   await expect(page.getByTestId('log')).toHaveCount(0);
 });
+
+test('the full view: the picture stays put while a finger swipes it; upright, scrolling the text up shrinks the picture, which stays on top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toLawrencesTurn(page);
+  await longPress(page, page.locator('.hand .card').first());
+  const img = page.getByTestId('full-img');
+  const before = (await img.boundingBox())!;
+  // Mid-swipe, the picture hasn't moved.
+  const cdp = await page.context().newCDPSession(page);
+  const x = before.x + before.width / 2, y = before.y + before.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 40, y }] });
+  await page.waitForTimeout(50);
+  expect((await img.boundingBox())!.x).toBeCloseTo(before.x, 0);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // Scrolling the text up takes room from the picture, which stays at the top.
+  await page.locator('.full-inner').evaluate((el) => { el.scrollTop = 200; el.dispatchEvent(new Event('scroll')); });
+  await page.screenshot({ path: 'test-results/full-view-scrolled.png' });
+  const after = (await img.boundingBox())!;
+  expect(after.height).toBeLessThan(before.height - 100);
+  expect(after.y).toBeLessThanOrEqual(before.y + 1);
+  await page.locator('.full-inner').evaluate((el) => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
+  expect((await img.boundingBox())!.height).toBeCloseTo(before.height, 0);
+});

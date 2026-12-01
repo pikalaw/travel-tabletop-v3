@@ -9,7 +9,7 @@ test('after one visit the app works offline: reload, start a game, card images l
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  expect(await page.evaluate(async () => (await (await fetch('manifest.webmanifest')).json()).name)).toBe('Travel Tabletop v3');
+  expect(await page.evaluate(async () => (await (await fetch('manifest.webmanifest')).json()).name)).toBe('Travel Tabletop v3.5');
 
   await context.setOffline(true);
   await page.reload();

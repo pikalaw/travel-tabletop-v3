@@ -44,3 +44,30 @@ export const allPersonas = (storage: Pick<Storage, 'getItem'>): Persona[] => [..
 /** A persona by id, built-in or the person's own (with storage); the first built-in one if it's gone. */
 export const persona = (id: string, storage?: Pick<Storage, 'getItem'>): Persona =>
   (storage ? allPersonas(storage) : PERSONAS).find((p) => p.id === id) ?? PERSONAS[0]!;
+
+/** A personas file (M5): what Export writes and Import reads, for one persona or several. */
+export interface PersonasFile { personas: { name: string; text: string }[] }
+
+export const personasFile = (list: Persona[]): PersonasFile => ({ personas: list.map(({ name, text }) => ({ name, text })) });
+
+/**
+ * Adds the personas in an imported file to the person's own: each gets a fresh id, and a name
+ * already taken (by a built-in persona or one of theirs) gets a number, so nothing is overwritten.
+ * Reads a personas file, a bare list, or a single persona. Returns what was added, or why not.
+ */
+export function importPersonas(own: Persona[], json: string, newId: () => string): { list: Persona[]; added: Persona[] } | { error: string } {
+  let data: unknown;
+  try { data = JSON.parse(json); } catch { return { error: "That file isn't a personas file: it isn't JSON." }; }
+  const raw = Array.isArray(data) ? data : data && typeof data === 'object' && 'personas' in data ? (data as PersonasFile).personas : [data];
+  const valid = (Array.isArray(raw) ? raw : []).filter((p): p is { name: string; text: string } => !!p && typeof p === 'object' && typeof (p as { name?: unknown }).name === 'string' && typeof (p as { text?: unknown }).text === 'string' && !!(p as { name: string }).name.trim() && !!(p as { text: string }).text.trim());
+  if (!valid.length) return { error: 'No personas found in that file: each needs a name and a text.' };
+  const taken = new Set([...PERSONAS, ...own].map((p) => p.name));
+  const added = valid.map((p) => {
+    const base = p.name.trim();
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
+    taken.add(name);
+    return { id: newId(), name, text: p.text.trim(), model: MODEL };
+  });
+  return { list: [...own, ...added], added };
+}
