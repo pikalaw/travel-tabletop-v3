@@ -34,6 +34,9 @@ shows and when the phone changes hands. Every behaviour there follows from them,
 - Clean, simple code. No relative names ("new", "old", "legacy") in permanent names.
 - The gate before every commit: `npm run typecheck`, `npm run lint`, `npx vitest run`,
   `npx playwright test`. Pushing to main deploys (the "Check and deploy" workflow).
+- Versions: `package.json`'s `version` is the release, MAJOR.MINOR.PATCH (fixes bump PATCH,
+  features MINOR), shown on the home screen beside the commit. A release is a version bump pushed
+  to main; the workflow tags the first passing build of it (`v3.5.0`), so tags come only from it.
 - The PRD and technical design live in Claude Docs; `docs/*.md` are copies. Edit the doc, export it
   as markdown, run `python3 scripts/pad-tables.py <export> <out>`, and bring over only the changed
   sections (the export loses pictures and embeds, and escapes some characters).

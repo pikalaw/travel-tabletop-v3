@@ -1,7 +1,9 @@
 name: Check and deploy
 
 # Every push and pull request runs every check. A push to main that passes them all is
-# published to GitHub Pages (Settings → Pages → Source must be "GitHub Actions").
+# published to GitHub Pages (Settings → Pages → Source must be "GitHub Actions"), and tagged
+# with its release version (`v` + package.json's version) if that version has no tag yet: a
+# release is a version bump pushed to main, and its tag marks the first build of it that passed.
 on:
   push:
     branches: [main]
@@ -56,3 +58,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  tag:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag the release version, once
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null; then
+            echo "$version is already tagged"
+          else
+            git tag "$version" "$GITHUB_SHA"
+            git push origin "$version"
+            echo "Tagged $GITHUB_SHA as $version"
+          fi
