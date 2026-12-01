@@ -9,6 +9,7 @@ import type { GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
+import type { Seat } from '../host/claude/seat';
 import { BUILD_ID } from '../version';
 
 export interface GameSpec {
@@ -50,6 +51,7 @@ interface Saved { build: string; spec: GameSpec; choices: LoggedChoice[]; ahead?
 const LEGACY_KEY = 'tt3.game';
 const INDEX_KEY = 'tt3.games';
 const gameKey = (id: string) => `tt3.game.${id}`;
+const claudeKey = (id: string) => `tt3.game.${id}.claude`;
 const SETUP_KEY = 'tt3.setup';
 
 function readIndex(): GameEntry[] {
@@ -79,7 +81,7 @@ export const listGames = (): GameEntry[] => readIndex().sort((a, b) => b.updated
 export const canStartGame = () => listGames().filter((g) => !g.result).length < ONGOING_MAX;
 
 export function deleteGames(ids: string[]): void {
-  try { for (const id of ids) localStorage.removeItem(gameKey(id)); } catch { /* nothing to remove */ }
+  try { for (const id of ids) { localStorage.removeItem(gameKey(id)); localStorage.removeItem(claudeKey(id)); } } catch { /* nothing to remove */ }
   writeIndex(readIndex().filter((g) => !ids.includes(g.id)));
 }
 
@@ -143,4 +145,50 @@ export function setGameInUrl(id: string | null): void {
   const base = location.pathname + location.search;
   if (id && gameInUrl() !== id) history.pushState(null, '', `${base}#game=${id}`);
   else if (!id && gameInUrl()) history.pushState(null, '', base);
+}
+
+/**
+ * Claude's side of a game (D19, D25): its seats (conversation, decision records) and the dollars the
+ * person allowed past the per-game limit. Kept beside the game, under its own key, and deleted with it.
+ */
+export interface ClaudeSave { seats: Partial<Record<PlayerId, Seat>>; allowed: number }
+
+export function saveClaude(id: string, c: ClaudeSave): void {
+  try { localStorage.setItem(claudeKey(id), JSON.stringify(c)); } catch {
+    // Storage full: keep the conversation, drop what only the records need (the boards and token counts).
+    const lean = Object.fromEntries(Object.entries(c.seats).map(([p, seat]) => [p, { ...seat, records: seat.records.map(({ board: _b, usage: _u, ...r }) => r) }]));
+    try { localStorage.setItem(claudeKey(id), JSON.stringify({ ...c, seats: lean })); } catch { /* the game goes on; a reload rebuilds Claude's side from the log */ }
+  }
+}
+
+/** Claude's side of a game, or null when there is none saved (a reload then rebuilds it from the game's log). */
+export function loadClaude(id: string): ClaudeSave | null {
+  try {
+    const raw = localStorage.getItem(claudeKey(id));
+    return raw ? (JSON.parse(raw) as ClaudeSave) : null;
+  } catch { return null; }
+}
+
+/**
+ * A game's record, to hand to Claude Code for analysis (v3.5 M4 task 8, feeding M3's mistakes log):
+ * the game as saved (packets, seed, every decision, so any position can be replayed) and Claude's
+ * side, with its reasoning, cost and words at each decision. Shared as a file where the device can
+ * (iOS: Save to Files, AirDrop), else downloaded.
+ */
+export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
+  const last = x.game.states[x.game.states.length - 1]!;
+  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), ...(claude ? { claude } : {}) };
+  const name = `${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`;
+  const file = new File([JSON.stringify(record)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return; // the person closed the share sheet
+  }
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

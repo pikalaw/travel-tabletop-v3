@@ -51,6 +51,7 @@ const TURN: Phase[] = [
 export function TurnHelp() {
   return (
     <div class="help" data-testid="turn-help">
+      <h3>How a turn works</h3>
       <p>A turn has five phases; three are split into steps. If no creature attacks, the blockers and damage steps are skipped.</p>
       {TURN.map((phase, i) => (
         <section key={phase.name}>
@@ -71,6 +72,21 @@ export function TurnHelp() {
   );
 }
 
+/** Playing against Claude (v3.5): what's different with one person at the device. */
+export function ClaudeHelp() {
+  return (
+    <div class="help" data-testid="claude-help">
+      <h3>Playing Claude</h3>
+      <p>Choose Claude for Player 2 in setup, with a persona: the Teacher, the Trash-Talker or the Quiet Expert. Claude plays through the Anthropic API with your key, which you add once in Settings on the home screen. Use a key made for this app, in a Claude Console workspace with a low monthly limit.</p>
+      <p>With one person at the device nothing is ever blinded: the board faces you all game and your hand stays shown. Claude sees only what its seat may: never your hand, never its library.</p>
+      <p>While Claude decides, the footer says "Claude is thinking…". Every one of its decisions takes at least a second or two, even an obvious one, so how quickly it answers says nothing about its hand. Its moves play back like anyone's.</p>
+      <p>Undo takes back only your own moves since Claude last acted; Claude's moves stand. If you undo while Claude is thinking, Claude is told and asked again.</p>
+      <p>The menu shows what Claude has cost in this game. Past the per-game limit (set in Settings) its turn pauses, and one tap allows more. If Claude can't be reached or your key is refused, the footer says so plainly, with Retry.</p>
+      <p>A reload or a closed app picks up where you left off, Claude's memory of the game included. "Download game record" in the menu saves the game with Claude's reasoning at each decision, to share for analysis.</p>
+    </div>
+  );
+}
+
 export function HelpSheet({ onClose }: { onClose: () => void }) {
-  return <Sheet title="How a turn works" onClose={onClose}><TurnHelp /></Sheet>;
+  return <Sheet title="Help" onClose={onClose}><TurnHelp /><ClaudeHelp /></Sheet>;
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { current, newGame } from '../../src/host/controller';
 import { chooseFor, startSession } from '../../src/host/session';
-import { driver, MASK_MS } from '../../src/host/claude/driver';
+import { driver, MASK_MS, spent } from '../../src/host/claude/driver';
 import { standIn } from '../../src/host/claude/standin';
 import type { Brain } from '../../src/host/claude/seat';
 import { deck, setup } from '../engine-support';
@@ -37,4 +37,26 @@ describe("Claude's driver", () => {
     await Promise.all([a, b]);
     expect(order).toEqual(['start', 'end', 'start', 'end']);
   });
+
+  it('goes on with saved seats, adds up their cost, and tells Claude when an undo overtook its answer', async () => {
+    const brain: Brain = async (body) => standIn({ seed: 1, ms: 0 })(body);
+    const fast = { personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined };
+    const first = driver({ brain, ...fast });
+    const x = vsClaude();
+    await first.answer(x, 'p1');
+    const seat = first.seats.p1!;
+    expect(seat.records).toHaveLength(1);
+    expect(spent(first.seats)).toBeGreaterThan(0);
+    // A reload: the seats come back from storage as plain data, and the driver goes on with them.
+    const saved = JSON.parse(JSON.stringify(first.seats)) as typeof first.seats;
+    const again = driver({ brain, seats: saved, ...fast });
+    expect(again.seats.p1!.conversation.messages).toEqual(seat.conversation.messages);
+    expect(spent(again.seats)).toBe(spent(first.seats));
+    // The answer was never played: its tool call says so, and the record is marked.
+    again.discard('p1', current(x.game), 'Lawrence');
+    expect(again.seats.p1!.records.at(-1)!.undone).toBe(true);
+    expect(again.seats.p1!.pending.filter((r) => r.result !== 'said').every((r) => r.result.startsWith('not played: Lawrence took back a move'))).toBe(true);
+    expect(again.seats.p1!.eventsSeen).toBeLessThanOrEqual(current(x.game).events.length);
+  });
 });
+

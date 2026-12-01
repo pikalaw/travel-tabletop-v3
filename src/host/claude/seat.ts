@@ -41,6 +41,8 @@ export interface DecisionRecord {
   ms: number;
   cost: number;
   usage?: Reply['usage'][];
+  /** Never played: the person took back a move while Claude decided (D18). */
+  undone?: boolean;
 }
 
 export interface Seat {

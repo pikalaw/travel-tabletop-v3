@@ -9,6 +9,17 @@ import { standIn } from './standin';
 
 /** Where the device keeps the key. */
 export const KEY_ITEM = 'tt3.claude.key';
+/** Where the device keeps the per-game dollar limit (D25), as text. */
+export const LIMIT_ITEM = 'tt3.claude.limit';
+/** The per-game limit until the person sets one: several games' worth at the measured cost. */
+export const DEFAULT_LIMIT = 3;
+
+/** The per-game dollar limit set on this device. */
+export function perGameLimit(storage: Pick<Storage, 'getItem'>): number {
+  const n = Number(storage.getItem(LIMIT_ITEM));
+  return n > 0 ? n : DEFAULT_LIMIT;
+}
+
 /** Set by the browser tests: Claude's seat plays the stand-in. */
 export const STANDIN_ITEM = 'tt3.claude.standin';
 

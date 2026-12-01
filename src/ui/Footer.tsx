@@ -34,6 +34,8 @@ export interface FooterProps {
   /** What stopped Claude's turn (no key, offline, out of funds), with a retry. */
   claudeFailure?: string | null;
   onRetry?: () => void;
+  /** The retry button's words: "Retry", or "Allow $3.00 more" when the game's limit is reached. */
+  retryLabel?: string;
   /** During a playback, what both players are watching: the footer is shared (principle 7). */
   watching?: string;
   /** A cast or activation is in progress: its prompt has the buttons. */
@@ -53,7 +55,7 @@ export interface FooterProps {
 export function Footer(f: FooterProps) {
   const { s } = f;
   const d = s.decision;
-  const menu = <button class="btn" onClick={f.onMenu} aria-label="Menu" data-tip="The log, redo, hide your hand, resign, or leave the game." data-testid="menu">☰</button>;
+  const menu = <button class="btn" onClick={f.onMenu} aria-label="Menu" data-tip="The log, redo, help, hide your hand, resign, download the game record, or leave the game." data-testid="menu">☰</button>;
   // The game ended during a playback: the result shows once both have watched it.
   if (!d && f.watching) return <div class="foot shared" data-testid="shared-foot"><span class="say"><b>Both</b>: watch {f.watching}</span>{menu}</div>;
   if (!d) {
@@ -88,7 +90,7 @@ export function Footer(f: FooterProps) {
       <div class={`foot ${f.thinking} handoff`} data-testid="claude-failure">
         <span class="say">{f.claudeFailure}</span>
         {menu}
-        <button class="btn primary" onClick={f.onRetry} data-testid="claude-retry">Retry</button>
+        <button class="btn primary" onClick={f.onRetry} data-testid="claude-retry">{f.retryLabel ?? 'Retry'}</button>
       </div>
     );
   }

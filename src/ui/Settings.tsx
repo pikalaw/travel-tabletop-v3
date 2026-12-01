@@ -1,9 +1,10 @@
 /**
  * Settings (v3.5 M4 task 5, from M5): the API key Claude plays with. Entered once, kept on this
  * device, shown masked, with Replace and Remove, and the note to use a dedicated, capped key (D2).
+ * And the per-game dollar limit (D25, task 7): past it, Claude's turn pauses and asks.
  */
 import { useState } from 'preact/hooks';
-import { KEY_ITEM } from '../host/claude/brains';
+import { DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/claude/brains';
 import { checkKey } from '../host/claude/failures';
 
 const read = () => { try { return localStorage.getItem(KEY_ITEM); } catch { return null; } };
@@ -25,6 +26,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
     if (problem) { setStatus({ ok: false, text: problem }); return; }
     try { localStorage.setItem(KEY_ITEM, k); } catch { setStatus({ ok: false, text: "This device wouldn't save the key." }); return; }
     setKey(k); setDraft(''); setEditing(false); setStatus({ ok: true, text: 'The key works. Claude is ready to play.' });
+  };
+  const [limit, setLimit] = useState(() => { try { return perGameLimit(localStorage); } catch { return DEFAULT_LIMIT; } });
+  const changeLimit = (text: string) => {
+    const n = Number(text);
+    if (!(n > 0)) return;
+    setLimit(n);
+    try { localStorage.setItem(LIMIT_ITEM, String(n)); } catch { /* kept for this visit only */ }
   };
   const remove = () => { try { localStorage.removeItem(KEY_ITEM); } catch { /* nothing saved */ } setKey(null); setEditing(true); setStatus(null); };
 
@@ -49,6 +57,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
           </div>
         )}
         {status && <p class={status.ok ? 'ok' : 'warn'} data-testid="key-status">{status.text}</p>}
+      </section>
+      <section>
+        <h3>Spending limit per game</h3>
+        <p class="dim">What Claude may cost in one game before its turn pauses to ask you. Each pause offers this much more. The menu in a game shows the cost so far.</p>
+        <div class="row">
+          <span>$</span>
+          <input type="number" inputmode="decimal" min="0.5" step="0.5" value={limit} onChange={(e) => changeLimit((e.target as HTMLInputElement).value)} data-testid="limit-input" />
+        </div>
       </section>
     </main>
   );

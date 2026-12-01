@@ -84,3 +84,41 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   expect(saved.spec.packets.p2).toHaveLength(3);
   expect(errors).toEqual([]);
 });
+
+test("Claude's limit, memory and record: its turn pauses at the limit, a reload keeps its conversation, the record downloads", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem('tt3.claude.limit', '0.01');
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+    localStorage.setItem('tt3.games', JSON.stringify([{ id: s.id, title: 'Lawrence vs Claude', names: s.names, updatedAt: Date.now(), turn: 0 }]));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  // Claude plays first; a few stand-in calls pass the one-cent limit, and its turn pauses and asks.
+  const failure = page.getByTestId('claude-failure');
+  for (let i = 0; i < 40 && !(await failure.isVisible()); i++) await playRandomly(page, 50 + i, 3, false, true);
+  await expect(failure).toContainText('past its $0.01 limit');
+  await expect(page.getByTestId('claude-retry')).toHaveText('Allow $0.01 more');
+  // The menu shows the cost so far against the limit.
+  await page.getByTestId('menu').click();
+  await expect(page.getByTestId('claude-cost')).toContainText(/Claude so far: \$0\.0\d of this game's \$0\.01 limit/);
+  // The record downloads: the game and Claude's side, with its reasoning.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-record').click()]);
+  const record = JSON.parse(await (await download.createReadStream()).toArray().then((b) => Buffer.concat(b).toString())) as { spec: { id: string }; choices: unknown[]; claude: { seats: { p2: { records: unknown[] } } } };
+  expect(record.spec.id).toBe(spec.id);
+  expect(record.claude.seats.p2.records.length).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  // A reload keeps Claude's conversation: saved with the game, it goes on from there.
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { seats: { p2: { conversation: { messages: unknown[] } } } });
+  expect(before.seats.p2.conversation.messages.length).toBeGreaterThan(1);
+  await page.reload();
+  await expect(failure).toContainText('past its');
+  await page.getByTestId('claude-retry').click();
+  await expect(failure).toHaveCount(0);
+  await expect.poll(async () => page.evaluate(() => (JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { allowed: number }).allowed)).toBeCloseTo(0.01);
+  expect(errors).toEqual([]);
+});

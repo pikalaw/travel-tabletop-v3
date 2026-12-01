@@ -5,7 +5,7 @@
  * durations, the timing mask (D5, principle 3), so how fast Claude answers says nothing about its
  * hand: a question with an obvious answer looks like any other.
  */
-import type { PlayerId } from '../../engine/types';
+import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
 import { persona as personaById } from './personas';
@@ -17,18 +17,40 @@ export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 35
 export interface Driver {
   /** Claude's move for its seat's current decision. */
   answer(x: Session, p: PlayerId): Promise<Move>;
-  /** Claude's seats, with their conversations and decision records. */
+  /**
+   * Claude's last answer for this seat was never played: the person took back a move while Claude
+   * decided (D18). Its tool calls get that as their result, and the next "since your last decision"
+   * starts from `s`, the position after the undo.
+   */
+  discard(p: PlayerId, s: GameState, by: string): void;
+  /** Claude's seats, with their conversations and decision records: saved with the game (D19). */
   seats: Partial<Record<PlayerId, Seat>>;
 }
 
-export function driver(o: { brain: Brain; personaOf: (p: PlayerId) => string; sleep?: (ms: number) => Promise<void>; now?: () => number; random?: () => number }): Driver {
+/** What Claude has cost in this game so far, in dollars (D25). */
+export const spent = (seats: Driver['seats']): number => Object.values(seats).reduce((n, seat) => n + seat.records.reduce((m, r) => m + r.cost, 0), 0);
+
+export function driver(o: {
+  brain: Brain; personaOf: (p: PlayerId) => string;
+  /** Seats saved with the game, to go on with (D19). */
+  seats?: Driver['seats'];
+  sleep?: (ms: number) => Promise<void>; now?: () => number; random?: () => number;
+}): Driver {
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = o.now ?? (() => performance.now());
   const random = o.random ?? Math.random;
-  const seats: Driver['seats'] = {};
+  const seats: Driver['seats'] = o.seats ?? {};
   let queue: Promise<unknown> = Promise.resolve();
   return {
     seats,
+    discard(p, s, by) {
+      const seat = seats[p];
+      if (!seat) return;
+      const last = seat.records.at(-1);
+      if (last) last.undone = true;
+      seat.pending = seat.pending.map((r) => (r.result === 'said' ? r : { ...r, result: `not played: ${by} took back a move while you decided, so the position changed; you'll be asked again` }));
+      seat.eventsSeen = Math.min(seat.eventsSeen, s.events.length);
+    },
     answer(x, p) {
       const run = async () => {
         const s = current(x.game);

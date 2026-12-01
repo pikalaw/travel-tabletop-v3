@@ -10,8 +10,8 @@ import { other } from '../engine/types';
 import { canRedo, canUndo, combatAhead, current } from '../host/controller';
 import { acting, alone, choose, chooseFor, handingOff, look, newInHand, playbackFacing, redoLast, resignGame, undoLast, visibleHand, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
-import { driver, type Driver } from '../host/claude/driver';
-import { deviceBrain } from '../host/claude/brains';
+import { driver, spent, type Driver } from '../host/claude/driver';
+import { deviceBrain, perGameLimit } from '../host/claude/brains';
 import { failureText } from '../host/claude/failures';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction } from './CardView';
@@ -27,6 +27,7 @@ import { BEAT_MS, BeatBanner, type Controls } from './Playback';
 import { DecisionPrompt, IntentPrompt, type Answering } from './Prompts';
 import { CardList, Sheet } from './Sheets';
 import { useLandscape } from './layout';
+import { downloadRecord, loadClaude, saveClaude, type GameSpec } from './saved';
 
 const EMPTY: Marks = { selectable: new Set(), selected: new Set(), glow: new Set(), paying: new Set(), blocks: new Map(), fresh: new Set(), pulse: new Map() };
 
@@ -35,14 +36,15 @@ const TURN_FLASH_MS = 1800;
 /** How long the game-over banner shows. */
 const END_FLASH_MS = 3000;
 
-export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
-  session: Session; colors: Record<PlayerId, string>; onChange: (x: Session) => void; onExit: () => void; onRematch: (chooser: PlayerId) => void;
+export function GameScreen({ spec, session, colors, onChange, onExit, onRematch }: {
+  spec: GameSpec; session: Session; colors: Record<PlayerId, string>; onChange: (x: Session) => void; onExit: () => void; onRematch: (chooser: PlayerId) => void;
 }) {
   const s = current(session.game);
   const d = s.decision;
   // A decision for Claude's seat is Claude's to answer (principle 1): the person isn't asked.
   const seats = seatsOf(session.seats);
   const claude = alone(session) && d && isClaude(seats, d.player) ? d.player : null;
+  const againstClaude = (['p1', 'p2'] as const).some((p) => isClaude(seats, p));
   const actor = claude ? null : acting(session);
   const off = handingOff(session);
   const me = session.facing;
@@ -153,24 +155,46 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
   const latest = useRef({ session, onChange });
   latest.current = { session, onChange };
   const claudeDriver = useRef<Driver | null>(null);
+  // Claude's side of the game, saved with it (D19): its seats, and the dollars allowed past the limit (D25).
+  const claudeSide = useRef(loadClaude(spec.id) ?? { seats: {}, allowed: 0 });
   const askedAt = useRef(-1);
   // A failure stops Claude's turn with a plain message until the person taps Retry: never a silent default.
-  const [failure, setFailure] = useState<string | null>(null);
+  // Past the game's dollar limit, Claude's turn pauses the same way, and the button allows more (D25).
+  const [failure, setFailure] = useState<{ text: string; allow?: number } | null>(null);
+  const limit = perGameLimit(localStorage);
   useEffect(() => {
     if (!claude || beat || pending || failure) return;
     const at = session.game.states.length;
     if (askedAt.current === at) return;
+    const side = claudeSide.current;
+    const cost = spent(side.seats);
+    if (cost >= limit + side.allowed) {
+      setFailure({ text: `Claude has cost $${cost.toFixed(2)} in this game, past its $${(limit + side.allowed).toFixed(2)} limit.`, allow: limit });
+      return;
+    }
     askedAt.current = at;
     const brain = deviceBrain(localStorage);
-    if (!brain) { setFailure('Claude needs your API key: add it in Settings, on the home screen.'); return; }
-    claudeDriver.current ??= driver({ brain, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
-    claudeDriver.current.answer(session, claude).then((m) => {
+    if (!brain) { setFailure({ text: 'Claude needs your API key: add it in Settings, on the home screen.' }); return; }
+    claudeDriver.current ??= driver({ brain, seats: side.seats, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } });
+    const drv = claudeDriver.current;
+    drv.answer(session, claude).then((m) => {
       const now = latest.current.session;
-      if (now.game.states.length !== at) return; // the game moved on meanwhile (an undo): this answer is for a position that's gone
+      if (now.game.states.length !== at) {
+        // The game moved on meanwhile (an undo): this answer is for a position that's gone, and Claude is told so (D18).
+        const person = alone(now);
+        drv.discard(claude, current(now.game), person ? playerName(current(now.game), person) : 'the other player');
+        saveClaude(spec.id, side);
+        return;
+      }
+      saveClaude(spec.id, side);
       const next = chooseFor(now, claude, m);
-      if ('refused' in next) setFailure(`Claude's move was refused: ${next.refused}`); else latest.current.onChange(next);
-    }).catch((e: unknown) => { setFailure(failureText(e)); });
+      if ('refused' in next) setFailure({ text: `Claude's move was refused: ${next.refused}` }); else latest.current.onChange(next);
+    }).catch((e: unknown) => { saveClaude(spec.id, side); setFailure({ text: failureText(e) }); });
   });
+  const retryClaude = () => {
+    if (failure?.allow) { claudeSide.current.allowed += failure.allow; saveClaude(spec.id, claudeSide.current); }
+    askedAt.current = -1; setFailure(null);
+  };
 
   useEffect(() => {
     setAtk(new Set()); setBlocks(new Map()); setArmed(null); setChosen([]); setPicking([]);
@@ -390,7 +414,7 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
 
   const viewActor = !off && d?.kind === 'priority' && !intent ? actor : null;
   const footer = (
-    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure : null} onRetry={() => { askedAt.current = -1; setFailure(null); }} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
+    <Footer s={s} handoffTo={off ? actor : null} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={() => setMenu('ahead')} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} />
   );
@@ -428,9 +452,11 @@ export function GameScreen({ session, colors, onChange, onExit, onRematch }: {
           <div class="menu">
             {!landscape && <button class="btn" onClick={() => { setLogOpen((o) => !o); setMenu(null); }} data-testid="log-button">{logOpen ? 'Close the log' : 'Log'}</button>}
             <button class="btn" disabled={!canRedo(session.game)} onClick={() => { setMenu(null); onChange(redoLast(session)); }}>Redo</button>
-            <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">How a turn works</button>
+            <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">Help</button>
             {d && !off && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}
+            {againstClaude && <p class="dim menu-cost" data-testid="claude-cost">Claude so far: ${spent(claudeSide.current.seats).toFixed(2)} of this game's ${(limit + claudeSide.current.allowed).toFixed(2)} limit</p>}
+            <button class="btn" onClick={() => downloadRecord(spec, session, claudeSide.current)} data-testid="download-record">Download game record</button>
             <button class="btn" onClick={onExit} data-testid="quit">Leave game (it stays saved)</button>
           </div>
         </Sheet>

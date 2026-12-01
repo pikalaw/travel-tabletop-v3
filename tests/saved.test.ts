@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, FINISHED_KEEP, listGames, load, ONGOING_MAX, save, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isClaude, people, seatsOf } from '../src/host/seats';
 
@@ -30,6 +30,16 @@ function finished(x: Session): Session {
 
 describe('saved games', () => {
   beforeEach(() => store.clear());
+
+  it("keeps Claude's side with the game, and deletes it with the game", () => {
+    save(spec('c'), begin(spec('c')));
+    expect(loadClaude('c')).toBeNull(); // none yet: a reload rebuilds it from the game's log
+    const side = { seats: { p2: { me: 'p2', records: [{ cost: 0.01 }] } }, allowed: 3 } as unknown as Parameters<typeof saveClaude>[1];
+    saveClaude('c', side);
+    expect(loadClaude('c')).toEqual(side);
+    deleteGames(['c']);
+    expect(loadClaude('c')).toBeNull();
+  });
 
   it('names a game by its title, or by its players', () => {
     expect(titleOf(spec('a', 'Friday rematch'))).toBe('Friday rematch');

@@ -71,6 +71,8 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
   if (screen.kind === 'game') {
     return (
       <GameScreen
+        key={screen.spec.id}
+        spec={screen.spec}
         session={screen.session}
         colors={colorsOf(screen.spec.colors)}
         onChange={(session) => { save(screen.spec, session); setScreen({ ...screen, session }); }}
@@ -99,7 +101,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
       {missing && <p class="note" data-testid="missing-game">That game isn't saved on this device.</p>}
       <div class="home-actions">
         <button class="btn primary" disabled={!canStart} onClick={() => setScreen({ kind: 'setup' })} data-testid="new-game">New game</button>
-        <button class="btn" onClick={() => setHelp(true)} data-testid="help-button">How a turn works</button>
+        <button class="btn" onClick={() => setHelp(true)} data-testid="help-button">Help</button>
         <button class="btn" onClick={() => setScreen({ kind: 'settings' })} data-testid="settings-button">Settings</button>
       </div>
       {help && <HelpSheet onClose={() => setHelp(false)} />}
