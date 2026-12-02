@@ -39,10 +39,12 @@ function useShrinkingPicture() {
 
 export type CardAction = { kind: 'cast' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
-export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose }: {
+export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate, onClose }: {
   s: GameState; id: ObjectId;
   /** The player who may act from this view now (holding the device with priority), or null. */
   actor: PlayerId | null;
+  /** With no actor, the player holding the device and why they can't act yet: what they could do shows greyed with that reason. */
+  waiting?: { player: PlayerId; why: string } | undefined;
   /** The cards a sideways swipe steps through, this one among them. */
   siblings: ObjectId[];
   onAction: (a: CardAction) => void; onNavigate: (id: ObjectId) => void; onClose: () => void;
@@ -63,17 +65,20 @@ export function CardView({ s, id, actor, siblings, onAction, onNavigate, onClose
   const onStack = o.zone === 'stack';
   const ability = o.ability;
   const actions: { label: string; why: string | null; act: CardAction }[] = [];
-  if (actor && !onStack) {
+  const who = actor ?? waiting?.player ?? null;
+  // Until the holder may act, everything they could do here is greyed with the reason (PRD, "The pile sheets").
+  const greyed = (why: string | null) => (actor ? why : waiting!.why);
+  if (who && !onStack) {
     // From a hand always; from anywhere else (a pile, a prompt's list) only when it can be cast from
     // there now, or a link says it may be (greyed with the reason until then).
     const land = c.types.includes('Land');
-    const why = o.zone === 'battlefield' ? null : whyNot(s, actor, land ? { kind: 'play', object: id } : { kind: 'cast', object: id });
-    const offered = o.zone.endsWith('.hand') || !why || cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === actor);
+    const why = o.zone === 'battlefield' ? null : greyed(whyNot(s, who, land ? { kind: 'play', object: id } : { kind: 'cast', object: id }));
+    const offered = o.zone.endsWith('.hand') || (actor && !why) || cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === who);
     if (o.zone !== 'battlefield' && offered) actions.push(land ? { label: 'Play', why, act: { kind: 'play' } } : { label: 'Cast', why, act: { kind: 'cast' } });
     activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
-      actions.push({ label: a.text, why: whyNot(s, actor, { kind: 'activate', object: id, ability: i }), act: { kind: 'activate', ability: i } });
+      actions.push({ label: a.text, why: greyed(whyNot(s, who, { kind: 'activate', object: id, ability: i })), act: { kind: 'activate', ability: i } });
     });
   }
   const rulings = card ? pool.rulings[card.oracleId] ?? [] : [];

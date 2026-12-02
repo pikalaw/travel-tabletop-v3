@@ -25,7 +25,7 @@ import { LogPanel, turnPlayer } from './LogPanel';
 import { installLongPress } from './longpress';
 import { beats, cardImage, castableBy, nameOf, playerName, siblings, type Beat } from './model';
 import { BEAT_MS, BeatBanner, type Controls } from './Playback';
-import { DecisionPrompt, IntentPrompt, listedCards, type Answering } from './Prompts';
+import { asking, DecisionPrompt, IntentPrompt, listedCards, type Answering } from './Prompts';
 import { PileList, Sheet } from './Sheets';
 import { ChatBox } from './Chat';
 import { useLandscape } from './layout';
@@ -488,6 +488,9 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   ) : undefined;
 
   const viewActor = priorityHere ? actor : null;
+  // The holder who can't act from the full view yet, and why: it shows what they could do, greyed.
+  const waiting = viewActor || session.holder === 'both' || !d ? undefined
+    : { player: session.holder, why: intent ? 'Finish the cast in progress first' : here ? `Answer first: ${asking(s)}` : `Wait for ${playerName(s, d.player)}` };
   // » passes until end of turn at once, out loud (PRD, "Passing ahead"): the common case, in one tap and no question.
   // To keep a window later in the turn, a player passes with › instead.
   const passAhead = () => send({ kind: 'pass' }, { ahead: 'turn', fromBar: off });
@@ -522,7 +525,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       {viewing && viewAt !== null && states[viewAt]?.objects[viewing] && (
         <CardView s={states[viewAt]!} id={viewing} actor={null} siblings={[viewing]} onAction={() => undefined} onNavigate={(id) => view(id, viewAt)} onClose={() => setViewing(null)} />
       )}
-      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} siblings={listed.includes(viewing) ? listed : siblings(s, viewing, shown ? me : null)} onAction={(a) => { setPile(null); onAction(viewing, a); }} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
+      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} waiting={waiting} siblings={listed.includes(viewing) ? listed : siblings(s, viewing, shown ? me : null)} onAction={(a) => { setPile(null); onAction(viewing, a); }} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
       {pile && (
         <Sheet tall title={`${playerName(s, pile.p)}'s ${pile.pile}`} onClose={() => setPile(null)}>
           {pileIds.length ? <PileList s={s} ids={[...pileIds].reverse()} actor={viewActor} onTap={(id) => setToast(castableBy(s, id, viewActor) ? `Hold ${nameOf(s, id)} to see it and cast it.` : `Hold ${nameOf(s, id)} to see it.`)} /> : <p class="dim">Empty.</p>}

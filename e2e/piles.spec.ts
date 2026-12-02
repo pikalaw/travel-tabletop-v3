@@ -97,3 +97,34 @@ test("a library search: the prompt lists the battlefield's tiles in heaps; a tap
   await expect(page.getByTestId('card-view')).toBeVisible();
   await expect(page.locator('.nav-hint')).toContainText('of 11');
 });
+
+const asked = JSON.parse(readFileSync(new URL('./airbended-question-game.json', import.meta.url), 'utf8')) as { spec: { id: string } };
+
+test("while a question is open, the full view shows Cast greyed with the reason; answered, the engine's own reason", async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((game) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem('tt3.game.airbended-question', JSON.stringify({ build: 'test', ...game }));
+  }, asked);
+  await page.goto('./#game=airbended-question');
+  await expect(page.getByTestId('attack')).toBeVisible(); // Lawrence declares attackers
+  await page.getByTestId('exile-p1').click();
+  await hold(page, page.getByTestId('pile-Zhao, Ruthless Admiral'));
+  const cast = page.getByTestId('action-cast');
+  await expect(cast).toBeDisabled();
+  await expect(cast).toContainText('Answer first: declare attackers');
+  await page.screenshot({ path: 'test-results/pile-cast-greyed.png' });
+  // Answered (no attack), Lawrence has priority again: Cast says what the engine says now (here his mana is spent).
+  await page.getByTestId('close-view').click();
+  await page.getByTestId('close-sheet').click();
+  await page.getByTestId('attack').click();
+  for (let i = 0; i < 40 && !(await page.getByTestId('pass').isVisible()); i++) {
+    if (await page.getByTestId('beat-end').isVisible()) await page.getByTestId('beat-end').click();
+    await page.waitForTimeout(250);
+  }
+  await page.getByTestId('exile-p1').click();
+  await hold(page, page.getByTestId('pile-Zhao, Ruthless Admiral'));
+  await expect(page.getByTestId('action-cast')).not.toContainText('Answer first');
+  await expect(page.getByTestId('action-cast')).toContainText('Not enough mana');
+});
