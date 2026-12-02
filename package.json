@@ -1,6 +1,6 @@
 {
   "name": "travel-tabletop-v3",
-  "version": "3.7.0",
+  "version": "3.7.1",
   "description": "Offline, rules-enforcing Magic: The Gathering app for two players on one device, with the Avatar card pool",
   "private": true,
   "type": "module",
