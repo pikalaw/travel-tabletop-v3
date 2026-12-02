@@ -197,20 +197,43 @@ export function heaps(s: GameState, row: Permanent[], apart: (id: ObjectId) => b
   return out;
 }
 
-/** A card off the battlefield drawn as a battlefield tile: none of a permanent's state, its owner's. */
+/**
+ * A card drawn as a battlefield tile in a sheet or a prompt: a permanent as the battlefield draws
+ * it (counters, power and toughness, what's attached); any other card with none of that, its owner's.
+ */
 export function cardTile(s: GameState, id: ObjectId): Permanent {
+  if (s.objects[id]!.zone === 'battlefield') return permanentOf(s, id);
   return { id, name: nameOf(s, id), image: imageOf(s, id), tapped: false, damage: 0, counters: [], attacking: false, blocking: false, sick: false, controller: s.objects[id]!.owner, attached: [] };
 }
 
 /**
- * Cards off the battlefield in heaps (PRD, "Heaps"): the same card with the same links is one
- * tile. `apart` and `look` split them as on the battlefield.
+ * How a mana source shows in the payment panel (PRD, "Choosing lands"): plain sources of one kind
+ * share a row; one that has become more (a creature, with counters, with something attached) has a
+ * row of its own, saying what it has become: "Forest · 4/4 creature · Path to Redemption".
+ */
+export function sourceRow(s: GameState, id: ObjectId): { key: string; label: string; creature: boolean } {
+  const perm = permanentOf(s, id);
+  const plain = !perm.pt && perm.counters.length === 0 && perm.attached.length === 0;
+  const more = [
+    perm.pt ? `${perm.pt.power}/${perm.pt.toughness} creature` : '',
+    ...perm.counters.filter(([k]) => !perm.pt || k !== '+1/+1').map(([k, n]) => `${n} ${k}`),
+    ...perm.attached.map((a) => a.name),
+  ].filter(Boolean);
+  return { key: plain ? perm.name : id, label: [perm.name, ...more].join(' · '), creature: !!perm.pt };
+}
+
+/**
+ * Cards in a sheet or a prompt in heaps (PRD, "Heaps"): permanents heap as on the battlefield;
+ * other cards when they are the same card with the same links. `apart` and `look` split them as on
+ * the battlefield.
  */
 export function cardHeaps(s: GameState, ids: ObjectId[], apart: (id: ObjectId) => boolean = () => false, look: (id: ObjectId) => string = () => ''): Heap[] {
   const out: Heap[] = [];
   const open = new Map<string, Heap>();
   for (const id of ids) {
-    const key = apart(id) ? undefined : `${s.objects[id]!.card} ${linkLines(s, id).join('|')} ${look(id)}`;
+    // On the battlefield, identical as the battlefield's heaps are (same counters, nothing attached); elsewhere, the same card with the same links.
+    const field = s.objects[id]!.zone === 'battlefield' ? heapKey(s, permanentOf(s, id)) : `${s.objects[id]!.card} ${linkLines(s, id).join('|')}`;
+    const key = apart(id) || field === undefined ? undefined : `${field} ${look(id)}`;
     const heap = key === undefined ? undefined : open.get(key);
     if (heap) { heap.ids.push(id); continue; }
     const made = { perm: cardTile(s, id), ids: [id] };

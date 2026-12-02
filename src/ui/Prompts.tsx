@@ -8,7 +8,7 @@ import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, m
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
-import { formatCost, nameOf, playerName } from './model';
+import { formatCost, nameOf, playerName, sourceRow } from './model';
 import { CardList } from './Sheets';
 import { Dot, Generic, ManaText, Symbol } from './Mana';
 
@@ -360,12 +360,13 @@ function PaymentPanel({ s, actor, intent, suggested, cancel, send }: { s: GameSt
   const missing = coloured.filter((_, k) => !cover.symbols[k]);
   const pays = missing.length === 0 && cover.generic === generic && cover.extra === 0;
   // Rows: floating mana first, then one row per kind of source; a creature, or a source paying only a waterbend, on its own.
-  const rows = new Map<string, { name: string; creature: boolean; waterbend: boolean; units: ManaSource[] }>();
+  const rows = new Map<string, { name: string; label: string; creature: boolean; waterbend: boolean; units: ManaSource[] }>();
   for (const m of sources) {
     const o = objectOf(m.id);
+    const row0 = o ? sourceRow(s, o) : { key: 'floating', label: 'Floating', creature: false };
     const name = o ? nameOf(s, o) : 'Floating';
-    const key = !o ? 'floating' : m.creature || m.genericOnly ? m.id : `${name}|${m.makes.join('')}`;
-    const row = rows.get(key) ?? { name, creature: !!m.creature || (!!m.genericOnly && characteristics(s, s.objects[o!]!).types.includes('Creature')), waterbend: !!m.genericOnly, units: [] };
+    const key = `${m.genericOnly ? `wb:${o}` : row0.key}|${m.makes.join('')}`;
+    const row = rows.get(key) ?? { name, label: row0.label, creature: row0.creature, waterbend: !!m.genericOnly, units: [] };
     row.units.push(m);
     rows.set(key, row);
   }
@@ -387,8 +388,8 @@ function PaymentPanel({ s, actor, intent, suggested, cancel, send }: { s: GameSt
       </div>
       <div class="pay-rows">
         {[...rows.values()].map((row) => (
-          <div key={row.name + row.units[0]!.id} class="pay-row" data-testid={`pay-row-${row.name}`}>
-            <span class="name">{row.name}{row.waterbend ? ' (waterbend)' : ''}</span>
+          <div key={row.units[0]!.id} class={`pay-row ${row.creature ? 'creature' : ''}`} data-testid={`pay-row-${row.name}`}>
+            <span class="name">{row.label}{row.waterbend ? ' (waterbend)' : ''}</span>
             {row.units.map((m) => <Dot key={m.id} kinds={m.genericOnly ? ['C'] : m.makes} filled={chosen.includes(m.id)} ring={row.creature} onClick={() => toggle(m.id)} testid={`pay-dot-${row.name}`} />)}
             {row.creature && row.units.some((m) => chosen.includes(m.id)) && <span class="note">can't attack or block this turn</span>}
           </div>
