@@ -79,7 +79,8 @@ export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boole
     const t = tapForMana(s, o.id, opts.forSpell);
     if (!t) continue;
     // A source that makes two mana is two units of one tap: "id", then "id#1".
-    for (let k = 0; k < t.n; k++) out.push({ id: k ? `${o.id}#${k}` : o.id, makes: t.makes });
+    const creature = isType(s, o, 'Creature');
+    for (let k = 0; k < t.n; k++) out.push({ id: k ? `${o.id}#${k}` : o.id, makes: t.makes, ...(creature ? { creature } : {}) });
     mana.add(o.id);
   }
   // "Tap two untapped Foods you control: Add one mana of any color" (The Cabbage Merchant): each group is one source.

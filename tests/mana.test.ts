@@ -43,6 +43,13 @@ describe('the payment solver', () => {
     expect(pay?.sources).toEqual(['plains']);
   });
 
+  it('taps a creature (a mana creature, an earthbent land) only after the plain sources, whatever their order', () => {
+    const sources: ManaSource[] = [{ id: 'earthbent', makes: ['G'], creature: true }, { id: 'grove', makes: ['G', 'R'] }, { id: 'forest', makes: ['G'] }];
+    expect(solvePayment(parseCost('{G}'), sources)!.sources).toEqual(['forest']);
+    expect(solvePayment(parseCost('{1}{G}'), sources)!.sources.sort()).toEqual(['forest', 'grove']);
+    expect(solvePayment(parseCost('{2}{G}'), sources)!.sources).toContain('earthbent'); // only when it must
+  });
+
   it('spends floating mana first', () => {
     const pay = solvePayment(parseCost('{1}'), [land('plains', 'W'), { id: 'pool', makes: ['R'], floating: true }]);
     expect(pay?.sources).toEqual(['pool']);

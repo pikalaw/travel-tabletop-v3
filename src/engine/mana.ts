@@ -40,6 +40,8 @@ export interface ManaSource {
   floating?: boolean;
   /** Pays only generic mana: an artifact or creature tapped for a waterbend cost. Used last. */
   genericOnly?: boolean;
+  /** A creature that makes mana (a mana creature, an earthbent land): tapped only after the plain sources, so it can still attack and block. */
+  creature?: boolean;
 }
 
 /** Which source pays which symbol: indexes into the cost's non-generic symbols, then generic. */
@@ -47,15 +49,16 @@ export interface Payment { sources: string[] }
 
 /**
  * Finds a way to pay `cost` from `sources`, or null when there is none. X is paid as 0. Sources
- * are preferred in this order: floating mana, then mana sources before generic-only ones (keeping
- * creatures untapped), then sources that make fewer kinds of mana, so that flexible sources stay
- * untapped; ties keep the given order, which makes the result deterministic.
+ * are preferred in this order: floating mana, then mana sources before generic-only ones, then
+ * sources that aren't creatures (keeping creatures, earthbent lands among them, free to attack and
+ * block), then sources that make fewer kinds of mana, so that flexible sources stay untapped; ties
+ * keep the given order, which makes the result deterministic.
  */
 export function solvePayment(cost: readonly ManaSymbol[], sources: readonly ManaSource[]): Payment | null {
   const order = sources
     .map((s, i) => ({ s, i }))
     .sort((a, b) => Number(!!b.s.floating) - Number(!!a.s.floating) || Number(!!a.s.genericOnly) - Number(!!b.s.genericOnly)
-      || a.s.makes.length - b.s.makes.length || a.i - b.i)
+      || Number(!!a.s.creature) - Number(!!b.s.creature) || a.s.makes.length - b.s.makes.length || a.i - b.i)
     .map((x) => x.s);
   const needs = cost.flatMap((sym): (readonly (Color | 'C')[])[] =>
     sym.kind === 'color' ? [[sym.color]] : sym.kind === 'hybrid' ? [sym.colors] : sym.kind === 'colorless' ? [['C']] : []);
