@@ -2,7 +2,8 @@
  * Mana costs and the payment solver (technical design, "The mana payment solver"). Paying a cost
  * is a bipartite matching: each coloured or hybrid symbol needs one source that can make one of its
  * colours, and the generic part takes any sources left. A maximum matching (augmenting paths)
- * decides whether the cost can be paid at all; ordering the sources decides which get used.
+ * decides whether the cost can be paid at all; the matroid greedy over an order of preference
+ * decides which sources pay.
  */
 import type { Color, ManaSymbol } from './types';
 import { COLORS } from './types';
@@ -48,11 +49,17 @@ export interface ManaSource {
 export interface Payment { sources: string[] }
 
 /**
- * Finds a way to pay `cost` from `sources`, or null when there is none. X is paid as 0. Sources
- * are preferred in this order: floating mana, then mana sources before generic-only ones, then
+ * Finds a way to pay `cost` from `sources`, or null when there is none. X is paid as 0.
+ *
+ * The matroid greedy (docs/mana-payment-study.md, "Algorithm A"): the sets of sources that can be
+ * matched to the coloured symbols form a transversal matroid, and a valid payment is a set of exactly
+ * symbols + generic sources containing a matching of every symbol, a basis of its elongation. Going
+ * through the sources in order of preference and keeping each one with which the kept set's matching
+ * deficit stays within the generic slots gives the best payment for that order (Rado–Edmonds): none
+ * is earlier in it. The order: floating mana, then mana sources before generic-only ones, then
  * sources that aren't creatures (keeping creatures, earthbent lands among them, free to attack and
- * block), then sources that make fewer kinds of mana, so that flexible sources stay untapped; ties
- * keep the given order, which makes the result deterministic.
+ * block), then sources that make fewer kinds of mana (so flexible ones stay untapped), then the
+ * given order, which makes the result deterministic.
  */
 export function solvePayment(cost: readonly ManaSymbol[], sources: readonly ManaSource[]): Payment | null {
   const order = sources
@@ -63,24 +70,31 @@ export function solvePayment(cost: readonly ManaSymbol[], sources: readonly Mana
   const needs = cost.flatMap((sym): (readonly (Color | 'C')[])[] =>
     sym.kind === 'color' ? [[sym.color]] : sym.kind === 'hybrid' ? [sym.colors] : sym.kind === 'colorless' ? [['C']] : []);
   const generic = cost.reduce((n, s) => n + (s.kind === 'generic' ? s.amount : 0), 0);
-  if (needs.length + generic > order.length) return null;
+  const total = needs.length + generic;
+  if (total > order.length || matched(needs, order) < needs.length) return null;
+  const kept: ManaSource[] = [];
+  for (const src of order) {
+    if (kept.length === total) break;
+    const trial = [...kept, src];
+    // Kept sources not matched to a symbol pay generic: at most `generic` of them.
+    if (trial.length - matched(needs, trial) <= generic) kept.push(src);
+  }
+  return kept.length === total ? { sources: kept.map((s) => s.id) } : null;
+}
 
-  // Kuhn's augmenting paths: matchOf[source] = the symbol it pays.
-  const matchOf = new Array<number>(order.length).fill(-1);
-  const can = (src: number, need: number) => !order[src]!.genericOnly && needs[need]!.some((m) => order[src]!.makes.includes(m));
+/** How many of `needs` a maximum matching into `sources` covers (Kuhn's augmenting paths). */
+function matched(needs: readonly (readonly (Color | 'C')[])[], sources: readonly ManaSource[]): number {
+  const matchOf = new Array<number>(sources.length).fill(-1);
+  const can = (src: number, need: number) => !sources[src]!.genericOnly && needs[need]!.some((m) => sources[src]!.makes.includes(m));
   const augment = (need: number, seen: boolean[]): boolean => {
-    for (let src = 0; src < order.length; src++) {
+    for (let src = 0; src < sources.length; src++) {
       if (seen[src] || !can(src, need)) continue;
       seen[src] = true;
       if (matchOf[src] === -1 || augment(matchOf[src]!, seen)) { matchOf[src] = need; return true; }
     }
     return false;
   };
-  for (let need = 0; need < needs.length; need++) {
-    if (!augment(need, new Array<boolean>(order.length).fill(false))) return null;
-  }
-  const used = order.filter((_, i) => matchOf[i] !== -1);
-  const spare = order.filter((_, i) => matchOf[i] === -1);
-  if (spare.length < generic) return null;
-  return { sources: [...used, ...spare.slice(0, generic)].map((s) => s.id) };
+  let n = 0;
+  for (let need = 0; need < needs.length; need++) if (augment(need, new Array<boolean>(sources.length).fill(false))) n++;
+  return n;
 }

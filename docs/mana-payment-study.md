@@ -2,9 +2,9 @@
 
 Dec 2, 2026 · Lawrence Tsang and Claude
 
-Which lands should pay for a spell? The app pays automatically, for both players and for Claude, so the question is the app's to answer. This doc records what we worked out: the rules, the mathematics, two algorithms, and a measured comparison. It ends with the judgement still to make. Nothing here is wired into the game yet: `solvePayment` in `src/engine/mana.ts` still pays.
+Which lands should pay for a spell? The app pays automatically, for both players and for Claude, so the question is the app's to answer. This doc records what we worked out: the rules, the mathematics, two algorithms, and a measured comparison. It ends with the decision: the game now pays with Algorithm A, the matroid greedy.
 
-The code: `src/engine/mana-study.ts` (both algorithms, with operation counters), `tests/mana-study.test.ts` (both checked against brute force), `tests/mana-study-cases.ts` (the random cases) and `scripts/mana-study.ts` (the measurements; `npx vite-node scripts/mana-study.ts` reproduces every number below).
+The code: `solvePayment` in `src/engine/mana.ts` (Algorithm A, as the game pays), `src/engine/mana-study.ts` (both algorithms, with operation counters), `tests/mana-study.test.ts` (both checked against brute force), `tests/mana-study-cases.ts` (the random cases) and `scripts/mana-study.ts` (the measurements; `npx vite-node scripts/mana-study.ts` reproduces the numbers below, the "Previous solver" rows at commit e0c1e7a).
 
 Marked throughout: what is a rule or a published result, and what is our own derivation or judgement.
 
@@ -36,14 +36,14 @@ So the skill is choosing lands now with later spells in mind. The app's Undo pla
 
 **Lands are not all equal.** An earthbent land or a mana creature has a use outside the matching: tapped, it can't attack or block. We model that as a cost for tapping it. A two-colour land's flexibility needs no cost once the hand is in the model, since the matching itself uses the flexibility for the spells that need it; a flexibility cost is only a guess about future spells when the solver can't see them.
 
-## What the app does today, and what we found
+## What the app did before, and what we found
 
-`solvePayment` sorts the sources (floating mana, then sources that aren't creatures, then sources making fewer colours, then the order they came into play) and runs Kuhn's augmenting paths over the symbols in that order, paying generic with the first unmatched sources.
+Before this study `solvePayment` sorted the sources (floating mana, then sources that aren't creatures, then sources making fewer colours, then the order they came into play) and ran Kuhn's augmenting paths over the symbols in that order, paying generic with the first unmatched sources.
 
 - **Earthbent lands were tapped first** (Lawrence's game, Dec 1). The sort had no creature rule, and the earthbent lands had come into play first. Fixed in b475b76 by the "not a creature" key.
 - **The ranking isn't always respected.** An augmenting path takes the first free source its search reaches, which deep in the search can be a creature, before a free plain land later in the top-level order. On the stress cases below it taps more creatures than necessary in 0.4% of payments; on cases from the card pool, never.
 - **It is blind to the hand**, so it can spend the land the next spell needed.
-- **The technical design describes a min-cost flow** that keeps open the colours the hand needs. The code has never been that.
+- **The technical design described a min-cost flow** that keeps open the colours the hand needs. The code had never been that; the design now describes Algorithm A.
 
 ## Algorithm A: the matroid greedy
 
@@ -90,21 +90,22 @@ Three kinds of random case, each a board of sources, a spell X to pay and the re
 
 - Algorithm A always returns a valid payment, none is earlier in its order, and it taps the fewest creatures possible: 800 cases.
 - Algorithm B's score is exact, and no payment scores better: 300 cases.
-- B never scores worse than A or the current solver: 600 cases.
+- B never scores worse than A or the game's solver: 600 cases.
+- The game's `solvePayment` returns exactly Algorithm A's payment: 4,000 cases.
 - Two deliberate faults were tried to make sure the tests notice: dropping rule 2 from B, and dropping the creature rule from A's order. Both were caught.
 
 **Measurements** (`scripts/mana-study.ts`). "Same score" means equally good by B's rules. Work is counted in operations: an edge test in a matching, or a Hall counter added or compared.
 
-| Measure                                                   | pool          | late        | stress        |
-|-----------------------------------------------------------|---------------|-------------|---------------|
-| Cases (payable)                                           | 20000 (16013) | 2000 (1992) | 20000 (16695) |
-| A and B tap the same sources                              | 91.9%         | 94.2%       | 89.8%         |
-| A leaves fewer hand spells affordable                     | 3.9%          | 1.6%        | 5.0%          |
-| ... by more than one spell                                | 2 cases       | 1 case      | 8 cases       |
-| A keeps as many spells, but fewer sets open               | 4.2%          | 4.2%        | 5.2%          |
-| B taps a creature A doesn't (to keep a spell affordable)  | 1.0%          | 0.1%        | 4.9%          |
-| Current solver taps more creatures than A                 | 0             | 0           | 0.4%          |
-| Current solver leaves fewer hand spells affordable than A | 0             | 0           | 0.2%          |
+| Measure                                                    | pool          | late        | stress        |
+|------------------------------------------------------------|---------------|-------------|---------------|
+| Cases (payable)                                            | 20000 (16013) | 2000 (1992) | 20000 (16695) |
+| A and B tap the same sources                               | 91.9%         | 94.2%       | 89.8%         |
+| A leaves fewer hand spells affordable                      | 3.9%          | 1.6%        | 5.0%          |
+| ... by more than one spell                                 | 2 cases       | 1 case      | 8 cases       |
+| A keeps as many spells, but fewer sets open                | 4.2%          | 4.2%        | 5.2%          |
+| B taps a creature A doesn't (to keep a spell affordable)   | 1.0%          | 0.1%        | 4.9%          |
+| Previous solver taps more creatures than A                 | 0             | 0           | 0.4%          |
+| Previous solver leaves fewer hand spells affordable than A | 0             | 0           | 0.2%          |
 
 When A and B differ they always differ in score: B departs from A's payment only for a better one (see Algorithm B).
 
@@ -130,14 +131,21 @@ A phone is slower than this machine, perhaps several times (not measured).
 - **A and B agree on about nine payments in ten.** Where they differ, B keeps one more spell affordable in 2–5% of payments, and almost never more than one. The rest of the difference is rule 2: the same number of spells, but more choice of which.
 - **B sometimes taps a creature land to keep a spell affordable** (1% in pool cases). That is rule 1 ranking above rule 3: a choice of priorities, not a fault, and the one to look at hardest.
 - **B costs about a thousand times A's work**, and grows steeply with the board: a late-game payment averages 2.3 ms here, worst 29 ms. A costs microseconds everywhere.
-- **The current solver is already as good as A on cases from the card pool**; its fault shows only in the stress cases.
+- **The previous solver was already as good as A on cases from the card pool**; its fault showed only in the stress cases.
 - **B's cost can come down** without changing its answers, by enumerating payments by kind of source (most lands are copies of a few kinds) instead of by individual land. Not implemented or measured.
 
-## The judgement to make
+## Decision
 
-Not made yet. The question is whether keeping one more spell affordable in 2–5% of casts (and more choice in another 4–5%) is worth about a thousand times the work, a few milliseconds per cast late in a game, and the occasional creature land tapped to keep a spell.
+Dec 2, 2026: **the game pays with Algorithm A**, the matroid greedy. `solvePayment` in `src/engine/mana.ts` is now that algorithm, and a test checks that it returns exactly the studied payment on 4,000 cases.
 
-Claude's reading, for discussion: A is the safe default (exact for its order, microseconds, no assumption about the player's plan), and the "Choose lands" override covers the casts where the player knows better. B earns its cost only if its rule 1 matches how players actually want to spend their mana, which the numbers can't tell us.
+The reasons:
+
+- **A and B agree on about nine payments in ten**, and where they differ, B keeps one more spell affordable in only 2–5% of payments.
+- **B costs about a thousand times the work**, a few milliseconds per payment late in a game here and more on a phone, for every cast, by both players and by Claude.
+- **B's rule 1 is an assumption about the player's plan** (more spells affordable is better) that the numbers can't confirm, and following it B sometimes taps a creature land to keep a spell affordable.
+- **A is exact for its order and assumes nothing about the hand.** Where the player knows better, the planned "Choose lands" override in the confirm step lets them choose (not built yet).
+
+The measurement tables above compare A with the solver before this decision ("Previous solver"); the script now compares A with the game's solver, which is A, so those rows read 0. To reproduce the earlier rows, run the script at commit e0c1e7a.
 
 ## References
 

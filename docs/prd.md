@@ -112,7 +112,7 @@ The engine follows the Magic Comprehensive Rules (at least the 14 November 2025 
 - **Costs:** the full cost, with additional and alternative costs, cost increases and reductions (Gran-Gran's discount, affinity for Allies) and X.
 - **Choices:** targets, modes, and how damage or counters are divided.
 
-Mana is paid automatically: players never tap lands by hand. The app taps lands first, and keeps the most useful colours open for the rest of the turn. It asks only when paying would tap a creature (a mana creature, an earthbent land, or a creature helping a waterbend cost), since that creature then can't attack or block, or when two choices leave different colours open and neither is clearly better. Then the confirm step shows which sources will be tapped.
+Mana is paid automatically: players never tap lands by hand. The app taps plain lands before creatures (a mana creature, an earthbent land), and of the lands, those making fewer colours first, so the flexible ones stay open for later spells; it doesn't look at the hand (the study is docs/mana-payment-study.md). It asks only when paying would tap a creature (a mana creature, an earthbent land, or a creature helping a waterbend cost), since that creature then can't attack or block. Then the confirm step shows which sources will be tapped.
 
 **Draws happen by themselves.** The draw for the turn and every "draw a card" effect move the card straight to the hand. The app asks only for the real choices: a "may draw", which cards to keep from "look at the top three", what to discard after "draw, then discard". A choice that belongs to the other player hands off.
 

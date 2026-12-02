@@ -4,7 +4,7 @@
  * of the hand tried with a plain matching). The measured comparison is scripts/mana-study.ts.
  */
 import { describe, expect, it } from 'vitest';
-import type { ManaSource } from '../src/engine/mana';
+import { solvePayment, type ManaSource } from '../src/engine/mana';
 import { greedyPayment, handAwarePayment, needOf, preferenceOrder, type Score } from '../src/engine/mana-study';
 import type { ManaSymbol } from '../src/engine/types';
 import { compare, poolCase, stressCase, type StudyCase } from './mana-study-cases';
@@ -86,6 +86,16 @@ describe('mana payment study', () => {
       }
     });
   }
+
+  it('the game\'s solver is the studied greedy: the same sources on every case', () => {
+    for (const make of [poolCase, stressCase]) {
+      for (const c of cases(2000, make)) {
+        const studied = greedyPayment(c.cost, c.sources);
+        const game = solvePayment(c.cost, c.sources);
+        expect(game?.sources.map((id) => c.sources.findIndex((s) => s.id === id)).sort((a, b) => a - b) ?? null).toEqual(studied ? [...studied].sort((a, b) => a - b) : null);
+      }
+    }
+  });
 
   it('the comparison runs on every case, and the hand-aware payment never scores worse', () => {
     for (const make of [poolCase, stressCase]) {

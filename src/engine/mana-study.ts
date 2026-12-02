@@ -1,6 +1,7 @@
 /**
  * Two ways to choose which sources pay a spell, side by side for the study in
- * docs/mana-payment-study.md. Neither is wired into the game: `solvePayment` (mana.ts) still pays.
+ * docs/mana-payment-study.md. The game pays with the first (`solvePayment` in mana.ts is the same
+ * algorithm, without the counters; tests/mana-study.test.ts checks they agree).
  *
  * - `greedyPayment`: the matroid greedy. Sources in a fixed order of preference; keep each one
  *   that still fits a valid payment. Optimal for that order (Rado–Edmonds), blind to the hand.
