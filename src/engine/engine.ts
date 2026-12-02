@@ -11,7 +11,7 @@ import { runEffects } from './effects';
 import { holds, matches, type Context } from './evaluate';
 import { parseCost } from './mana';
 import { castCost, costChoiceMissing, costChoiceProblem, costChoices, firstCreatureFlash, payCostChoices, usedFirstReductions } from './costs';
-import { costToPay, pay, riderCounters, spellPayment, waterbendOf } from './payment';
+import { costToPay, pay, riderCounters, spellPayment, waterbendOf, whyNotPayment } from './payment';
 import { seedRng } from './rng';
 import { stateBasedActions } from './sba';
 import { activatedAbilities, activatedOf, activationKey, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
@@ -512,7 +512,8 @@ function applyPriority(s: GameState, p: PlayerId, c: Choice): string | null {
       if (bad) return specs.length && !c.targets ? 'Choose targets' : bad;
       // Targets are chosen before costs are paid (601.2c, 601.2h): a sacrifice may take a target.
       event(s, `${playerName(s, p)} casts ${nameOf(s, c.object)}${c.x !== undefined ? ` with X = ${x}` : ''}${describeTargets(s, c.targets)}`);
-      const sources = spellPayment(s, p, c.object, x, c.cost, c.targets)!.sources;
+      if (c.payment) { const why = whyNotPayment(s, p, c.object, c.payment, x, c.cost, c.targets); if (why) return why; }
+      const sources = c.payment ?? spellPayment(s, p, c.object, x, c.cost, c.targets)!.sources;
       pay(s, p, sources);
       payCostChoices(s, p, choices, c.sacrificing, c.discarding);
       const permission = permissionToPlay(s, p, c.object, false);
@@ -825,7 +826,7 @@ function skip(s: GameState): void {
 }
 
 export { castCost, costChoices, libraryTopSeen } from './costs';
-export { manaSources, paymentPreview, tapForMana } from './payment';
+export { manaSources, paymentPreview, spellCost, spellPayment, tapForMana, whyNotPayment } from './payment';
 export { insteadCost, usableFromExile } from './permissions';
 export { cardLinks, type CardLink } from './links';
 export { activatedOf, spellOf } from './state';
@@ -833,3 +834,4 @@ export { proposedSplit, whyCantAttack, whyCantBlock } from './combat';
 export { characteristics, summoningSick } from './characteristics';
 export { nextInt, seedRng } from './rng';
 export type { Restriction, TargetSpec } from './abilities';
+export { coverage, paysExactly, type ManaSource } from './mana';

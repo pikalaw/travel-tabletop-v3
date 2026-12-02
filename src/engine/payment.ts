@@ -6,7 +6,7 @@
 import type { Effect, Filter } from './abilities';
 import { characteristics, isType, summoningSick, view } from './characteristics';
 import { amount, holds, matches, select, type Context } from './evaluate';
-import { manaValue, parseCost, solvePayment, type ManaSource } from './mana';
+import { manaValue, parseCost, paysExactly, solvePayment, type ManaSource } from './mana';
 import { activatedOf, activationKey, controlledBy, event, obj, printed, spellOf } from './state';
 import type { Choice, Color, GameState, ManaSymbol, ObjectId, PlayerId, Target } from './types';
 import { COLORS } from './types';
@@ -179,6 +179,25 @@ export function pay(s: GameState, p: PlayerId, sources: string[]): void {
  * cost: a waterbend, or the mana of the additional-cost option chosen (`option`); less reductions.
  */
 export function spellPayment(s: GameState, p: PlayerId, id: ObjectId, x = 0, option?: number, targets?: Target[][]) {
+  const { mana, waterbend } = spellCost(s, p, id, x, option, targets);
+  return costToPay(s, p, mana, waterbend, undefined, false, id);
+}
+
+/**
+ * A payment the player chose (the payment panel, PRD "Choosing lands"): null when exactly these
+ * sources pay the spell's cost now, otherwise why not.
+ */
+export function whyNotPayment(s: GameState, p: PlayerId, id: ObjectId, chosen: string[], x = 0, option?: number, targets?: Target[][]): string | null {
+  const { mana, waterbend } = spellCost(s, p, id, x, option, targets);
+  const all = manaSources(s, p, { waterbend: waterbend > 0, forSpell: id });
+  const picked = chosen.map((c) => all.find((m) => m.id === c));
+  if (new Set(chosen).size !== chosen.length || picked.some((m) => !m)) return "Those sources can't pay now";
+  const cost: ManaSymbol[] = waterbend ? [...mana, { kind: 'generic', amount: waterbend }] : mana;
+  return paysExactly(cost, picked as ManaSource[]) ? null : "Those sources don't pay the cost";
+}
+
+/** The mana a spell costs to cast now, and the waterbend part (paid by tapping artifacts and creatures, or mana). */
+export function spellCost(s: GameState, p: PlayerId, id: ObjectId, x = 0, option?: number, targets?: Target[][]): { mana: ManaSymbol[]; waterbend: number } {
   const o = obj(s, id);
   const spell = spellOf(s, id);
   const instead = permissionToPlay(s, p, id, false)?.cost;
@@ -199,7 +218,7 @@ export function spellPayment(s: GameState, p: PlayerId, id: ObjectId, x = 0, opt
   const reduced = cost.map((m): ManaSymbol => { if (m.kind !== 'generic' || off <= 0) return m; const take = Math.min(off, m.amount); off -= take; return { kind: 'generic', amount: m.amount - take }; });
   const chosen = option !== undefined ? spell?.costOptions?.[option]?.cost : undefined;
   const extraMana = [extra?.mana, chosen?.mana].filter((m): m is string => !!m);
-  return costToPay(s, p, [...reduced, ...extraMana.flatMap(parseCost)], insteadWaterbend + waterbendOf(extra, x) + waterbendOf(chosen, x), undefined, false, id);
+  return { mana: [...reduced, ...extraMana.flatMap(parseCost)], waterbend: insteadWaterbend + waterbendOf(extra, x) + waterbendOf(chosen, x) };
 }
 
 /** A cost's waterbend amount: its number, or X ("waterbend {X}"). */
@@ -225,7 +244,8 @@ export function riderCounters(s: GameState, sources: string[], spell: ObjectId):
  */
 export function paymentPreview(s: GameState, p: PlayerId, c: Choice): { tapped: ObjectId[]; floating: number; converted: boolean } | null {
   let pay: { sources: string[] } | null = null;
-  if (c.kind === 'cast') pay = s.objects[c.object] ? spellPayment(s, p, c.object, c.x ?? 0, c.cost, c.targets) : null;
+  if (c.kind === 'cast' && c.payment) pay = s.objects[c.object] && !whyNotPayment(s, p, c.object, c.payment, c.x ?? 0, c.cost, c.targets) ? { sources: c.payment } : null;
+  else if (c.kind === 'cast') pay = s.objects[c.object] ? spellPayment(s, p, c.object, c.x ?? 0, c.cost, c.targets) : null;
   else if (c.kind === 'activate') {
     const a = s.objects[c.object] ? activatedOf(s, c.object)[c.ability] : undefined;
     if (!a) return null;

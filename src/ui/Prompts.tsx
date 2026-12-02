@@ -3,13 +3,16 @@
  * activation in progress needs (an intent). Effects ask through a few general decisions (pick,
  * arrange, may, pay or else, choose a colour), so a new mechanic needs no new prompt here.
  */
-import type { Dispatch, StateUpdater } from 'preact/hooks';
-import { activatedOf, blockCandidates, characteristics, insteadCost, triggerTargetOptions } from '../engine/engine';
-import type { Choice, Color, Decision, GameState, ObjectId, PlayerId, Target } from '../engine/types';
+import { useState, type Dispatch, type StateUpdater } from 'preact/hooks';
+import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, manaSources, spellCost, spellPayment, triggerTargetOptions, type ManaSource } from '../engine/engine';
+import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
-import type { Intent, Need } from '../host/steps';
+import { toChoice, type Intent, type Need } from '../host/steps';
 import { formatCost, nameOf, playerName } from './model';
 import { CardList } from './Sheets';
+import { Dot, Generic, ManaText, Symbol } from './Mana';
+
+const COLOUR_NAMES: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 
 /** The answer being built for the engine's decision, much of it chosen on the board. */
 export interface Answering {
@@ -146,20 +149,20 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     }
     case 'may': return (
       <div class="prompt">
-        <p>You may {d.text}.</p>
+        <p>You may <ManaText text={d.text} />.</p>
         <div class="row"><button class="btn" onClick={() => send({ kind: 'no' })} data-testid="no">No</button><button class="btn primary" onClick={() => send({ kind: 'yes' })} data-testid="yes">Yes</button></div>
       </div>
     );
     case 'payOrElse': return (
       <div class="prompt">
-        <p>Pay {payWords(d)}? {d.reward ? `If you do, ${d.reward}.` : `If you don't, ${d.otherwise}.`}</p>
+        <p>Pay <ManaText text={payWords(d)} />? <ManaText text={d.reward ? `If you do, ${d.reward}.` : `If you don't, ${d.otherwise}.`} /></p>
         <div class="row"><button class="btn" onClick={() => send({ kind: 'no' })} data-testid="no">Don't pay</button><button class="btn primary" onClick={() => send({ kind: 'yes' })} data-testid="yes">Pay</button></div>
       </div>
     );
     case 'chooseColor': return (
       <div class="prompt">
         <p>Choose a colour for {nameOf(s, d.object)}</p>
-        <div class="row">{d.options.map((c: Color) => <button key={c} class={`btn pipbtn ${c}`} onClick={() => send({ kind: 'color', color: c })}>{c}</button>)}</div>
+        <div class="row">{d.options.map((c: Color) => <button key={c} class={`btn pipbtn ${c}`} onClick={() => send({ kind: 'color', color: c })} aria-label={COLOUR_NAMES[c]}><Dot kinds={[c]} /> {COLOUR_NAMES[c]}</button>)}</div>
       </div>
     );
     case 'arrange': return (
@@ -178,7 +181,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       const inHand = d.from.every((id) => s.objects[id]?.zone === `${d.player}.hand`);
       return (
         <div class={`prompt ${d.from.length > 4 && !inHand ? 'tall' : ''}`}>
-          <p>{d.text}{d.maxPower !== undefined ? ` (power ${power}/${d.maxPower})` : d.max > 1 ? ` (${n}/${d.max})` : ''}</p>
+          <p><ManaText text={d.text} />{d.maxPower !== undefined ? ` (power ${power}/${d.maxPower})` : d.max > 1 ? ` (${n}/${d.max})` : ''}</p>
           {!inHand && <CardList s={s} ids={d.from} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} onWhy={why} />}
           <div class="row">
             {d.orNone && <button class="btn" onClick={() => send({ kind: 'pick', cards: [] })} data-testid="no">{d.none ?? 'None'}</button>}
@@ -191,14 +194,14 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       const on = a.chosen.map(Number);
       return (
         <div class="prompt">
-          <p>{d.text}</p>
-          {d.options.map((o, i) => <button key={i} class={`btn opt ${on.includes(i) ? 'on' : ''}`} onClick={() => a.toggleChosen(String(i), d.max!)} data-testid={`option-${i}`}>{o}</button>)}
+          <p><ManaText text={d.text} /></p>
+          {d.options.map((o, i) => <button key={i} class={`btn opt ${on.includes(i) ? 'on' : ''}`} onClick={() => a.toggleChosen(String(i), d.max!)} data-testid={`option-${i}`}><ManaText text={o} /></button>)}
           <div class="row"><button class="btn primary" onClick={() => send({ kind: 'options', indices: on })} data-testid="done">{on.length ? 'Done' : 'None'}</button></div>
         </div>
       );
     } else return (
       <div class="prompt">
-        <p>{d.text}</p>
+        <p><ManaText text={d.text} /></p>
         {d.cards && <CardList s={s} ids={d.cards} selectable={new Set()} selected={new Set()} onPick={() => undefined} onWhy={why} />}
         <div class="menu">{d.options.map((o, i) => <button key={i} class={`btn ${i === 0 ? 'primary' : ''}`} onClick={() => send({ kind: 'option', index: i })} data-testid={`option-${i}`}>{o}</button>)}</div>
       </div>
@@ -207,7 +210,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       const given = d.options.reduce((n, id) => n + (a.split[id] ?? 0), 0);
       return (
         <div class="prompt">
-          <p>{d.text} ({given}/{d.total})</p>
+          <p><ManaText text={d.text} /> ({given}/{d.total})</p>
           {d.options.map((id) => (
             <div key={id} class="row stepper">
               <span>{nameOf(s, id)}</span>
@@ -264,7 +267,7 @@ export function IntentPrompt(c: Casting) {
       return (
         <div class="prompt">
           <p><b>{name}</b>: choose {need.max === 1 ? 'one' : `${need.min === need.max ? need.min : `${need.min} to ${need.max}`}`}</p>
-          {need.options.map((m, i) => <button key={i} class={`btn opt ${c.modes.includes(i) ? 'on' : ''}`} disabled={!m.ok} onClick={() => pickMode(i)} data-testid={`mode-${i}`}>{m.text}</button>)}
+          {need.options.map((m, i) => <button key={i} class={`btn opt ${c.modes.includes(i) ? 'on' : ''}`} disabled={!m.ok} onClick={() => pickMode(i)} data-testid={`mode-${i}`}><ManaText text={m.text} /></button>)}
           <div class="row">{cancel}{need.max > 1 && <button class="btn primary" disabled={c.modes.length < need.min} onClick={() => setIntent({ ...intent, modes: [...c.modes].sort(), targets: [] })}>Done</button>}</div>
         </div>
       );
@@ -272,7 +275,7 @@ export function IntentPrompt(c: Casting) {
     case 'cost': return (
       <div class="prompt">
         <p><b>{name}</b>: as an additional cost</p>
-        {need.options.map((o, i) => <button key={i} class="btn opt" disabled={!o.ok} onClick={() => setIntent({ ...intent, cost: i })} data-testid={`cost-${i}`}>{o.text}</button>)}
+        {need.options.map((o, i) => <button key={i} class="btn opt" disabled={!o.ok} onClick={() => setIntent({ ...intent, cost: i })} data-testid={`cost-${i}`}><ManaText text={o.text} /></button>)}
         <div class="row">{cancel}</div>
       </div>
     );
@@ -311,7 +314,14 @@ export function IntentPrompt(c: Casting) {
       </div>
     );
     case 'confirm': {
-      if (c.plainPayment) return null; // it goes straight on the stack
+      if (c.plainPayment && !intent.choosing) return null; // it goes straight on the stack
+      // A spell's payment is the payment panel; an ability's, or one that converts mana, a plain confirm.
+      if (intent.kind === 'cast' && !intent.free) {
+        const suggested = spellPayment(s, c.actor, intent.object, intent.x ?? 0, intent.cost, intent.targets);
+        if (suggested && !suggested.sources.some((id) => id.startsWith('via:'))) {
+          return <PaymentPanel s={s} actor={c.actor} intent={intent} suggested={suggested.sources} cancel={cancel} send={c.send} />;
+        }
+      }
       const printed = s.setup.cards[s.objects[intent.object]!.card]!;
       const player = s.decision?.player ?? s.objects[intent.object]!.controller;
       const cost = intent.kind === 'cast' ? (insteadCost(s, player, intent.object) ?? formatCost(printed.manaCost, intent.x ?? 0))
@@ -320,7 +330,7 @@ export function IntentPrompt(c: Casting) {
       return (
         <div class="prompt">
           <p><b>{intent.kind === 'cast' ? `Cast ${name}` : `Activate ${name}`}</b>{intent.targets.flat().length > 0 && <span> · target {intent.targets.flat().map((t) => targetName(s, t)).join(', ')}</span>}</p>
-          <p class="dim">Cost {cost || 'none'}{preview ? ` · taps ${preview.tapped.map((id) => nameOf(s, id)).join(', ') || 'nothing'}${preview.floating ? ` · ${preview.floating} floating` : ''}` : ' · not enough mana'}</p>
+          <p class="dim">Cost {cost ? <ManaText text={cost} /> : 'none'}{preview ? ` · taps ${preview.tapped.map((id) => nameOf(s, id)).join(', ') || 'nothing'}${preview.floating ? ` · ${preview.floating} floating` : ''}` : ' · not enough mana'}</p>
           <div class="row">
             {cancel}<button class="btn primary" onClick={() => c.send(c.confirm)} data-tip="Pay the cost with the outlined sources and put it on the stack." data-testid="confirm">{intent.kind === 'cast' ? 'Cast' : 'Activate'}</button>
           </div>
@@ -328,4 +338,65 @@ export function IntentPrompt(c: Casting) {
       );
     }
   }
+}
+
+/** The source a payment unit comes from: "L3#1" and "wb:L3" are L3; floating mana has none. */
+const objectOf = (id: string) => (id.startsWith('pool:') || id.startsWith('combat:') ? null : id.replace(/^wb:/, '').split('#')[0]!.replace(/^many:/, '').split('+')[0]!);
+
+/**
+ * The payment panel (PRD, "Choosing lands"): the cost as dots filling as the chosen sources cover
+ * it, a row of dots per kind of source (filled will be tapped; a tap switches one), and Cast once the
+ * selection pays exactly. Opens with the app's own choice.
+ */
+function PaymentPanel({ s, actor, intent, suggested, cancel, send }: { s: GameState; actor: PlayerId; intent: Intent; suggested: string[]; cancel: preact.JSX.Element; send: (c: Choice) => void }) {
+  const [chosen, setChosen] = useState<string[]>(suggested);
+  const { mana, waterbend } = spellCost(s, actor, intent.object, intent.x ?? 0, intent.cost, intent.targets);
+  const cost: ManaSymbol[] = waterbend ? [...mana, { kind: 'generic', amount: waterbend }] : mana;
+  const sources = manaSources(s, actor, { waterbend: waterbend > 0, forSpell: intent.object });
+  const picked = sources.filter((m) => chosen.includes(m.id));
+  const cover = coverage(cost, picked);
+  const coloured: ManaSymbol[] = cost.filter((m) => m.kind !== 'generic' && m.kind !== 'x');
+  const generic = cost.reduce((n, m) => n + (m.kind === 'generic' ? m.amount : 0), 0);
+  const missing = coloured.filter((_, k) => !cover.symbols[k]);
+  const pays = missing.length === 0 && cover.generic === generic && cover.extra === 0;
+  // Rows: floating mana first, then one row per kind of source; a creature, or a source paying only a waterbend, on its own.
+  const rows = new Map<string, { name: string; creature: boolean; waterbend: boolean; units: ManaSource[] }>();
+  for (const m of sources) {
+    const o = objectOf(m.id);
+    const name = o ? nameOf(s, o) : 'Floating';
+    const key = !o ? 'floating' : m.creature || m.genericOnly ? m.id : `${name}|${m.makes.join('')}`;
+    const row = rows.get(key) ?? { name, creature: !!m.creature || (!!m.genericOnly && characteristics(s, s.objects[o!]!).types.includes('Creature')), waterbend: !!m.genericOnly, units: [] };
+    row.units.push(m);
+    rows.set(key, row);
+  }
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  return (
+    <div class="prompt" data-testid="payment">
+      <p><b>Cast {nameOf(s, intent.object)}</b>{intent.targets.flat().length > 0 && <span> · target {intent.targets.flat().map((t) => targetName(s, t)).join(', ')}</span>}</p>
+      <div class="pay-cost" data-testid="pay-cost">
+        <span>Pay</span>
+        {cost.map((m, i) => {
+          const k = coloured.indexOf(m);
+          return <Symbol key={i} sym={m} filled={m.kind === 'generic' ? cover.generic >= generic : k >= 0 && !!cover.symbols[k]} />;
+        })}
+        <span class={`pay-status ${pays ? 'ok' : ''}`} data-testid="pay-status">
+          {pays ? 'Pays ✓' : missing.length || cover.generic < generic
+            ? <>Still needs {missing.map((m, i) => <Symbol key={i} sym={m} filled />)}{cover.generic < generic && <Generic n={generic - cover.generic} />}</>
+            : `${cover.extra} too many`}
+        </span>
+      </div>
+      <div class="pay-rows">
+        {[...rows.values()].map((row) => (
+          <div key={row.name + row.units[0]!.id} class="pay-row" data-testid={`pay-row-${row.name}`}>
+            <span class="name">{row.name}{row.waterbend ? ' (waterbend)' : ''}</span>
+            {row.units.map((m) => <Dot key={m.id} kinds={m.genericOnly ? ['C'] : m.makes} filled={chosen.includes(m.id)} ring={row.creature} onClick={() => toggle(m.id)} testid={`pay-dot-${row.name}`} />)}
+            {row.creature && row.units.some((m) => chosen.includes(m.id)) && <span class="note">can't attack or block this turn</span>}
+          </div>
+        ))}
+      </div>
+      <div class="row">
+        {cancel}<button class="btn primary" disabled={!pays} onClick={() => send({ ...toChoice(intent), payment: chosen } as Choice)} data-tip="Tap the chosen sources and put it on the stack." data-testid="confirm">Cast</button>
+      </div>
+    </div>
+  );
 }

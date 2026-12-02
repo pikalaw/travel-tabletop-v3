@@ -293,7 +293,8 @@ export type Choice =
   | { kind: 'pass' }
   | { kind: 'play'; object: ObjectId }
   /** `cost`: which of the spell's additional-cost options; `sacrificing`, `discarding`: what a cost that takes objects takes. */
-  | { kind: 'cast'; object: ObjectId; targets?: Target[][]; modes?: number[]; x?: number; cost?: number; sacrificing?: ObjectId[]; discarding?: ObjectId[] }
+  /** `payment`: the mana sources the player chose (ids as `manaSources` gives them); without it, the solver chooses. */
+  | { kind: 'cast'; object: ObjectId; targets?: Target[][]; modes?: number[]; x?: number; cost?: number; sacrificing?: ObjectId[]; discarding?: ObjectId[]; payment?: string[] }
   /** `tapping`: the creatures tapped for a "tap an untapped creature you control" cost. */
   | { kind: 'activate'; object: ObjectId; ability: number; targets?: Target[][]; tapping?: ObjectId[]; sacrificing?: ObjectId[]; discarding?: ObjectId[] }
   | { kind: 'order'; triggers: number[] }

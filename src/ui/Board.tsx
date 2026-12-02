@@ -34,8 +34,10 @@ export interface BoardHandlers {
   onPlayer: (p: PlayerId) => void;
   onPile: (p: PlayerId, pile: 'graveyard' | 'exile') => void;
   onHandChip: () => void;
-  /** A card dragged out of the hand was dropped: on a target, or elsewhere. */
-  onDrop: (id: ObjectId, at: Target | null) => void;
+  /** A card dragged out of the hand was dropped: on a target, or elsewhere; on Choose lands, `choosing`. */
+  onDrop: (id: ObjectId, at: Target | null, choosing?: boolean) => void;
+  /** The sources that would pay for this card from the hand, lit while it is dragged. */
+  payingFor: (id: ObjectId) => ObjectId[];
 }
 
 /** Claude's side of the chat on the board (M6): its speech bubble, and its name as the way into the chat. */
@@ -92,10 +94,12 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
   );
 }
 
-function LandsStrip({ s, p, marks, h }: { s: GameState; p: PlayerId; marks: Marks; h: BoardHandlers }) {
+function LandsStrip({ s, p, marks, h, dragging }: { s: GameState; p: PlayerId; marks: Marks; h: BoardHandlers; dragging?: ObjectId[] | null }) {
   const { chips, open, floating } = landsStrip(s, p);
+  // While a card is dragged: the lands that would pay it lit, and the open pips a drop zone (PRD, "Choosing lands").
+  if (dragging) marks = { ...marks, paying: new Set([...marks.paying, ...dragging]) };
   return (
-    <div class="lands" data-testid={`lands-${p}`}>
+    <div class={`lands ${dragging ? 'dragging' : ''}`} data-testid={`lands-${p}`}>
       <div class="chips">
         {chips.map((c) => {
           const pick = c.ids.find((id) => marks.selectable.has(id));
@@ -108,8 +112,8 @@ function LandsStrip({ s, p, marks, h }: { s: GameState; p: PlayerId; marks: Mark
           );
         })}
       </div>
-      <span class="avail">
-        {open.length ? 'open' : ''}{open.map((c, i) => <span key={i} class={`pip ${COLOR_CLASS(c)}`} />)}
+      <span class="avail" {...(dragging ? { 'data-target': 'choose-lands', 'data-testid': 'choose-lands' } : {})}>
+        {dragging ? 'Choose lands' : open.length ? 'open' : ''}{open.map((c, i) => <span key={i} class={`pip ${COLOR_CLASS(c)}`} />)}
         {floating.map((c, i) => <span key={`f${i}`} class={`pip float ${COLOR_CLASS(c)}`} />)}
       </span>
     </div>
@@ -290,7 +294,7 @@ function Band({ s, lit, marks, h, children }: { s: GameState; lit: boolean; mark
 }
 
 /** The hand: a sideways drag scrolls; a drag up or down lifts a card to cast it; a tap opens it. */
-function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Marks; h: BoardHandlers; onLift: (lifted: boolean) => void }) {
+function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Marks; h: BoardHandlers; onLift: (lifted: ObjectId | null) => void }) {
   // The pointer's last press in the hand: `down` while pressed, `lifted` once it became a drag.
   const drag = useRef<{ id: ObjectId; x: number; y: number; lifted: boolean; down: boolean } | null>(null);
   const [ghost, setGhost] = useState<{ id: ObjectId; x: number; y: number } | null>(null);
@@ -301,7 +305,7 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
     if (!d.lifted && Math.abs(e.clientY - d.y) > 14 && Math.abs(e.clientY - d.y) > Math.abs(e.clientX - d.x)) {
       d.lifted = true;
       (e.target as Element).setPointerCapture?.(e.pointerId);
-      onLift(true);
+      onLift(d.id);
     }
     if (d.lifted) setGhost({ id: d.id, x: e.clientX, y: e.clientY });
   };
@@ -309,13 +313,13 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
     const d = drag.current;
     if (!d?.down) return;
     d.down = false;
-    if (pressIsLong()) { if (d.lifted) { setGhost(null); onLift(false); } d.lifted = true; return; } // not a tap, not a drop
+    if (pressIsLong()) { if (d.lifted) { setGhost(null); onLift(null); } d.lifted = true; return; } // not a tap, not a drop
     if (!d.lifted) return; // a tap: handled on its click (below)
-    setGhost(null);
-    onLift(false);
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-target]');
     const t = el?.getAttribute('data-target');
-    h.onDrop(d.id, t && t !== 'cast' ? t : null);
+    setGhost(null);
+    onLift(null);
+    h.onDrop(d.id, t && t !== 'cast' && t !== 'choose-lands' ? t : null, t === 'choose-lands');
   };
   // A tap opens the card on its click, not on pointerup: opened earlier, the full view would be under
   // the finger when the browser delivers the tap's click, which would then close it or press Cast.
@@ -323,7 +327,7 @@ function Hand({ s, p, marks, h, onLift }: { s: GameState; p: PlayerId; marks: Ma
     const d = drag.current;
     if (d && d.id === id && !d.lifted && Math.abs(e.clientX - d.x) < 8) h.onCard(id);
   };
-  const cancel = () => { if (drag.current?.lifted) { setGhost(null); onLift(false); } drag.current = null; };
+  const cancel = () => { if (drag.current?.lifted) { setGhost(null); onLift(null); } drag.current = null; };
   // "You may look at the top card of your library any time" (Hakoda): it sits at the end of the hand, marked, only while the hand shows.
   const top = libraryTopSeen(s, p);
   const ids = [...s.zones[`${p}.hand`], ...(top ? [top] : [])];
@@ -437,7 +441,7 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
 }) {
   const top = other(bottom);
   const rings = targetRings(s);
-  const [lifted, setLifted] = useState(false);
+  const [lifted, setLifted] = useState<ObjectId | null>(null);
   const [arrowFrom, setArrowFrom] = useState<ObjectId | null>(null);
   const root = useRef<HTMLDivElement>(null);
   // Tapping a stack item also points the arrow at its targets.
@@ -454,11 +458,13 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
       )}
     </div>
   );
-  const bandEl = <Band s={s} lit={lifted} marks={marks} h={h}>{band}</Band>;
+  // While a castable card is dragged, the lands that would pay it (none for a land, or a card that can't be cast).
+  const paying = lifted ? h.payingFor(lifted) : [];
+  const bandEl = <Band s={s} lit={!!lifted} marks={marks} h={h}>{band}</Band>;
   const me = (
     <div class={`half me ${bottom}`}>
       <Field s={s} p={bottom} marks={marks} rings={rings} h={h} />
-      <LandsStrip s={s} p={bottom} marks={marks} h={h} />
+      <LandsStrip s={s} p={bottom} marks={marks} h={h} dragging={paying.length ? paying : null} />
       <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} speech={speech} />
     </div>
   );

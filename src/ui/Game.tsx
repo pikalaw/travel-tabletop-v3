@@ -284,7 +284,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     return c.types.includes('Land') && !c.types.includes('Creature');
   });
   // A free cast (an effect's "without paying its mana cost") has no payment to confirm either.
-  const straightOn = plainPayment || (!!intent?.free && need?.kind === 'confirm');
+  const straightOn = (plainPayment && !intent?.choosing) || (!!intent?.free && need?.kind === 'confirm');
   useEffect(() => { if (intent && straightOn) send(toChoice(intent)); }, [intent, straightOn]);
   const startIntent = (i: Intent, drop: Target | null = null) => {
     if (!actor) return;
@@ -401,19 +401,26 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     onPlayer: (p: PlayerId) => onPick(p),
     onPile: (p: PlayerId, which: 'graveyard' | 'exile') => setPile({ p, pile: which }),
     onHandChip: () => (beat ? setPlay(null) : off && actor === me ? takeLook() : setFolded((f) => !f)),
-    onDrop: (id: ObjectId, at: Target | null) => {
+    onDrop: (id: ObjectId, at: Target | null, choosing = false) => {
       if (!priorityHere || !actor) return;
       const o = s.objects[id]!;
       if (characteristics(s, o).types.includes('Land')) { send({ kind: 'play', object: id }); return; }
       const acts = legalActions(s);
       if (!acts.some((c) => c.kind === 'cast' && c.object === id)) { setToast(`${nameOf(s, id)}: ${whyNot(s, actor, { kind: 'cast', object: id }) ?? "it can't be cast now"}`); return; }
-      startIntent({ kind: 'cast', object: id, targets: [] }, at);
+      startIntent({ kind: 'cast', object: id, targets: [], ...(choosing ? { choosing } : {}) }, at);
+    },
+    // While a card is dragged, the lands that would pay for it light up (PRD, "Choosing lands").
+    payingFor: (id: ObjectId) => {
+      if (!priorityHere || !actor || s.objects[id]?.zone !== `${actor}.hand`) return [];
+      const pay = paymentPreview(s, actor, { kind: 'cast', object: id, targets: [] });
+      return pay ? pay.tapped : [];
     },
   };
 
   const onAction = (id: ObjectId, a: CardAction) => {
     if (a.kind === 'play') { send({ kind: 'play', object: id }); return; }
     if (a.kind === 'cast') startIntent({ kind: 'cast', object: id, targets: [] });
+    else if (a.kind === 'castChoosing') startIntent({ kind: 'cast', object: id, targets: [], choosing: true });
     else startIntent({ kind: 'activate', object: id, ability: a.ability, targets: [] });
   };
 

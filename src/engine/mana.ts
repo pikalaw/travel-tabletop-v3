@@ -67,9 +67,8 @@ export function solvePayment(cost: readonly ManaSymbol[], sources: readonly Mana
     .sort((a, b) => Number(!!b.s.floating) - Number(!!a.s.floating) || Number(!!a.s.genericOnly) - Number(!!b.s.genericOnly)
       || Number(!!a.s.creature) - Number(!!b.s.creature) || a.s.makes.length - b.s.makes.length || a.i - b.i)
     .map((x) => x.s);
-  const needs = cost.flatMap((sym): (readonly (Color | 'C')[])[] =>
-    sym.kind === 'color' ? [[sym.color]] : sym.kind === 'hybrid' ? [sym.colors] : sym.kind === 'colorless' ? [['C']] : []);
-  const generic = cost.reduce((n, s) => n + (s.kind === 'generic' ? s.amount : 0), 0);
+  const needs = needsOf(cost);
+  const generic = genericOf(cost);
   const total = needs.length + generic;
   if (total > order.length || matched(needs, order) < needs.length) return null;
   const kept: ManaSource[] = [];
@@ -97,4 +96,39 @@ function matched(needs: readonly (readonly (Color | 'C')[])[], sources: readonly
   let n = 0;
   for (let need = 0; need < needs.length; need++) if (augment(need, new Array<boolean>(sources.length).fill(false))) n++;
   return n;
+}
+
+/** Needs as the solver sees them: one list of acceptable kinds per coloured, hybrid or colourless symbol. */
+const needsOf = (cost: readonly ManaSymbol[]) => cost.flatMap((sym): (readonly (Color | 'C')[])[] =>
+  sym.kind === 'color' ? [[sym.color]] : sym.kind === 'hybrid' ? [sym.colors] : sym.kind === 'colorless' ? [['C']] : []);
+const genericOf = (cost: readonly ManaSymbol[]) => cost.reduce((n, s) => n + (s.kind === 'generic' ? s.amount : 0), 0);
+
+/** Whether exactly these sources pay `cost`: one per symbol and generic, every symbol matched. */
+export function paysExactly(cost: readonly ManaSymbol[], sources: readonly ManaSource[]): boolean {
+  const needs = needsOf(cost);
+  return sources.length === needs.length + genericOf(cost) && matched(needs, sources) === needs.length;
+}
+
+/**
+ * How far these sources go towards `cost`, for the payment panel: which coloured symbols (by index
+ * among them) a maximum matching covers, how much of the generic part the rest covers, and how many
+ * sources are left over.
+ */
+export function coverage(cost: readonly ManaSymbol[], sources: readonly ManaSource[]): { symbols: boolean[]; generic: number; extra: number } {
+  const needs = needsOf(cost);
+  const matchOf = new Array<number>(sources.length).fill(-1);
+  const can = (src: number, need: number) => !sources[src]!.genericOnly && needs[need]!.some((m) => sources[src]!.makes.includes(m));
+  const augment = (need: number, seen: boolean[]): boolean => {
+    for (let src = 0; src < sources.length; src++) {
+      if (seen[src] || !can(src, need)) continue;
+      seen[src] = true;
+      if (matchOf[src] === -1 || augment(matchOf[src]!, seen)) { matchOf[src] = need; return true; }
+    }
+    return false;
+  };
+  for (let need = 0; need < needs.length; need++) augment(need, new Array<boolean>(sources.length).fill(false));
+  const symbols = needs.map((_, k) => matchOf.includes(k));
+  const spare = matchOf.filter((m) => m === -1).length;
+  const generic = Math.min(spare, genericOf(cost));
+  return { symbols, generic, extra: spare - generic };
 }

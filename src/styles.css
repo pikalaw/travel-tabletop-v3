@@ -480,3 +480,30 @@ button { font: inherit; color: inherit; }
 
 /* Momo on the home screen: a round crop of his card's art, between the game lists. */
 .momo { width: 72px; height: 72px; margin: 14px auto; border-radius: 50%; background-size: 232% auto; background-position: 67% 15%; box-shadow: 0 0 0 2px var(--line); }
+
+/* ----- mana as dots (PRD, "Mana as dots") */
+.mdot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: -3px; margin: 0 1px; border: 0; padding: 0; color: rgba(0, 0, 0, .45); font: 700 8px/1 system-ui, sans-serif; }
+.mdot.diamond { border-radius: 3px; transform: rotate(45deg) scale(.82); }
+.mdot.diamond .mletter { transform: rotate(-45deg); }
+.mdot.generic { background: #c9c3bd; color: #222; font-size: 10px; }
+.mdot.off { background: transparent !important; box-shadow: inset 0 0 0 2px rgba(201, 195, 189, .7); color: var(--ink-3); }
+.mdot.ring { box-shadow: 0 0 0 2px var(--gold); }
+.mdot.off.ring { box-shadow: inset 0 0 0 2px rgba(201, 195, 189, .7), 0 0 0 2px var(--gold); }
+.mdot.tap { width: 30px; height: 30px; margin: 3px; font-size: 10px; cursor: pointer; }
+.mcost { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; }
+/* The payment panel */
+.pay-cost { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pay-cost .mdot { width: 22px; height: 22px; font-size: 10px; }
+.pay-status { margin-left: auto; font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
+.pay-status.ok { color: var(--gold); }
+.pay-rows { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; max-height: 34dvh; overflow-y: auto; }
+.pay-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pay-row .name { min-width: 112px; font-size: 13px; }
+.pay-row .note { font-size: 11px; color: var(--gold); }
+/* The full view's suggested payment */
+.taps { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-3); margin: 2px 0 6px; }
+/* While a card is dragged: the lands that would pay, and the Choose lands drop zone */
+.lands.dragging .chip:not(.paying) { opacity: .4; }
+.lands.dragging { position: relative; }
+.lands.dragging .avail { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 5; min-width: 132px; min-height: 52px; justify-content: center; border: 2px dashed var(--gold); border-radius: 12px; color: var(--gold); font-size: 14px; font-weight: 600; background: rgba(30, 24, 12, .88); }
+.lands.dragging .avail .pip { display: none; }

@@ -4,9 +4,10 @@
  * the reason when it isn't legal. Rulings below.
  */
 import { pool } from '../cards/pool';
-import { activatedOf, cardLinks, characteristics, whyNot } from '../engine/engine';
+import { activatedOf, cardLinks, characteristics, manaSources, spellPayment, whyNot, type ManaSource } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, linkLines, nameOf, ptBreakdown, restrictionWords } from './model';
+import { Dot, ManaText } from './Mana';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useSwipe } from './swipe';
 
@@ -37,7 +38,7 @@ function useShrinkingPicture() {
   return { ref, onScroll: fit };
 }
 
-export type CardAction = { kind: 'cast' } | { kind: 'play' } | { kind: 'activate'; ability: number };
+export type CardAction = { kind: 'cast' } | { kind: 'castChoosing' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
 export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate, onClose }: {
   s: GameState; id: ObjectId;
@@ -74,7 +75,10 @@ export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate
     const land = c.types.includes('Land');
     const why = o.zone === 'battlefield' ? null : greyed(whyNot(s, who, land ? { kind: 'play', object: id } : { kind: 'cast', object: id }));
     const offered = o.zone.endsWith('.hand') || (actor && !why) || cardLinks(s, id).some((l) => l.kind === 'castable' && l.player === who);
-    if (o.zone !== 'battlefield' && offered) actions.push(land ? { label: 'Play', why, act: { kind: 'play' } } : { label: 'Cast', why, act: { kind: 'cast' } });
+    if (o.zone !== 'battlefield' && offered) {
+      if (land) actions.push({ label: 'Play', why, act: { kind: 'play' } });
+      else actions.push({ label: 'Cast', why, act: { kind: 'cast' } }, { label: 'Cast, choosing lands…', why, act: { kind: 'castChoosing' } });
+    }
     activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
@@ -91,6 +95,13 @@ export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate
     <button key={to} class="btn chipbtn linkbtn" onClick={() => onNavigate(to)} data-testid={`link-${nameOf(s, to)}`}>
       {nameOf(s, to)}{s.objects[to]!.controller !== o.controller ? ` (${s.setup.players[s.objects[to]!.controller].name}'s)` : ''}
     </button>
+  );
+  // What Cast would tap (PRD, "Choosing lands"): the app's own payment, as dots; a ringed dot is a creature.
+  const suggested = who && actions.some((a) => a.act.kind === 'cast') ? spellPayment(s, who, id) : null;
+  const sources = suggested ? manaSources(s, who!, { forSpell: id }) : [];
+  const tapped = suggested?.sources.map((u) => sources.find((m) => m.id === u)).filter((m): m is ManaSource => !!m) ?? [];
+  const taps = tapped.length > 0 && (
+    <div class="taps" data-testid="taps">Taps {tapped.map((m) => <Dot key={m.id} kinds={m.makes} ring={!!m.creature} />)}</div>
   );
   return (
     <div class="sheet full" data-testid="card-view" onClick={onClose}>
@@ -121,17 +132,17 @@ export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate
           {c.abilitiesRemoved && <p class="dim">It has lost all abilities.</p>}
           {c.keywords.length > 0 && <p class="dim">{c.keywords.join(', ')}</p>}
           {c.restrictions.length > 0 && <p class="dim">{[...new Set(c.restrictions.map(restrictionWords))].join(', ')}</p>}
-          {!ability && <p class="oracle">{printed.text}</p>}
-          {o.zone !== 'battlefield' && linkLines(s, id).map((line) => <p key={line} class="pile-link" data-testid="pile-link">{line}</p>)}
+          {!ability && <p class="oracle"><ManaText text={printed.text} /></p>}
+          {o.zone !== 'battlefield' && linkLines(s, id).map((line) => <p key={line} class="pile-link" data-testid="pile-link"><ManaText text={line} /></p>)}
           {attached.length > 0 && <p class="dim linked">Attached: {attached.map(link)}</p>}
           {hostId !== id && <p class="dim linked">{c.subtypes.includes('Aura') ? 'Enchanting' : 'Attached to'}: {link(hostId)}</p>}
           {o.targets && o.targets.flat().length > 0 && <p class="dim">Targets: {o.targets.flat().map((t) => (t === 'p1' || t === 'p2' ? s.setup.players[t].name : s.objects[t] ? nameOf(s, t) : 'gone')).join(', ')}</p>}
           <div class="actions">
             {actions.map((a, i) => (
-              <button key={i} class={`btn ${a.why ? 'off' : 'primary'}`} disabled={!!a.why} onClick={() => onAction(a.act)} data-testid={`action-${a.act.kind}`}>
-                {a.label}{a.why && <span class="why">{a.why}</span>}
+              <button key={i} class={`btn ${a.why ? 'off' : a.act.kind === 'castChoosing' ? '' : 'primary'}`} disabled={!!a.why} onClick={() => onAction(a.act)} data-testid={`action-${a.act.kind}`}>
+                <ManaText text={a.label} />{a.why && <span class="why"><ManaText text={a.why} /></span>}
               </button>
-            ))}
+            )).flatMap((b, i) => (actions[i]!.act.kind === 'cast' && taps ? [b, taps] : [b]))}
           </div>
           {rulings.length > 0 && (
             <details class="rulings">

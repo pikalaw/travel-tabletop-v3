@@ -24,6 +24,8 @@ export interface Intent {
   tapping?: ObjectId[];
   /** Cast without paying its mana cost, as an effect allows (X is 0, no payment step). */
   free?: boolean;
+  /** The player asked to choose the lands (PRD, "Choosing lands"): the payment panel shows even when the payment is plain. */
+  choosing?: boolean;
 }
 
 export type Need =

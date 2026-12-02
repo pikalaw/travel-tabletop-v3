@@ -35,7 +35,9 @@ test('an airbended card: the Exile icon says cast; its sheet draws the battlefie
   // A long press opens the full view: the link says why and for how much, and Cast casts it.
   await hold(page, zhao);
   await expect(page.getByTestId('card-view')).toBeVisible();
-  await expect(page.getByTestId('pile-link')).toHaveText('Airbended: Lawrence may cast it for {2}');
+  // The cost as a dot (PRD, "Mana as dots"): a grey 2, not "{2}".
+  await expect(page.getByTestId('pile-link')).toHaveText('Airbended: Lawrence may cast it for 2');
+  await expect(page.getByTestId('pile-link').locator('.mdot.generic')).toHaveText('2');
   await page.screenshot({ path: 'test-results/pile-full-view.png' });
   // For {2}, nothing to choose, so it goes straight on the stack and resolves.
   await page.getByTestId('action-cast').click();
