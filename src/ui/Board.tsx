@@ -468,7 +468,9 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
       <StatsBar s={s} p={bottom} mine handHidden={!handShown || handFolded} marks={marks} rings={rings} h={h} ahead={ahead[bottom]} speech={speech} />
     </div>
   );
-  const hand = handShown && !handFolded ? <Hand s={s} p={bottom} marks={marks} h={h} onLift={setLifted} /> : <div class={`hand folded ${bottom}`} data-testid="hand-folded" />;
+  // The hand folds away while hidden, and while empty, so an empty hand leaves no empty row (PRD, Board layout).
+  const empty = s.zones[`${bottom}.hand`].length === 0 && !libraryTopSeen(s, bottom);
+  const hand = handShown && !handFolded && !empty ? <Hand s={s} p={bottom} marks={marks} h={h} onLift={setLifted} /> : <div class={`hand folded ${bottom}`} data-testid="hand-folded" />;
   // Landscape: the two halves and the hand on the left; the band and the rest of the side column on the right.
   if (side) {
     return (
