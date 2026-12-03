@@ -166,6 +166,41 @@ Teacher game, 23 decisions:
 - **Compaction saves a third of the input**: 28 to 35% fewer input tokens per decision after the
   cut, whichever summary.
 
+### Experiment 3c: no conversation at all, only the log
+
+Each decision from turn 10 asked with no conversation: the whole game's log so far (one block per
+message: the events and chat it reported, and what Claude said), then the decision's own message;
+and the same with Claude's one-line reasoning for each past answer in the log ("notes"). The log is
+added as new blocks with a breakpoint on the last, so each call reads the earlier log from the
+cache as a game would. 3 tries each; $3.45 and $2.20, and $0.66 for the cost breakdown below.
+
+| History | Trash-Talker: same as full (full: another full try) | Passed / attacked | Teacher: same as full | Passed / attacked | Input tokens |
+|---|---|---|---|---|---|
+| Full history | 71% | 49% / 3 of 12 | 86% | 21% / 5 of 9 | 44,500 to 51,600 |
+| Log only | 66% | 38% / 5 of 12 | 77% | 21% / 6 of 9 | 12,400 to 13,000 |
+| Log only, with its reasoning | 68% | 43% / 4 of 12 | 79% | 30% / 6 of 9 | 13,000 to 14,100 |
+
+Where the money goes, one try per decision as in a real game (Teacher game, 23 decisions):
+
+| History | Cache read | Cache write | Output (thinking and answer) | Seconds a decision | Cost |
+|---|---|---|---|---|---|
+| Full history | 48,700 tokens, $0.224 | 2,900, $0.165 | 491, $0.113 | 4.5 | $0.502 |
+| Log only | 12,000, $0.055 | 980, $0.056 | 816, $0.188 | 7.2 | $0.299 |
+
+**Found:**
+
+- **Log only is the cheapest history: 40% less per game** at one try a decision, from reading and
+  writing a quarter as much. (With 3 tries, the full history's repeats read their own cache, so
+  the run totals show only 20 to 28%.)
+- **But Claude thinks two-thirds longer at each decision** (816 output tokens against 491), and each
+  takes 60% longer (7.2 seconds against 4.5): without its earlier reasoning it works the position
+  out again. Output costs 5 times fresh input, so this eats part of the saving.
+- **It changes play a little more than a summary does**: 5 to 9 points less agreement with the full
+  history than the full history has with itself, where the summaries were within noise. In the
+  Trash-Talker game it attacked and acted more (closer to its persona, as with the short contexts in
+  experiment 2); in the Teacher game, about the same. Claude's reasoning in the log didn't change
+  this measurably.
+
 Claude's summary at the cut is in the run's file (`docs/claude-runs/<run>.jsonl`, first line); it
 was accurate on life totals, the board, its hand and Lawrence's deck.
 

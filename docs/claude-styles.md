@@ -79,3 +79,26 @@ The personas' texts were split into play, one line and pick, and rewritten as ru
 | Claude's summary | 80% of 207 | 94% of 69 | 21% of 33 | 67% of 9 | 33589 |
 | Claude's summary, facts only | 78% of 207 | 81% of 69 | 24% of 33 | 67% of 9 | 33703 |
 | Claude's summary, plans as its persona | 81% of 207 | 88% of 69 | 24% of 33 | 56% of 9 | 33667 |
+
+**2026-12-03T13-29-57-compaction-trash-talker** (compaction at turn 10: 37 decisions from a recorded game, 3 tries in each history; $3.45)
+
+| History | Same answer as the full history (for full: as another full try) | Same answer as itself | Passed when it could act | Attacked when asked | Average input tokens |
+|---|---|---|---|---|---|
+| Full history | 71% of 111 | 71% of 111 | 49% of 93 | 25% of 12 | 44508 |
+| Log only, no conversation | 66% of 333 | 80% of 111 | 38% of 93 | 42% of 12 | 12436 |
+| Log only, with its reasoning | 68% of 333 | 80% of 111 | 43% of 93 | 33% of 12 | 13040 |
+
+**2026-12-03T14-06-28-compaction-teacher** (compaction at turn 10: 23 decisions from a recorded game, 3 tries in each history; $2.20)
+
+| History | Same answer as the full history (for full: as another full try) | Same answer as itself | Passed when it could act | Attacked when asked | Average input tokens |
+|---|---|---|---|---|---|
+| Full history | 86% of 69 | 86% of 69 | 21% of 33 | 56% of 9 | 51608 |
+| Log only, no conversation | 77% of 207 | 88% of 69 | 21% of 33 | 67% of 9 | 13004 |
+| Log only, with its reasoning | 79% of 207 | 75% of 69 | 30% of 33 | 67% of 9 | 14101 |
+
+**2026-12-03T14-27-57-compaction-teacher** (compaction at turn 10: 23 decisions from a recorded game, 1 tries in each history; $0.66)
+
+| History | Same answer as the full history (for full: as another full try) | Same answer as itself | Passed when it could act | Attacked when asked | Average input tokens |
+|---|---|---|---|---|---|
+| Full history | – | – | 36% of 11 | 67% of 3 | 51608 |
+| Log only, no conversation | 57% of 23 | – | 18% of 11 | 33% of 3 | 13004 |

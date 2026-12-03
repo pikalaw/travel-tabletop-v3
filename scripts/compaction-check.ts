@@ -8,7 +8,12 @@
  *   claude: the same, with a summary Claude writes itself (one call, at the cut), asked to keep the
  *           board's story, what it knows of its opponent, its plans, and what the board won't show;
  *   facts:  Claude's summary asked for facts only: no plans or advice to itself;
- *   persona: Claude's summary with its plans made in its persona's style.
+ *   persona: Claude's summary with its plans made in its persona's style;
+ *   logonly: no conversation at all: the whole game's log so far (the events and chat each message
+ *           reported, and what Claude said), then the decision's own message;
+ *   notes:  the same, with Claude's one-line reasoning for each of its answers in the log.
+ * The log-only histories are built as one block per message, added at the end, with a breakpoint
+ * on the last, so each decision's call reads the earlier log from the cache as a game would.
  * `--histories` picks which (full is always run, as the baseline).
  * Each decision is asked `repeats` times in each history. Claude isn't deterministic, so a summary's
  * cost is how much more its answers differ from the full history's than two full-history answers
@@ -47,8 +52,9 @@ function key(): string {
 
 interface Recorded { spec: { names: Record<PlayerId, string>; packets: Record<PlayerId, string[]>; first: PlayerId; seats: Partial<Record<PlayerId, { kind: string; persona?: string }>> }; claude: { seats: Partial<Record<PlayerId, Seat>> } }
 type Message = Conversation['messages'][number];
-type History = 'full' | 'log' | 'claude' | 'facts' | 'persona';
-type Written = Exclude<History, 'full' | 'log'>;
+type History = 'full' | 'log' | 'claude' | 'facts' | 'persona' | 'logonly' | 'notes';
+type Written = 'claude' | 'facts' | 'persona';
+const WRITTEN: History[] = ['claude', 'facts', 'persona'];
 
 const textOf = (m: Message) => m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n\n');
 /** The turn a message was sent in, from its board ("Turn 7, …"). */
@@ -105,7 +111,15 @@ async function main() {
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-compaction-${persona.id}`;
   console.log(`Run ${run}: ${decisions.length} decisions from turn ${from}, persona ${persona.id}, prompt v5, ${repeats} tries in each history`);
 
-  const ask = async (c: Conversation): Promise<Reply> => call(withCache(request(persona.model, sys, c), '5m'), { key: k, meter });
+  // A request with an extra breakpoint on the given block of the last message (the end of the log).
+  const ask = async (c: Conversation, logEnd?: number): Promise<Reply> => {
+    const body = request(persona.model, sys, c);
+    if (logEnd !== undefined) {
+      const last = body.messages.at(-1)!;
+      last.content = last.content.map((b, k) => (k === logEnd ? { ...b, cache_control: { type: 'ephemeral' as const } } : b));
+    }
+    return call(withCache(body, '5m'), { key: k, meter });
+  };
   const before = messages.slice(0, cut);
   // Claude's own summary, written at the cut, after the last exchange before it.
   const lastCalls = (before.at(-1)!.content.filter((b) => b.type === 'tool_use') as Extract<Block, { type: 'tool_use' }>[]).map((b) => ({ type: 'tool_result' as const, tool_use_id: b.id, content: 'accepted' }));
@@ -119,16 +133,39 @@ async function main() {
     const r = await ask({ messages: [...before, { role: 'user', content: [...lastCalls, { type: 'text', text: `Before the game goes on: your conversation is about to be compacted to save space. Write, in plain text and under 300 words, what you need to keep playing well from here: ${REQUEST[w]} Don't use the tools.` }] }] });
     return r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
   };
-  const summaries: Partial<Record<Exclude<History, 'full'>, string>> = {};
+  const summaries: Partial<Record<History, string>> = {};
   for (const h of histories) {
     if (h === 'log') summaries.log = `${NOTE(from, 'from the game\'s log')}\n${logSummary(before)}`;
-    else if (h !== 'full') summaries[h] = `${NOTE(from, 'in your own summary')}\n${await written(h)}`;
+    else if (WRITTEN.includes(h)) summaries[h] = `${NOTE(from, 'in your own summary')}\n${await written(h as Written)}`;
   }
-  const historyFor = (h: History, at: number): Conversation => {
-    if (h === 'full') return { messages: messages.slice(0, at + 1) };
+  /** One log entry per message: the events and chat it reported, what Claude said, and with notes its reasoning. */
+  const entryOf = (m: Message, notes: boolean): string => {
+    if (m.role === 'user') {
+      const parts = textOf(m).split('\n\n');
+      const events = eventsOf(m);
+      const chat = parts.find((x) => x.startsWith('Chat:'))?.split('\n').slice(1) ?? [];
+      return [events.length ? `Turn ${turnOf(m)}: ${events.join('; ')}.` : '', ...chat.map((l) => `Chat, ${l}`)].filter(Boolean).join('\n');
+    }
+    const calls = m.content.filter((b) => b.type === 'tool_use') as Extract<Block, { type: 'tool_use' }>[];
+    return calls.flatMap((b) => {
+      const input = b.input as { text?: string; reasoning?: string };
+      if (b.name === 'say' && input.text) return [`You said: ${input.text}`];
+      if (b.name === 'choose' && notes && input.reasoning) return [`Your reasoning then: ${input.reasoning}`];
+      return [];
+    }).join('\n');
+  };
+  const LOG_HEAD = 'No conversation is kept between your decisions. The game so far, from its log, in order (what you said, and your past moves, are in it); then this decision.';
+  const historyFor = (h: History, at: number): { c: Conversation; logEnd?: number } => {
+    if (h === 'full') return { c: { messages: messages.slice(0, at + 1) } };
+    if (h === 'logonly' || h === 'notes') {
+      const log = messages.slice(0, at).map((m) => entryOf(m, h === 'notes')).filter(Boolean).map((text) => ({ type: 'text' as const, text }));
+      const own = messages[at]!.content.filter((b) => b.type === 'text');
+      const content: Block[] = [{ type: 'text', text: LOG_HEAD }, ...log, ...own];
+      return { c: { messages: [{ role: 'user', content }] }, logEnd: log.length };
+    }
     const first = withoutResults(messages[cut]!);
     const opening: Message = { ...first, content: [{ type: 'text', text: summaries[h]! }, ...first.content] };
-    return { messages: [opening, ...messages.slice(cut + 1, at + 1)] };
+    return { c: { messages: [opening, ...messages.slice(cut + 1, at + 1)] } };
   };
 
   const answers = new Map<number, Partial<Record<History, string[]>>>();
@@ -139,7 +176,8 @@ async function main() {
     for (const [i, d] of decisions.entries()) {
       for (let r = 0; r < repeats; r++) {
         let reply;
-        try { reply = await ask(historyFor(h, d.at)); } catch (e) {
+        const { c, logEnd } = historyFor(h, d.at);
+        try { reply = await ask(c, logEnd); } catch (e) {
           if (!(e instanceof ClaudeError)) throw e;
           console.log(`  stopped: ${e.kind}: ${e.message}`);
           break outer;
@@ -151,7 +189,7 @@ async function main() {
         const input = reply.usage.input_tokens + (reply.usage.cache_read_input_tokens ?? 0) + (reply.usage.cache_creation_input_tokens ?? 0);
         (tokens[h] ??= []).push(input);
         const said = reply.content.find((b) => b.type === 'tool_use') as { input?: { reasoning?: string } } | undefined;
-        lines.push(JSON.stringify({ history: h, turn: d.r.turn, kind: d.r.kind, decision: i, answer: ans, reasoning: said?.input?.reasoning, recorded: d.r.reasoning, input, cost: reply.cost }));
+        lines.push(JSON.stringify({ history: h, turn: d.r.turn, kind: d.r.kind, decision: i, answer: ans, reasoning: said?.input?.reasoning, recorded: d.r.reasoning, input, usage: reply.usage, ms: reply.ms, cost: reply.cost }));
       }
     }
     console.log(`  ${h}: done, $${meter.spent.toFixed(2)} so far`);
@@ -175,7 +213,7 @@ async function main() {
   };
   const passed = (ans: string) => /^\{"option":[123]\}$/.test(ans);
   const attackedSome = (ans: string) => /"attackers":\["/.test(ans);
-  const NAMES: Record<History, string> = { full: 'Full history', log: 'Log summary', claude: "Claude's summary", facts: "Claude's summary, facts only", persona: "Claude's summary, plans as its persona" };
+  const NAMES: Record<History, string> = { full: 'Full history', log: 'Log summary', claude: "Claude's summary", facts: "Claude's summary, facts only", persona: "Claude's summary, plans as its persona", logonly: 'Log only, no conversation', notes: 'Log only, with its reasoning' };
   const rows = histories.map((h) => `| ${NAMES[h]} | ${h === 'full' ? agree('full', 'full') : agree(h, 'full')} | ${agree(h, h)} | ${rate(h, 'priority', passed)} | ${rate(h, 'attackers', attackedSome)} | ${avg(tokens[h])} |`);
   const table = `| History | Same answer as the full history (for full: as another full try) | Same answer as itself | Passed when it could act | Attacked when asked | Average input tokens |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
   console.log(`\n${table}\n\n${Object.entries(summaries).map(([h, t]) => `${h}:\n${t}`).join('\n\n')}\n\nSpent $${meter.spent.toFixed(3)}`);
