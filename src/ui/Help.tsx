@@ -77,7 +77,7 @@ export function ClaudeHelp() {
   return (
     <div class="help" data-testid="claude-help">
       <h3>Playing Claude</h3>
-      <p>Choose Claude for Player 2 in setup, with a persona: the Teacher, the Trash-Talker or the Quiet Expert. Claude plays through the Anthropic API with your key, which you add once in Settings on the home screen. Use a key made for this app, in a Claude Console workspace with a low monthly limit.</p>
+      <p>Choose Claude for Player 2 in setup, with a persona: the Teacher, the Trash-Talker, the Quiet Expert, or a character from Avatar (Aang, Katara, Sokka, Toph, Zuko, Azula, Iroh, Bumi or Wan Shi Tong), each with their own way of playing and taste in packets. Claude plays through the Anthropic API with your key, which you add once in Settings on the home screen. Use a key made for this app, in a Claude Console workspace with a low monthly limit.</p>
       <p>With one person at the device nothing is ever blinded: the board faces you all game and your hand stays shown. Claude sees only what its seat may: never your hand, never its library.</p>
       <p>While Claude decides, the footer says "Claude is thinking…". Every one of its decisions takes at least a second or two, even an obvious one, so how quickly it answers says nothing about its hand. Its moves play back like anyone's.</p>
       <p>Tap Claude's name (💬) to chat. It answers right away, in its persona's voice, in a bubble over its battlefield; it may also say something with a move. A dot on its name means it said something while the board was covered. The whole chat is in the log. Chatting costs a little (about a cent a reply), and never talks Claude into a move.</p>

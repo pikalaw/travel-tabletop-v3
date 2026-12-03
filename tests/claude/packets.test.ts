@@ -41,11 +41,12 @@ describe("Claude's packets", () => {
     expect(a.packets).toEqual(b.packets);
   });
 
-  it('the stand-in picks too, and there are three personas, all on Sonnet 5.5', async () => {
+  it('the stand-in picks too, and there are twelve personas, all on Sonnet 5.5', async () => {
     const pick = await pickPackets(persona('expert'), standIn({ seed: 3 }), 3);
     expect(pick.how).toBe('asked');
     expect(new Set(pick.packets).size).toBe(3);
-    expect(PERSONAS.map((p) => [p.id, p.model])).toEqual([['teacher', 'claude-sonnet-5-5'], ['trash-talker', 'claude-sonnet-5-5'], ['expert', 'claude-sonnet-5-5']]);
+    expect(PERSONAS.map((p) => p.id)).toEqual(['teacher', 'trash-talker', 'expert', 'aang', 'katara', 'sokka', 'toph', 'zuko', 'azula', 'iroh', 'bumi', 'wan-shi-tong']);
+    expect(PERSONAS.every((p) => p.model === 'claude-sonnet-5-5')).toBe(true);
   });
 
   const past = (k: number, over: Partial<PastGame> = {}): PastGame => ({
@@ -76,5 +77,13 @@ describe("Claude's packets", () => {
     await pickPackets(persona('teacher'), seen, 1, [past(1)]);
     expect(sent).toContain('Reason 1.');
   });
-});
 
+  it("names in each character's taste only packets that exist", () => {
+    const names = new Set(PICKABLE.map((p) => p.name.replace(/^Avatar (BB|JS): /, '').replace(/ \(\d\)$/, '')));
+    for (const p of PERSONAS.slice(3)) {
+      const taste = /the ([A-Z][^.:]*?) packets/.exec(p.text)?.[1];
+      expect(taste, p.id).toBeTruthy();
+      for (const n of taste!.split(/, | and /).map((x) => x.trim())) expect(names.has(n), `${p.id}: ${n}`).toBe(true);
+    }
+  });
+});
