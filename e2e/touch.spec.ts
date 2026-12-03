@@ -1,4 +1,5 @@
 /** Touch: only a long press opens a card's full view, and the press's own click doesn't close it or press Cast. */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true });
@@ -153,4 +154,65 @@ test("scrolling past the end of the full view's text never moves the board: the 
   await page.getByTestId('close-view').tap();
   const page_ = await page.evaluate(() => ({ y: scrollY, room: document.scrollingElement!.scrollHeight - innerHeight, top: document.querySelector('.game')!.getBoundingClientRect().top }));
   expect(page_).toEqual({ y: 0, room: 0, top: 0 });
+});
+
+test("the full view chooses a card the question asks for: it stays open for the next pick, and Done waits on the board", async ({ page }) => {
+  await page.goto('./?seed=7');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('./?seed=7');
+  await page.getByTestId('new-game').tap();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).tap();
+  await page.getByTestId('tab-p2').tap();
+  for (const id of ['bb-waterbending', 'bb-allies', 'bb-spells']) await page.getByTestId(`packet-p2-${id}`).tap();
+  await page.getByTestId('start').tap();
+  await page.getByTestId('play-first').tap();
+  await page.getByTestId('look').tap();
+  for (let k = 0; k < 2; k++) { // two mulligans: two cards to the bottom
+    await page.getByTestId('mulligan').tap();
+    if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').tap();
+  }
+  await page.getByTestId('keep').tap();
+  if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').tap();
+  await expect(page.getByTestId('done')).toBeDisabled();
+  const names = await page.locator('.hand .card img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).alt));
+  await longPress(page, page.locator('.hand .card').first());
+  const choose = page.getByTestId('action-choose');
+  await expect(choose).toHaveText('Put on the bottom');
+  await choose.tap();
+  await expect(choose).toHaveText('✓ Put on the bottom'); // chosen, and the view stays open
+  await choose.tap();
+  await expect(choose).toHaveText('Put on the bottom'); // a second tap unchooses, as on the board
+  await choose.tap();
+  await swipe(page, -120, 0);
+  await expect(page.getByTestId('full-img')).toHaveAttribute('alt', names[1]!);
+  await page.getByTestId('action-choose').tap();
+  await expect(page.getByTestId('action-choose')).toHaveText('✓ Put on the bottom');
+  await page.getByTestId('close-view').tap();
+  await expect(page.locator('.hand .card.picked')).toHaveCount(2);
+  await page.getByTestId('done').tap();
+  await expect(page.getByTestId('done')).toHaveCount(0); // answered
+});
+
+test('a choice the board takes at once closes the full view: the target, then the sacrifice, of Deadly Precision', async ({ page }) => {
+  // Lawrence's game (e2e/airbended-game.json): turn 12, his main phase, Deadly Precision in hand.
+  const saved = JSON.parse(readFileSync(new URL('./airbended-game.json', import.meta.url), 'utf8')) as object;
+  await page.goto('./');
+  await page.evaluate((game) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem('tt3.game.airbended', JSON.stringify({ build: 'test', ...game }));
+  }, saved);
+  await page.goto('./#game=airbended');
+  await longPress(page, page.getByTestId('handcard-Deadly Precision'));
+  await page.getByTestId('action-cast').tap();
+  await page.getByTestId('cost-1').tap(); // sacrifice an artifact or creature
+  await longPress(page, page.getByTestId("perm-Jeong Jeong's Deserters"));
+  await expect(page.getByTestId('action-choose')).toHaveText('Target');
+  await page.getByTestId('action-choose').tap();
+  await expect(page.getByTestId('card-view')).toHaveCount(0);
+  await longPress(page, page.getByTestId('perm-Callous Inspector'));
+  await expect(page.getByTestId('action-choose')).toHaveText('Sacrifice');
+  await page.getByTestId('action-choose').tap();
+  await expect(page.getByTestId('card-view')).toHaveCount(0);
+  await expect(page.getByTestId('perm-Callous Inspector')).toHaveCount(0); // sacrificed: the spell was cast
 });

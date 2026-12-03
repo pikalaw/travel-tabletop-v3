@@ -38,9 +38,19 @@ function useShrinkingPicture() {
   return { ref, onScroll: fit };
 }
 
+/** What a choose button's tap did: only marked the card ('chosen'), or moved the question on ('answered'). */
+export type Picked = 'chosen' | 'answered';
+
+/**
+ * A choose button: the board tap's own pick, offered in the full view while a question lets this card
+ * be chosen. Its label says what choosing does here ("Put on the bottom", "Target"); the tap reports
+ * what it did, and the view closes when that moved the question on, so it follows the board exactly.
+ */
+export interface Choose { label: string; on: boolean; pick: () => Picked }
+
 export type CardAction = { kind: 'cast' } | { kind: 'castChoosing' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
-export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate, onClose }: {
+export function CardView({ s, id, actor, waiting, siblings, choose, onAction, onNavigate, onClose }: {
   s: GameState; id: ObjectId;
   /** The player who may act from this view now (holding the device with priority), or null. */
   actor: PlayerId | null;
@@ -48,6 +58,8 @@ export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate
   waiting?: { player: PlayerId; why: string } | undefined;
   /** The cards a sideways swipe steps through, this one among them. */
   siblings: ObjectId[];
+  /** While the question being answered lets this card be chosen: the button that chooses it. */
+  choose?: Choose | undefined;
   onAction: (a: CardAction) => void; onNavigate: (id: ObjectId) => void; onClose: () => void;
 }) {
   const o = s.objects[id];
@@ -138,6 +150,11 @@ export function CardView({ s, id, actor, waiting, siblings, onAction, onNavigate
           {hostId !== id && <p class="dim linked">{c.subtypes.includes('Aura') ? 'Enchanting' : 'Attached to'}: {link(hostId)}</p>}
           {o.targets && o.targets.flat().length > 0 && <p class="dim">Targets: {o.targets.flat().map((t) => (t === 'p1' || t === 'p2' ? s.setup.players[t].name : s.objects[t] ? nameOf(s, t) : 'gone')).join(', ')}</p>}
           <div class="actions">
+            {choose && (
+              <button class={`btn ${choose.on ? 'on' : 'primary'}`} aria-pressed={choose.on} onClick={() => { if (choose.pick() === 'answered') onClose(); }} data-testid="action-choose">
+                {choose.on ? `✓ ${choose.label}` : choose.label}
+              </button>
+            )}
             {actions.map((a, i) => (
               <button key={i} class={`btn ${a.why ? 'off' : a.act.kind === 'castChoosing' ? '' : 'primary'}`} disabled={!!a.why} onClick={() => onAction(a.act)} data-testid={`action-${a.act.kind}`}>
                 <ManaText text={a.label} />{a.why && <span class="why"><ManaText text={a.why} /></span>}

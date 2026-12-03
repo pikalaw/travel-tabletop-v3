@@ -15,7 +15,7 @@ import { canRewind, rewind } from '../host/claude/seat';
 import { deviceBrain, perGameLimit } from '../host/claude/brains';
 import { failureText } from '../host/claude/failures';
 import { Board, type Marks } from './Board';
-import { CardView, type CardAction } from './CardView';
+import { CardView, type CardAction, type Picked } from './CardView';
 import { colorVars } from './colors';
 import { nextNeed, toChoice, type Intent, type Need } from '../host/steps';
 import { withDrop } from './flow';
@@ -297,21 +297,24 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     setViewing(null); setModes([]); setX(0); setPicking([]);
     setIntent(withDrop(s, actor, i, drop));
   };
-  const pickCost = (id: ObjectId) => {
-    if (!intent || (need?.kind !== 'sacrifice' && need?.kind !== 'discard' && need?.kind !== 'tap')) return;
+  const pickCost = (id: ObjectId): Picked => {
+    if (!intent || (need?.kind !== 'sacrifice' && need?.kind !== 'discard' && need?.kind !== 'tap')) return 'chosen';
     const next = picking.includes(id) ? picking.filter((y) => y !== id) : [...picking, id];
     // Enough chosen: the count, or (crew) the total power; one creature to tap goes at once.
     const enough = need.kind === 'tap'
       ? need.power === undefined || next.reduce((n, y) => n + characteristics(s, s.objects[y]!).power, 0) >= need.power
       : next.length >= need.count;
-    if (!enough) { setPicking(next); return; }
+    if (!enough) { setPicking(next); return 'chosen'; }
     setIntent({ ...intent, [need.kind === 'sacrifice' ? 'sacrificing' : need.kind === 'discard' ? 'discarding' : 'tapping']: next });
     setPicking([]);
+    return 'answered';
   };
-  const pickTarget = (t: Target) => {
-    if (!intent || need?.kind !== 'target') return;
+  const pickTarget = (t: Target): Picked => {
+    if (!intent || need?.kind !== 'target') return 'chosen';
     const next = picking.includes(t) ? picking.filter((y) => y !== t) : [...picking, t];
-    if (next.length >= need.count && !need.upTo) { setIntent({ ...intent, targets: [...intent.targets, next] }); setPicking([]); } else setPicking(next);
+    if (next.length >= need.count && !need.upTo) { setIntent({ ...intent, targets: [...intent.targets, next] }); setPicking([]); return 'answered'; }
+    setPicking(next);
+    return 'chosen';
   };
 
   // ----- legal moves glow for the player holding the device
@@ -368,31 +371,52 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
 
   const toggleChosen = (id: ObjectId, max: number) => setChosen((c) => (c.includes(id) ? c.filter((y) => y !== id) : c.length < max ? [...c, id] : max === 1 ? [id] : c));
 
-  const onPick = (t: Target) => {
-    if (!here) return;
-    if (intent && need?.kind === 'target') { pickTarget(t); return; }
-    if (intent && (need?.kind === 'tap' || need?.kind === 'sacrifice' || need?.kind === 'discard')) { pickCost(t); return; }
-    if (!d) return;
+  /**
+   * A tap that picks, on the board or with the full view's choose button: 'chosen' when it only marks
+   * the pick (a Done or the next pick follows), 'answered' when it moved the question on.
+   */
+  const onPick = (t: Target): Picked => {
+    if (!here) return 'chosen';
+    if (intent && need?.kind === 'target') return pickTarget(t);
+    if (intent && (need?.kind === 'tap' || need?.kind === 'sacrifice' || need?.kind === 'discard')) return pickCost(t);
+    if (!d) return 'chosen';
     switch (d.kind) {
-      case 'attackers': setAtk((a) => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); return n; }); return;
+      case 'attackers': setAtk((a) => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); return n; }); return 'chosen';
       case 'blockers': {
-        if (armed === t) { setArmed(null); return; }
-        if (armed) { setBlocks((b) => new Map(b).set(armed, t)); setArmed(null); return; }
-        if (blocks.has(t)) { setBlocks((b) => { const n = new Map(b); n.delete(t); return n; }); return; }
-        setArmed(t); return;
+        if (armed === t) setArmed(null);
+        else if (armed) { setBlocks((b) => new Map(b).set(armed, t)); setArmed(null); }
+        else if (blocks.has(t)) setBlocks((b) => { const n = new Map(b); n.delete(t); return n; });
+        else setArmed(t);
+        return 'chosen';
       }
       case 'triggerTargets': {
         const opts = triggerTargetOptions(s);
         const next = [...picking, t];
         // '' stands for no target, for an "up to one" spec left empty.
-        if (next.length >= opts.length) send({ kind: 'targets', targets: next.map((y) => (y ? [y] : [])) }); else setPicking(next);
-        return;
+        if (next.length < opts.length) { setPicking(next); return 'chosen'; }
+        send({ kind: 'targets', targets: next.map((y) => (y ? [y] : [])) });
+        return 'answered';
       }
-      case 'bottom': case 'discard': toggleChosen(t, d.count); return;
-      case 'pick': toggleChosen(t, d.max); return;
-      case 'castFree': startIntent({ kind: 'cast', object: t, targets: [], free: true }); return;
-      case 'legend': setChosen([t]); return;
-      default: return;
+      case 'bottom': case 'discard': toggleChosen(t, d.count); return 'chosen';
+      case 'pick': toggleChosen(t, d.max); return 'chosen';
+      case 'castFree': startIntent({ kind: 'cast', object: t, targets: [], free: true }); return 'answered';
+      case 'legend': setChosen([t]); return 'chosen';
+      default: return 'chosen';
+    }
+  };
+
+  /** The full view's choose button: the board tap's own pick, worded for the question (PRD, "Long-press a card"). */
+  const chooseLabel = (id: ObjectId): string => {
+    if (intent && need) return need.kind === 'tap' ? 'Tap' : need.kind === 'sacrifice' ? 'Sacrifice' : need.kind === 'discard' ? 'Discard' : 'Target';
+    switch (d?.kind) {
+      case 'attackers': return 'Attack';
+      case 'blockers': return armed && armed !== id ? 'Block this' : 'Block with this';
+      case 'bottom': return 'Put on the bottom';
+      case 'discard': return 'Discard';
+      case 'castFree': return 'Cast';
+      case 'legend': return 'Keep';
+      case 'triggerTargets': return 'Target';
+      default: return 'Choose';
     }
   };
 
@@ -538,7 +562,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       {viewing && viewAt !== null && states[viewAt]?.objects[viewing] && (
         <CardView s={states[viewAt]!} id={viewing} actor={null} siblings={[viewing]} onAction={() => undefined} onNavigate={(id) => view(id, viewAt)} onClose={() => setViewing(null)} />
       )}
-      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} waiting={waiting} siblings={listed.includes(viewing) ? listed : siblings(s, viewing, shown ? me : null)} onAction={(a) => { setPile(null); onAction(viewing, a); }} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
+      {viewing && viewAt === null && s.objects[viewing] && <CardView s={s} id={viewing} actor={viewActor} waiting={waiting}
+        {...(!beat && live.selectable.has(viewing) ? { choose: { label: chooseLabel(viewing), on: live.selected.has(viewing), pick: () => onPick(viewing) } } : {})} siblings={listed.includes(viewing) ? listed : siblings(s, viewing, shown ? me : null)} onAction={(a) => { setPile(null); onAction(viewing, a); }} onNavigate={(id) => view(id)} onClose={() => setViewing(null)} />}
       {pile && (
         <Sheet tall title={`${playerName(s, pile.p)}'s ${pile.pile}`} onClose={() => setPile(null)}>
           {pileIds.length ? <PileList s={s} ids={[...pileIds].reverse()} actor={viewActor} onTap={(id) => setToast(castableBy(s, id, viewActor) ? `Hold ${nameOf(s, id)} to see it and cast it.` : `Hold ${nameOf(s, id)} to see it.`)} /> : <p class="dim">Empty.</p>}
