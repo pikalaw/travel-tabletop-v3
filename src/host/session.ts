@@ -100,6 +100,9 @@ export function undoCrosses(x: Session): boolean {
 /** Whose hand may be drawn face up: only the holder's. */
 export const visibleHand = (x: Session): PlayerId | null => (x.holder === 'both' ? null : x.holder);
 
+/** The hands a replay of the game draws face up (principle 2): both, once the game has ended; none before. */
+export const replayHands = (x: Session): PlayerId[] => (current(x.game).result ? ['p1', 'p2'] : []);
+
 /** A line of the log as shown: `i` is its event's place in the log, `own` marks a private line shown to its owner. */
 export interface LogLine { i: number; turn: number; text: string; own?: PlayerId }
 

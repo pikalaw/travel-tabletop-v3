@@ -513,3 +513,8 @@ button { font: inherit; color: inherit; }
 .lands.dragging { position: relative; }
 .lands.dragging .avail { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 5; min-width: 132px; min-height: 52px; justify-content: center; border: 2px dashed var(--gold); border-radius: 12px; color: var(--gold); font-size: 14px; font-weight: 600; background: rgba(30, 24, 12, .88); }
 .lands.dragging .avail .pip { display: none; }
+
+/* Watching a finished game again: the bar in place of the prompt. */
+.prompt.replay .replay-lines { margin: 2px 0 6px; padding-left: 18px; font-size: 0.9em; max-height: 4.5em; overflow-y: auto; }
+.prompt.replay .row { display: flex; gap: 8px; justify-content: center; }
+.prompt.replay .row .btn { min-width: 48px; }

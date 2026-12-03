@@ -34,6 +34,8 @@ export interface BoardHandlers {
   onPlayer: (p: PlayerId) => void;
   onPile: (p: PlayerId, pile: 'graveyard' | 'exile') => void;
   onHandChip: () => void;
+  /** In a replay of a finished game: the other player's Hand chip opens their hand as it was (PRD, "Watching a finished game again"). */
+  onTheirHand?: (p: PlayerId) => void;
   /** A card dragged out of the hand was dropped: on a target, or elsewhere; on Choose lands, `choosing`. */
   onDrop: (id: ObjectId, at: Target | null, choosing?: boolean) => void;
   /** The sources that would pay for this card from the hand, lit while it is dragged. */
@@ -80,7 +82,7 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
         </button>
       ) : <span class={`name ${p}`}>{st.name}</span>}
       <span class={`life ${pulse ? `pulse ${pulse.kind}` : ''}`} data-testid={`life-${p}`}>♥ {st.life}{pulse && <span class={`float ${pulse.kind}`}>{pulse.label}</span>}</span>
-      <button class={`handchip ${mine ? 'mine' : ''}`} data-tip={mine ? 'Hide or show your hand.' : 'Cards in hand. Only its owner sees them.'} onClick={(e) => { if (mine) { e.stopPropagation(); h.onHandChip(); } }} data-testid={`hand-${p}`}>
+      <button class={`handchip ${mine ? 'mine' : ''}`} data-tip={mine ? 'Hide or show your hand.' : h.onTheirHand ? 'Open this hand as it was then.' : 'Cards in hand. Only its owner sees them.'} onClick={(e) => { if (mine) { e.stopPropagation(); h.onHandChip(); } else if (h.onTheirHand) { e.stopPropagation(); h.onTheirHand(p); } }} data-testid={`hand-${p}`}>
         Hand <b>{st.hand}</b>{mine && handHidden ? ' · hidden' : ''}
       </button>
       <Rings list={rings.get(p)} />

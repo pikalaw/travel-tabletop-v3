@@ -50,6 +50,8 @@ export interface FooterProps {
   onLook: () => void;
   onRematch: (chooser: PlayerId) => void;
   onExit: () => void;
+  /** A finished game: watch it again from the start (PRD, "Watching a finished game again"). */
+  onReplay?: () => void;
 }
 
 export function Footer(f: FooterProps) {
@@ -64,6 +66,7 @@ export function Footer(f: FooterProps) {
       <div class="foot">
         <span class="say"><b>{r?.winner ? `${playerName(s, r.winner)} wins` : 'A draw'}</b> · {r?.reason}</span>
         {menu}
+        {f.onReplay && <button class="btn" onClick={f.onReplay} data-tip="Watch the game again, one step at a time." data-testid="replay-start">Replay</button>}
         <button class="btn" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} data-tip="Play again with the same decks; the loser chooses to play or draw." data-testid="rematch">Rematch</button>
         <button class="btn primary" onClick={f.onExit} data-testid="home">Home</button>
       </div>
