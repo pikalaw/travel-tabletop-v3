@@ -202,8 +202,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
   }
 
-  // ----- the chat with Claude (M6): a bubble over its battlefield for each line it says, about five
-  // seconds or until tapped; a dot on its name for a line said while something covered the board;
+  // ----- the chat with Claude (M6): a bubble over its battlefield for each line it says, until tapped
+  // (or the chat is opened, or a newer line replaces it); a dot on its name for a line said while something covered the board;
   // the whole chat in the log and in the chat sheet (a tap on its name), or under the docked log.
   const claudeSeat = (['p1', 'p2'] as const).find((p) => isClaude(seats, p)) ?? null;
   const [chatOpen, setChatOpen] = useState(false);
@@ -228,7 +228,6 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   }
   const chatOpenRef = useRef(false);
   chatOpenRef.current = chatOpen;
-  useEffect(() => { if (bubble) { const t = setTimeout(() => setBubble(null), 5000); return () => clearTimeout(t); } return undefined; }, [bubble]);
   const openChat = () => { setChatOpen(true); setUnread(false); setBubble(null); };
   const talker = claudeSeat ? other(claudeSeat) : null;
   function sendChat(text: string) {

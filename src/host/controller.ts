@@ -8,7 +8,8 @@ import { answer, legalActions, start } from '../engine/engine';
 import type { Choice, GameSetup, GameState, ObjectId, PlayerId, Refusal } from '../engine/types';
 import { other } from '../engine/types';
 
-export interface LoggedChoice { choice: Choice; player: PlayerId; auto: boolean }
+/** `at`: when it was made (ms since 1970), kept through replays; games saved before timestamps have none. */
+export interface LoggedChoice { choice: Choice; player: PlayerId; auto: boolean; at?: number }
 
 /** Everything needed to rebuild a game exactly. */
 export interface GameRecord { setup: GameSetup; seed: number; choices: LoggedChoice[] }
@@ -93,7 +94,7 @@ function autoPass(g: Game): Game {
     if (!d || d.kind !== 'priority') return g;
     g = endIfAnswered(g, d.player);
     if (stopsHere(s, d.player) && !stillPassing(s, g.ahead?.[d.player])) return g;
-    const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true });
+    const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true, at: Date.now() });
     if ('refused' in next) throw new Error(`the engine refused an automatic pass: ${next.refused}`);
     g = next;
   }
@@ -108,7 +109,7 @@ function autoPass(g: Game): Game {
 export function passEmptyWindow(g: Game): Game {
   const d = current(g).decision;
   if (d?.kind !== 'priority' || !legalActions(current(g)).every((c) => c.kind === 'pass')) return g;
-  const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true });
+  const next = push(g, { choice: { kind: 'pass' }, player: d.player, auto: true, at: Date.now() });
   if ('refused' in next) return g;
   const after = autoPass(next);
   return current(after).decision?.player === d.player ? after : g;
@@ -118,14 +119,14 @@ export function passEmptyWindow(g: Game): Game {
 export function submit(g: Game, choice: Choice): Game | Refusal {
   const d = current(g).decision;
   if (!d) return { refused: 'Nothing to decide' };
-  const next = push({ ...g, redo: [] }, { choice, player: d.player, auto: false });
+  const next = push({ ...g, redo: [] }, { choice, player: d.player, auto: false, at: Date.now() });
   return 'refused' in next ? next : autoPass(next);
 }
 
 /** A player resigns (104.3a), whether or not the game is waiting for them. */
 export function resign(g: Game, p: PlayerId): Game | Refusal {
   if (!current(g).decision) return { refused: 'The game is over' };
-  return push({ ...g, redo: [] }, { choice: { kind: 'concede', player: p }, player: p, auto: false });
+  return push({ ...g, redo: [] }, { choice: { kind: 'concede', player: p }, player: p, auto: false, at: Date.now() });
 }
 
 /** The player with priority passes, and announces passing ahead until end of combat or of the turn. */
@@ -173,7 +174,7 @@ export function undo(g: Game): Game {
 export function redo(g: Game): Game {
   const c = g.redo[g.redo.length - 1];
   if (!c) return g;
-  const next = push({ ...g, redo: g.redo.slice(0, -1) }, c);
+  const next = push({ ...g, redo: g.redo.slice(0, -1) }, { ...c, at: Date.now() }); // made again, now
   if ('refused' in next) throw new Error(`redo was refused: ${next.refused}`);
   return autoPass(next);
 }

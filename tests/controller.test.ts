@@ -1,7 +1,7 @@
 /** The controller's player-facing options: passing ahead, and holding priority after a cast. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { legalActions } from '../src/engine/engine';
-import { combatAhead, current, newGame, passAhead, passEmptyWindow, submit, type Game } from '../src/host/controller';
+import { combatAhead, current, newGame, passAhead, passEmptyWindow, redo, restore, submit, undo, type Game } from '../src/host/controller';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
 import { board } from './cards/harness';
@@ -115,3 +115,21 @@ describe('a window with nothing to do before the same player\'s next question', 
     expect(passEmptyWindow(g)).toBe(g);
   });
 });
+
+describe('timestamps', () => {
+  it('stamps every logged choice when it is made; a replay keeps them, a redo stamps it anew', () => {
+    vi.useFakeTimers({ now: 1_000 });
+    try {
+      const g = atMain();
+      expect(g.record.choices.every((c) => c.at === 1_000)).toBe(true);
+      vi.setSystemTime(5_000);
+      const played = ok(submit(g, legalActions(current(g)).find((c) => c.kind === 'play')!));
+      expect(played.record.choices.at(-1)!.at).toBe(5_000);
+      vi.setSystemTime(9_000);
+      expect(restore(played.record).record.choices.map((c) => c.at)).toEqual(played.record.choices.map((c) => c.at));
+      const again = redo(undo(played));
+      expect(again.record.choices.at(-1)!.at).toBe(9_000);
+    } finally { vi.useRealTimers(); }
+  });
+});
+

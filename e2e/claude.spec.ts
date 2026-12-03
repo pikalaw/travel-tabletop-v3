@@ -217,7 +217,7 @@ test("chat: Claude's name opens the chat, it answers right away, and the chat is
   expect(errors).toEqual([]);
 });
 
-test("chat in landscape: the box under the docked log; Claude's reply shows in a bubble over its battlefield, and a tap dismisses it", async ({ page }) => {
+test("chat in landscape: the box under the docked log; Claude's reply shows in a bubble over its battlefield until a tap dismisses it", async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('./');
   await page.evaluate((s) => {
@@ -232,6 +232,8 @@ test("chat in landscape: the box under the docked log; Claude's reply shows in a
   await expect(page.getByTestId('speech')).toContainText('heard: Ready?');
   await expect(side.getByTestId('log-chat')).toHaveCount(2);
   await page.screenshot({ path: 'test-results/chat-bubble.png' });
+  await page.waitForTimeout(6_000); // it stays until tapped
+  await expect(page.getByTestId('speech')).toContainText('heard: Ready?');
   await page.getByTestId('speech').click();
   await expect(page.getByTestId('speech')).toHaveCount(0);
 });

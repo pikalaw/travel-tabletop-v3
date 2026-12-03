@@ -132,8 +132,19 @@ export function withTurn(c: Conversation, text: string, results: ToolResult[] = 
 /** The conversation with Claude's reply added, exactly as the API returned it. */
 export const withReply = (c: Conversation, content: Block[]): Conversation => ({ messages: [...c.messages, { role: 'assistant', content }] });
 
+/**
+ * The most a reply may write. Sonnet 5.5 thinks by default and its thinking counts toward this, so
+ * it's set well above any answer: a hard decision can think for thousands of tokens, and a reply cut
+ * off before its answer is paid for and lost. Cost and time follow what's written, not this limit.
+ */
+export const MAX_TOKENS = 16_000;
+
+/** What a reply that stopped before answering is told, so the retry knows why. */
+export const noAnswer = (stopReason: string): string =>
+  stopReason === 'max_tokens' ? `Your reply ran out of room (${MAX_TOKENS} tokens) before it answered: think more briefly and answer with the choose tool` : 'Answer with the choose tool';
+
 /** The request body: breakpoint 1 on the system text, breakpoint 2 on the newest block. */
-export function request(model: string, systemBlocks: Block[], c: Conversation, maxTokens = 1024) {
+export function request(model: string, systemBlocks: Block[], c: Conversation, maxTokens = MAX_TOKENS) {
   const messages = c.messages.map((m, i) => {
     if (i !== c.messages.length - 1) return m;
     const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: GAME_CACHE } : b));

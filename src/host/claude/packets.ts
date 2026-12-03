@@ -14,7 +14,7 @@ import { seedRng, nextInt } from '../../engine/engine';
 import type { GameResult, PlayerId } from '../../engine/types';
 import type { Brain } from './seat';
 import type { Persona } from './personas';
-import { PROMPT, request, withReply, withTurn, type Block } from './prompt';
+import { noAnswer, PROMPT, request, withReply, withTurn, type Block } from './prompt';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 const KEYWORDS = ['flying', 'haste', 'trample', 'lifelink', 'deathtouch', 'menace', 'vigilance', 'reach', 'flash', 'first strike', 'defender', 'prowess', 'firebending', 'waterbend', 'earthbend', 'airbend'];
@@ -121,14 +121,14 @@ export async function pickPackets(persona: Persona, brain: Brain, seed: number, 
   let conversation = withTurn({ messages: [] }, pickQuestion(history));
   const pick: PacketPick = { packets: randomPick(seed), play: true, how: 'fallback', calls: 0, ms: 0, cost: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await brain(request(persona.model, sys, conversation, 512));
+    const reply = await brain(request(persona.model, sys, conversation));
     pick.calls++; pick.ms += reply.ms; pick.cost += reply.cost;
     conversation = withReply(conversation, reply.content);
     const call = reply.content.find((b) => b.type === 'tool_use' && b.name === 'choose') as Extract<Block, { type: 'tool_use' }> | undefined;
     const input = (call?.input ?? {}) as { options?: number[]; option?: number; reasoning?: string; say?: string };
     if (input.reasoning) pick.reasoning = input.reasoning;
     if (input.say) pick.say = input.say;
-    const why = call ? check(input) : 'Answer with the choose tool';
+    const why = call ? check(input) : noAnswer(reply.stopReason);
     if (!why) return { ...pick, packets: input.options!.map((n) => PICKABLE[n - 1]!.id), play: input.option !== 2, how: attempt ? 'retried' : 'asked' };
     (pick.refusals ??= []).push(why);
     const results = reply.content.filter((b) => b.type === 'tool_use').map((b) => ({ toolUseId: (b as { id: string }).id, result: `refused: ${why}` }));

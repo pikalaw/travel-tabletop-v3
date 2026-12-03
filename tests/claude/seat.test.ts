@@ -94,6 +94,24 @@ describe("Claude's seat, with the stand-in", () => {
     expect(seat.pending).toEqual([{ toolUseId: 'toolu_say', result: 'said' }, { toolUseId: 'toolu_choose', result: 'accepted' }]);
   });
 
+  it('asks with room to think; a reply cut off before its answer is retried, told why, and the decision is timed', async () => {
+    const land = POSITIONS.find((p) => p.name === 'land drop')!;
+    const { s, ids } = land.build();
+    const seat = newSeat(s, land.claude, persona('teacher'));
+    const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
+    const replies: [Block[], string][] = [
+      [[{ type: 'thinking', thinking: 'So many blocks to weigh…', signature: 'x' } as unknown as Block], 'max_tokens'],
+      [[{ type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: playLand } }], 'tool_use'],
+    ];
+    const limits: number[] = [];
+    const brain: Brain = async (body) => { limits.push(body.max_tokens); const [content, stopReason] = replies.shift()!; return { content, usage: { input_tokens: 1, output_tokens: 1 }, stopReason, ms: 1, cost: 0, attempts: 1 }; };
+    const before = Date.now();
+    expect(await decide(seat, s, brain)).toEqual({ kind: 'play', object: ids.land });
+    expect(limits).toEqual([16_000, 16_000]);
+    expect(seat.records[0]).toMatchObject({ how: 'retried', refusals: [expect.stringMatching(/ran out of room \(16000 tokens\)/)] });
+    expect(seat.records[0]!.at).toBeGreaterThanOrEqual(before);
+  });
+
   it('resigns through the controller: the game ends at once, the opponent winning', async () => {
     const setup = randomGameStates(46, 1)[0]!.setup;
     const seat = newSeat(randomGameStates(46, 1)[0]!, 'p2', persona('teacher'));

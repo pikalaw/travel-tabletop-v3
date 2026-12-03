@@ -14,7 +14,7 @@ import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import { PROMPT, request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
+import { noAnswer, PROMPT, request, system, turnText, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
 import { eventsSince, seatView } from './view';
 
@@ -23,6 +23,8 @@ export type Brain = (body: ReturnType<typeof request>) => Promise<Reply>;
 
 /** One decision of Claude's seat, for the decision record (the material for hill-climbing). */
 export interface DecisionRecord {
+  /** When Claude was asked (ms since 1970); records saved before timestamps have none. */
+  at?: number;
   turn: number;
   step: string;
   kind: string;
@@ -204,7 +206,7 @@ function check(s: GameState, q: Question, a: Answer): { choice: Move } | { why: 
 
 /** Claude's answer to the seat's current decision. Mutates the seat (conversation, records). */
 export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Move> {
-  const base = { turn: s.turn, step: s.step, kind: s.decision!.kind };
+  const base = { at: Date.now(), turn: s.turn, step: s.step, kind: s.decision!.kind };
   const q = ask(s);
   if (!q) {
     const choice = safeDefault(s);
@@ -239,7 +241,7 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     if (said) rec.say = rec.say ? `${rec.say} ${said}` : said;
     // `choose` gets its verdict, `say` a plain "said".
     const answered = (verdict: string) => { results = toolUses(reply.content).map((u) => ({ toolUseId: u.id, result: u.name === 'choose' ? verdict : 'said' })); };
-    return { input: call?.input, answered };
+    return { input: call?.input, answered, stopReason: reply.stopReason };
   };
   const done = (how: DecisionRecord['how'], choice: Move, answered: (v: string) => void) => {
     rec.how = how; rec.choice = choice; answered('accepted');
@@ -249,9 +251,9 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
 
   let message = text;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { input, answered } = await once(message);
+    const { input, answered, stopReason } = await once(message);
     if (input) rec.answer = input;
-    const verdict = input ? check(s, q, input) : { why: 'Answer with the choose tool' };
+    const verdict = input ? check(s, q, input) : { why: noAnswer(stopReason) };
     if ('choice' in verdict) return done(attempt ? 'retried' : 'asked', verdict.choice, answered);
     (rec.refusals ??= []).push(verdict.why);
     answered(`refused: ${verdict.why}`);
@@ -266,8 +268,8 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     const a: Answer = {};
     let ok = true;
     for (const step of steps(a)) {
-      const { input, answered } = await once(step.ask);
-      const why = input ? step.take(input, a) : 'Answer with the choose tool';
+      const { input, answered, stopReason } = await once(step.ask);
+      const why = input ? step.take(input, a) : noAnswer(stopReason);
       if (why) { (rec.refusals ??= []).push(why); answered(`refused: ${why}`); ok = false; break; }
       answered('noted');
     }
