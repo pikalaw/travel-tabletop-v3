@@ -19,7 +19,7 @@ export const createToken: Handler<CreateToken> = (e, r) => {
       // 506.3d: a token put onto the battlefield attacking attacks the player it is told to, and was never declared.
       if (e.attacking && s.objects[id]) s.objects[id]!.attacking = other(p);
     }
-    r.log(`${r.playerName(p)} creates ${k} ${s.setup.cards[e.createToken]!.name} token${k > 1 ? 's' : ''}`);
+    if (k > 0) r.log(`${r.playerName(p)} creates ${k} ${s.setup.cards[e.createToken]!.name} token${k > 1 ? 's' : ''}`);
   }
   if (e.sacrificeAtEndStep && made.length) {
     const src = s.objects[ctx.source];

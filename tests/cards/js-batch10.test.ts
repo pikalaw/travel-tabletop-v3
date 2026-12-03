@@ -27,6 +27,10 @@ describe('Jumpstart, batch 10', () => {
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })));
     expect(t.zones['p1.hand']).toHaveLength(s.zones['p1.hand'].length - 2); // all but Dark Deal, discarded, then that many minus one
     expect(t.zones['p2.hand']).toHaveLength(p2hand - 1);
+    // A player with nothing to discard draws none, and the log says nothing about it.
+    const alone = board({ p1: lands(3, 'Swamp'), hand1: ['Dark Deal'] });
+    const after = settle(passBoth(act(alone.s, { kind: 'cast', object: alone.ids.hand1[0]! })));
+    expect(after.events.map((e) => e.text).filter((x) => x.includes('draws 0'))).toEqual([]);
   });
 
   cardTest('Lo and Li, Twin Tutors', () => {

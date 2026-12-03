@@ -9,6 +9,6 @@ export const draw: Handler<Draw> = (e, r) => {
   for (const p of r.players(e.draw)) {
     const k = r.n(e.n);
     drawCards(r.s, p, k);
-    r.log(`${r.playerName(p)} draws ${k === 1 ? 'a card' : `${k} cards`}`);
+    if (k > 0) r.log(`${r.playerName(p)} draws ${k === 1 ? 'a card' : `${k} cards`}`); // drawing none is no line
   }
 };

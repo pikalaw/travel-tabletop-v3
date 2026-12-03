@@ -16,6 +16,7 @@ describe('earthbend', () => {
     const back = named(t, 'Forest').filter((id) => !ids.p1.includes(id));
     expect(back).toHaveLength(1);
     expect(t.objects[back[0]!]).toMatchObject({ tapped: true });
+    expect(t.events.map((e) => e.text)).toContain('Forest returns to the battlefield tapped');
     expect(chars(t, back[0]!).types).not.toContain('Creature'); // a new object, no longer earthbent
     expect(t.delayed).toHaveLength(0);
   });

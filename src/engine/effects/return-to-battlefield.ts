@@ -8,7 +8,7 @@ export interface ReturnToBattlefield { returnToBattlefield: ObjectRef; tapped?: 
 export const returnToBattlefield: Handler<ReturnToBattlefield> = (e, r) => {
   for (const o of r.objs(e.returnToBattlefield)) {
     if (o.zone === 'battlefield' || o.zone === 'stack') continue;
-    r.log(`${r.cardName(o.id)} returns to the battlefield`);
+    r.log(`${r.cardName(o.id)} returns to the battlefield${e.tapped ? ' tapped' : ''}`);
     const id = putOntoBattlefield(r.s, o.id, e.toOwner ? o.owner : r.ctx.controller, { tapped: !!e.tapped });
     if (e.as) r.addEffect(e.as, [id], 'permanent');
   }

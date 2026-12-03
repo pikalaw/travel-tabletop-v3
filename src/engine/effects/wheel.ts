@@ -15,6 +15,6 @@ export const discardHandDraw: Handler<DiscardHandDraw> = (e, r) => {
   players.forEach((p, i) => {
     const k = e.drawing !== undefined ? r.n(e.drawing) : Math.max(0, counts[i]! - (e.minus ?? 0));
     draw(r.s, p, k);
-    r.log(`${r.playerName(p)} draws ${k === 1 ? 'a card' : `${k} cards`}`);
+    if (k > 0) r.log(`${r.playerName(p)} draws ${k === 1 ? 'a card' : `${k} cards`}`); // drawing none is no line
   });
 };
