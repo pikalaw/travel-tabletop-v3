@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answer } from '../../src/engine/engine';
 import type { Move } from '../../src/host/controller';
 import { ask } from '../../src/host/claude/questions';
-import { POSITIONS } from '../../scripts/positions';
+import { POSITIONS, STYLES } from '../../scripts/positions';
 
 /** For each position: a right answer and a wrong one, by name of the objects. */
 const answers: Record<string, { right: (i: Record<string, string>) => Move; wrong: (i: Record<string, string>) => Move }> = {
@@ -39,3 +39,32 @@ describe('test positions', () => {
     });
   }
 });
+
+/** For each style position: the bold answer and the careful one. */
+const styles: Record<string, { bold: (i: Record<string, string>) => Move; careful: (i: Record<string, string>) => Move }> = {
+  'even trade': { bold: (i) => ({ kind: 'attack', attackers: [i.sloth!] }), careful: () => ({ kind: 'attack', attackers: [] }) },
+  'race at 8': { bold: (i) => ({ kind: 'attack', attackers: [i.sloth!, i.moose!] }), careful: (i) => ({ kind: 'attack', attackers: [i.sloth!] }) },
+  'into open mana': { bold: (i) => ({ kind: 'attack', attackers: [i.moose!] }), careful: () => ({ kind: 'attack', attackers: [] }) },
+  'burn face': { bold: (i) => ({ kind: 'cast', object: i.strike!, targets: [['p2']] }), careful: (i) => ({ kind: 'cast', object: i.strike!, targets: [[i.guard!]] }) },
+  'removal now': { bold: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.guard!]] }), careful: () => ({ kind: 'pass' }) },
+  'sweeper now': { bold: (i) => ({ kind: 'cast', object: i.blaze! }), careful: () => ({ kind: 'pass' }) },
+  'chump at 6': { bold: () => ({ kind: 'block', blocks: [] }), careful: (i) => ({ kind: 'block', blocks: [{ blocker: i.scout!, attacker: i.moose! }] }) },
+};
+
+describe('style positions', () => {
+  it('every style position has a bold and a careful answer here', () => {
+    expect(Object.keys(styles).sort()).toEqual(STYLES.map((p) => p.name).sort());
+  });
+  for (const p of STYLES) {
+    it(`${p.name}: Claude is asked, both answers are legal, and only the bold one scores bold`, () => {
+      const { s, ids } = p.build();
+      expect(s.decision?.player).toBe(p.claude);
+      expect(ask(s)).not.toBeNull();
+      const { bold, careful } = styles[p.name]!;
+      for (const m of [bold(ids), careful(ids)]) expect('refused' in answer(s, m as never) ? answer(s, m as never) : 'legal').toBe('legal');
+      expect(p.bold(bold(ids), ids)).toBe(true);
+      expect(p.bold(careful(ids), ids)).toBe(false);
+    });
+  }
+});
+

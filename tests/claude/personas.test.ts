@@ -12,11 +12,14 @@ describe('personas', () => {
   it('keeps your own beside the built-in ones, on the one model, and falls back when one is gone', () => {
     const store = new MemoryStorage();
     expect(ownPersonas(store)).toEqual([]);
-    saveOwnPersonas(store, [{ id: 'own-a', name: 'Uncle', text: 'Grumpy.', model: 'something-else' }]);
-    expect(ownPersonas(store)).toEqual([{ id: 'own-a', name: 'Uncle', text: 'Grumpy.', model: MODEL }]);
+    saveOwnPersonas(store, [{ id: 'own-a', name: 'Uncle', play: 'Grumpy.', short: 'grumble', pick: 'Slow decks.', model: 'something-else' }]);
+    expect(ownPersonas(store)).toEqual([{ id: 'own-a', name: 'Uncle', play: 'Grumpy.', short: 'grumble', pick: 'Slow decks.', model: MODEL }]);
     expect(allPersonas(store).map((p) => p.id)).toEqual([...PERSONAS.map((p) => p.id), 'own-a']);
     expect(persona('own-a', store).name).toBe('Uncle');
     expect(persona('own-gone', store)).toBe(PERSONAS[0]);
+    // One saved before the split: its text plays and picks, its first sentence is the line.
+    store.setItem('tt3.claude.personas', JSON.stringify([{ id: 'own-b', name: 'Old', text: 'Grumpy and slow. Hates losing.' }]));
+    expect(ownPersonas(store)).toEqual([{ id: 'own-b', name: 'Old', play: 'Grumpy and slow. Hates losing.', short: 'Grumpy and slow.', pick: 'Grumpy and slow. Hates losing.', model: MODEL }]);
     store.setItem('tt3.claude.personas', 'not json');
     expect(ownPersonas(store)).toEqual([]);
   });
@@ -25,12 +28,12 @@ describe('personas', () => {
 describe('importing and exporting personas', () => {
   let n = 0;
   const id = () => `own-${++n}`;
-  const own = [{ id: 'own-a', name: 'Uncle', text: 'Grumpy.', model: MODEL }];
+  const own = [{ id: 'own-a', name: 'Uncle', play: 'Grumpy.', short: 'grumble', pick: 'Slow decks.', model: MODEL }];
 
   it('reads back what it exports, with fresh ids and a number on a name already taken', () => {
     const r = importPersonas(own, JSON.stringify(personasFile(own)), id);
     if ('error' in r) throw new Error(r.error);
-    expect(r.added).toEqual([{ id: 'own-1', name: 'Uncle (2)', text: 'Grumpy.', model: MODEL }]);
+    expect(r.added).toEqual([{ id: 'own-1', name: 'Uncle (2)', play: 'Grumpy.', short: 'grumble', pick: 'Slow decks.', model: MODEL }]);
     expect(r.list).toHaveLength(2);
     const builtIn = importPersonas([], JSON.stringify({ name: PERSONAS[0]!.name, text: 'Mine.' }), id);
     expect('added' in builtIn && builtIn.added[0]!.name).toBe(`${PERSONAS[0]!.name} (2)`); // never shadows a built-in one

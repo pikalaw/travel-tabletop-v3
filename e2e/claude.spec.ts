@@ -63,6 +63,10 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   // Settings: the key shows masked, and Remove takes it away.
   await page.getByTestId('settings-button').click();
   await expect(page.getByTestId('key-masked')).toHaveText('sk-ant-tes…abcd');
+  // Claude's memory between moves: five minutes until changed, kept on the device.
+  await expect(page.getByTestId('cache-5m')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('cache-1h').click();
+  expect(await page.evaluate(() => localStorage.getItem('tt3.claude.cache'))).toBe('1h');
   await page.getByTestId('key-remove').click();
   await expect(page.getByTestId('key-input')).toBeVisible();
   await page.getByTestId('settings-back').click();
@@ -153,7 +157,10 @@ test('personas: add, export, import and delete your own; the built-in ones are r
   await expect(page.getByTestId('persona-export-all')).toBeDisabled();
   await page.getByTestId('persona-add').click();
   await page.getByTestId('persona-name').fill('The Grumpy Uncle');
-  await page.getByTestId('persona-text').fill('You are a grumpy uncle who hates losing.');
+  await page.getByTestId('persona-play').fill('You are a grumpy uncle who hates losing.');
+  await expect(page.getByTestId('persona-save')).toBeDisabled(); // all three texts are needed
+  await page.getByTestId('persona-short').fill('grumble, block everything');
+  await page.getByTestId('persona-pick').fill('Big, slow creatures.');
   await page.getByTestId('persona-save').click();
   await expect(page.getByTestId('own-The Grumpy Uncle')).toBeVisible();
   // Export one, then import it back: it comes in as a copy, never over the original.

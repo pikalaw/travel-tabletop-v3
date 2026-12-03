@@ -81,7 +81,7 @@ describe("Claude's packets", () => {
   it("names in each character's taste only packets that exist", () => {
     const names = new Set(PICKABLE.map((p) => p.name.replace(/^Avatar (BB|JS): /, '').replace(/ \(\d\)$/, '')));
     for (const p of PERSONAS.slice(3)) {
-      const taste = /the ([A-Z][^.:]*?) packets/.exec(p.text)?.[1];
+      const taste = /the ([A-Z][^.:]*?) packets/.exec(p.pick)?.[1];
       expect(taste, p.id).toBeTruthy();
       for (const n of taste!.split(/, | and /).map((x) => x.trim())) expect(names.has(n), `${p.id}: ${n}`).toBe(true);
     }

@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { GameState } from '../../src/engine/types';
 import { ask, questionText } from '../../src/host/claude/questions';
 import { persona } from '../../src/host/claude/personas';
-import { cardReference, request, system, turnText, withReply, withTurn, type Block, type Conversation } from '../../src/host/claude/prompt';
+import { cardReference, request, system, turnText, withCache, withReply, withTurn, type Block, type Conversation } from '../../src/host/claude/prompt';
+import { CACHE_ITEM, cacheTtl } from '../../src/host/claude/brains';
+import { PROMPTS } from '../../src/host/claude/prompts';
+import { newSeat } from '../../src/host/claude/seat';
 import { eventsSince, seatView } from '../../src/host/claude/view';
 import { randomGameStates } from './games';
 
@@ -71,10 +74,41 @@ describe("Claude's prompt", () => {
 });
 
 describe("the game's cache", () => {
-  it('keeps every breakpoint an hour, system text saved with five minutes included', () => {
+  it('keeps every breakpoint five minutes by default, system text saved with an hour included', () => {
+    const c = withTurn({ messages: [] }, 'hello');
+    const body = request('claude-sonnet-5-5', [{ type: 'text', text: 'system', cache_control: { type: 'ephemeral', ttl: '1h' } }], c);
+    expect(body.system[0]!.cache_control).toEqual({ type: 'ephemeral', ttl: '5m' });
+    expect(body.messages.at(-1)!.content.at(-1)!.cache_control).toEqual({ type: 'ephemeral', ttl: '5m' });
+  });
+
+  it("sets every breakpoint to the device's lifetime, read at each call", async () => {
     const c = withTurn({ messages: [] }, 'hello');
     const body = request('claude-sonnet-5-5', [{ type: 'text', text: 'system', cache_control: { type: 'ephemeral' } }], c);
-    expect(body.system[0]!.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
-    expect(body.messages.at(-1)!.content.at(-1)!.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+    const hour = withCache(body, '1h');
+    expect([hour.system[0]!.cache_control, hour.messages.at(-1)!.content.at(-1)!.cache_control]).toEqual([{ type: 'ephemeral', ttl: '1h' }, { type: 'ephemeral', ttl: '1h' }]);
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null };
+    expect(cacheTtl(storage)).toBe('5m');
+    store.set(CACHE_ITEM, '1h');
+    expect(cacheTtl(storage)).toBe('1h');
   });
 });
+
+describe('where the persona goes', () => {
+  const s = randomGameStates(5, 1)[0]!;
+  it('opens the system text up to v5; from v6 it closes it, in <persona> tags, and every message ends with its line', () => {
+    const teacher = persona('teacher');
+    const v5 = system(s.setup, 'p2', teacher, PROMPTS.v5!)[0]!;
+    expect('text' in v5 && v5.text.startsWith(teacher.play)).toBe(true);
+    const v6 = system(s.setup, 'p2', teacher, PROMPTS.v6!)[0]!;
+    expect('text' in v6 && v6.text.trimEnd().endsWith(`${teacher.play}\nYour name in this game is ${s.setup.players.p2.name} [p2]; your opponent is ${s.setup.players.p1.name} [p1].\n</persona>`)).toBe(true);
+    expect(PROMPTS.v6!.PERSONA!.reminder(teacher.short)).toBe(`As your <persona> says: ${teacher.short}`);
+    expect(PROMPTS.v7!.PERSONA!.reminder(teacher.short)).toBe('Play as your <persona> says.');
+    expect(turnText({ events: [], board: 'B', question: 'Q', reminder: 'R' }).endsWith('Q\n\nR')).toBe(true);
+    expect(turnText({ events: [], board: 'B', question: 'Q' }).endsWith('Q')).toBe(true);
+    // A seat keeps the line with its system text: one begun under v5 has none.
+    expect(newSeat(s, 'p2', teacher, PROMPTS.v6!).reminder).toBe(`As your <persona> says: ${teacher.short}`);
+    expect(newSeat(s, 'p2', teacher, PROMPTS.v5!).reminder).toBeUndefined();
+  });
+});
+

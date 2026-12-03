@@ -237,7 +237,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
         <div class="sheet" data-testid="persona-about" onClick={() => setAbout(null)}>
           <div class="persona-about">
             <h2>{about.name}</h2>
-            <p>{about.about ?? about.text}</p>
+            <p>{about.about ?? about.play}</p>
             <p class="dim small">Tap to close.</p>
           </div>
         </div>

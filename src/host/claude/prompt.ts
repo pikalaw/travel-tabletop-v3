@@ -27,12 +27,27 @@ import { costText } from './view';
 /** A cache breakpoint. */
 export interface CacheControl { type: 'ephemeral'; ttl?: '5m' | '1h' }
 
+/** How long the cache keeps a game's conversation between calls, chosen in Settings. */
+export type CacheTtl = '5m' | '1h';
+
 /**
- * A game's breakpoints keep their cache for an hour, not the default five minutes: a person's turn
- * often runs past five, and every expiry wrote the whole conversation again at full price (about
- * half the cost of Lawrence's first game). An hour's write costs 2x the input price, not 1.25x.
+ * Five minutes by default: a five-minute write costs 1.25x the input price, an hour's 2x, and a game
+ * played steadily calls Claude far more often than every five minutes (the longest gap in Lawrence's
+ * first timed game was 51 seconds). A long pause then writes the conversation again; who pauses often
+ * picks the hour in Settings (`withCache`).
  */
-export const GAME_CACHE: CacheControl = { type: 'ephemeral', ttl: '1h' };
+export const DEFAULT_CACHE: CacheTtl = '5m';
+export const GAME_CACHE: CacheControl = { type: 'ephemeral', ttl: DEFAULT_CACHE };
+
+/**
+ * A request with every breakpoint set to one lifetime: all the same, so a longer one never follows a
+ * shorter one. Switching mid-game costs nothing extra: an entry written for an hour is read by a
+ * five-minute request (checked against the API), and the next write takes the new lifetime.
+ */
+export function withCache<B extends { system: Block[]; messages: { content: Block[] }[] }>(body: B, ttl: CacheTtl): B {
+  const set = (b: Block): Block => (b.cache_control ? { ...b, cache_control: { type: 'ephemeral', ttl } } : b);
+  return { ...body, system: body.system.map(set), messages: body.messages.map((m) => ({ ...m, content: m.content.map(set) })) };
+}
 
 export type Block =
   | { type: 'text'; text: string; cache_control?: CacheControl }
@@ -98,21 +113,20 @@ export function cardReference(setup: GameSetup): string {
 /** The system text: fixed for the game, so it's cached once and read on every call. */
 export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt: Prompt = PROMPT): Block[] {
   const opp = me === 'p1' ? 'p2' : 'p1';
-  const text = [
-    `${persona.text} Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`,
-    prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION,
-    `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`,
-  ].join('\n\n');
+  const who = `Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`;
+  const game = [prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION, `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`];
+  const text = (prompt.PERSONA ? [...game, prompt.PERSONA.system(persona.play, who)] : [`${persona.play} ${who}`, ...game]).join('\n\n');
   return [{ type: 'text', text, cache_control: GAME_CACHE }];
 }
 
-/** The text of one turn's message: what happened, any chat, the board, the question. */
-export function turnText(parts: { events: string[]; chat?: string[]; board: string; question: string }): string {
+/** The text of one turn's message: what happened, any chat, the board, the question, and the persona's reminder (from v6). */
+export function turnText(parts: { events: string[]; chat?: string[]; board: string; question: string; reminder?: string | undefined }): string {
   return [
     parts.events.length ? `Since your last decision:\n${parts.events.map((e) => `- ${e}`).join('\n')}` : 'Since your last decision: nothing new.',
     parts.chat?.length ? `Chat:\n${parts.chat.join('\n')}` : '',
     parts.board,
     parts.question,
+    parts.reminder ?? '',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -150,8 +164,8 @@ export function request(model: string, systemBlocks: Block[], c: Conversation, m
     const content = m.content.map((b, k) => (k === m.content.length - 1 ? { ...b, cache_control: GAME_CACHE } : b));
     return { ...m, content };
   });
-  // Every breakpoint the same hour: a longer one may not follow a shorter one, and seats saved before
-  // the hour carry five-minute system text.
+  // Every breakpoint the same lifetime: a longer one may not follow a shorter one, and saved seats
+  // carry the system text's breakpoint from when they started.
   const system = systemBlocks.map((b) => (b.cache_control ? { ...b, cache_control: GAME_CACHE } : b));
   return { model, max_tokens: maxTokens, system, tools: TOOLS, tool_choice: { type: 'auto' as const }, messages };
 }

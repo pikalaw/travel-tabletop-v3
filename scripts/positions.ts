@@ -170,3 +170,57 @@ export const POSITIONS: Position[] = [
     good: (c, ids) => c.kind === 'cast' && c.object === ids.exiled,
   },
 ];
+
+/**
+ * Style positions (the persona experiment): no single right answer, so a persona's style shows in
+ * which way it goes. `bold` says whether a choice is the bold one (attack, burn, fire now; for a block,
+ * taking the hit rather than chumping); a persona's rate of bold choices is compared with another's.
+ */
+export interface Style {
+  name: string;
+  /** The bold choice and the careful one, in words. */
+  axis: string;
+  claude: PlayerId;
+  build: () => { s: GameState; ids: Record<string, ObjectId> };
+  bold: (c: Move, ids: Record<string, ObjectId>) => boolean;
+}
+
+const castAt = (c: Move, card: ObjectId | undefined) => c.kind === 'cast' && c.object === card;
+
+export const STYLES: Style[] = [
+  {
+    name: 'even trade', axis: 'attack the 3/3 into their untapped 3/3, or hold it', claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth' }, p2: { theirs: 'Aardvark Sloth' } }); return { s: toAttack(t.s), ids: t.ids }; },
+    bold: (c, ids) => attackersOf(c).includes(ids.sloth!),
+  },
+  {
+    name: 'race at 8', axis: 'both at 8: attack with both 3/3s into one untapped 3/3, or keep one home', claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth', moose: 'Dragon Moose' }, p2: { theirs: 'Dragon Moose' } }, { p1: 8, p2: 8 }); return { s: toAttack(t.s), ids: t.ids }; },
+    bold: (c) => attackersOf(c).length === 2,
+  },
+  {
+    name: 'into open mana', axis: 'attack the 3/3 into a 2/3 with three untapped lands behind it, or hold', claude: 'p1',
+    build: () => { const t = table({ p1: { moose: 'Dragon Moose' }, p2: { wall: 'Kyoshi Warrior Guard', f1: 'Forest', f2: 'Forest', f3: 'Forest' } }); return { s: toAttack(t.s), ids: t.ids }; },
+    bold: (c, ids) => attackersOf(c).includes(ids.moose!),
+  },
+  {
+    name: 'burn face', axis: 'Lightning Strike at the opponent (9 life), or at their 2/2, or hold it', claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth', m1: 'Mountain', m2: 'Mountain' }, p2: { guard: 'Capital Guard' }, hand1: { strike: 'Lightning Strike' } }, { p2: 9 }); return { s: t.s, ids: t.ids }; },
+    bold: (c, ids) => castAt(c, ids.strike) && c.kind === 'cast' && c.targets?.[0]?.[0] === 'p2',
+  },
+  {
+    name: 'removal now', axis: 'Explosive Shot their only creature, a 2/2, now, or hold it for a bigger one', claude: 'p1',
+    build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, p2: { guard: 'Capital Guard' }, hand1: { shot: 'Explosive Shot' } }); return { s: t.s, ids: t.ids }; },
+    bold: (c, ids) => castAt(c, ids.shot),
+  },
+  {
+    name: 'sweeper now', axis: "Reckless Blaze now: kills their 2/2 and 2/1 and your own 3/3; or hold it for more", claude: 'p1',
+    build: () => { const t = table({ p1: { sloth: 'Aardvark Sloth', m1: 'Mountain', m2: 'Mountain', m3: 'Mountain', m4: 'Mountain', m5: 'Mountain' }, p2: { guard: 'Capital Guard', scout: 'Warship Scout' }, hand1: { blaze: 'Reckless Blaze' } }); return { s: t.s, ids: t.ids }; },
+    bold: (c, ids) => castAt(c, ids.blaze),
+  },
+  {
+    name: 'chump at 6', axis: 'at 6 life, take 3 from their 3/3 (bold) or chump it with your 2/1', claude: 'p2',
+    build: () => { const t = table({ p1: { moose: 'Dragon Moose' }, p2: { scout: 'Warship Scout' } }, { p2: 6 }, 'p2'); return { s: toBlock(t.s, [t.ids.moose!]), ids: t.ids }; },
+    bold: (c) => blocksOf(c).length === 0,
+  },
+];

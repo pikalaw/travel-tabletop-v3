@@ -1,13 +1,26 @@
 /**
- * The Personas page (M5, from Settings): Claude's voices. The built-in three are shown read-only;
- * the person's own can be added, edited, deleted, and exported one at a time or all together, and
- * imported from a file of one or several (a name already taken comes in with a number).
+ * The Personas page (M5, from Settings): Claude's personas, each with how it plays and talks, that in
+ * one line, and how it picks its packets. The built-in ones are shown read-only; the person's own can
+ * be added, edited, deleted, and exported one at a time or all together, and imported from a file of
+ * one or several (a name already taken comes in with a number).
  */
 import { useRef, useState } from 'preact/hooks';
 import { importPersonas, MODEL, ownPersonas, personasFile, PERSONAS, saveOwnPersonas, type Persona } from '../host/claude/personas';
 import { shareFile } from './saved';
 
 const newId = () => `own-${crypto.getRandomValues(new Uint32Array(2)).reduce((a, n) => a + n.toString(36), '')}`;
+/** A persona's three texts, as the page shows and edits them. */
+const FIELDS = [
+  ['play', 'How it plays and talks', 6, 'You are a grumpy uncle who hates losing. Attack only when you are sure to win the fight; block everything you can. Grumble about every good draw your opponent makes.'],
+  ['short', 'In one line, repeated at every move', 2, 'attack only sure wins, block everything, grumble.'],
+  ['pick', 'How it picks its packets', 3, 'You are a grumpy uncle: you pick big, slow creatures and plenty of blockers.'],
+] as const;
+const complete = (p: Persona) => !!p.name.trim() && FIELDS.every(([k]) => p[k].trim());
+
+function Texts({ p }: { p: Persona }) {
+  return <>{FIELDS.map(([k, label]) => <p key={k} class="dim persona-text"><b>{label}:</b> {p[k]}</p>)}</>;
+}
+
 const fileName = (name: string) => `persona-${name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'unnamed'}.json`;
 
 export function Personas({ onBack }: { onBack: () => void }) {
@@ -21,8 +34,8 @@ export function Personas({ onBack }: { onBack: () => void }) {
   const store = (next: Persona[]) => { try { saveOwnPersonas(localStorage, next); } catch { setNote({ ok: false, text: "This device wouldn't save that." }); } setOwn(next); };
 
   const save = () => {
-    if (!editing?.name.trim() || !editing.text.trim()) return;
-    const p = { ...editing, name: editing.name.trim(), text: editing.text.trim() };
+    if (!editing || !complete(editing)) return;
+    const p = { ...editing, name: editing.name.trim(), play: editing.play.trim(), short: editing.short.trim(), pick: editing.pick.trim() };
     store(own.some((x) => x.id === p.id) ? own.map((x) => (x.id === p.id ? p : x)) : [...own, p]);
     setEditing(null);
   };
@@ -38,12 +51,12 @@ export function Personas({ onBack }: { onBack: () => void }) {
     <main class="settings personas">
       <header class="setup-head"><button class="btn" onClick={onBack} data-testid="personas-back">Back</button><h2>Personas</h2></header>
       <section>
-        <p class="dim">A persona is Claude's voice in a game: who it is and how it talks. All play on the same model, so a voice changes what Claude says, not how well it plays.</p>
+        <p class="dim">A persona is who Claude is in a game: how it plays and talks, that in one line (repeated to Claude at every move, so it doesn't drift), and how it picks its packets. All play on the same model.</p>
         <h3>Built in</h3>
         {PERSONAS.map((p) => (
           <div class="persona" key={p.id} data-testid={`builtin-${p.id}`}>
             <div class="row"><b>{p.name}</b><button class="btn" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Hide' : 'Show'}</button></div>
-            {open === p.id && <p class="dim persona-text">{p.text}</p>}
+            {open === p.id && <Texts p={p} />}
           </div>
         ))}
         <h3>Yours</h3>
@@ -66,21 +79,26 @@ export function Personas({ onBack }: { onBack: () => void }) {
                 </>
               )}
             </div>
-            <p class="dim persona-text">{p.text}</p>
+            <Texts p={p} />
           </div>
         ))}
         {editing ? (
           <div class="persona-form">
             <input placeholder="Name, e.g. The Grumpy Uncle" value={editing.name} onInput={(e) => setEditing({ ...editing, name: (e.target as HTMLInputElement).value })} data-testid="persona-name" />
-            <textarea rows={5} placeholder="You are a grumpy uncle who hates losing. You play to win and grumble about every good draw your opponent makes." value={editing.text} onInput={(e) => setEditing({ ...editing, text: (e.target as HTMLTextAreaElement).value })} data-testid="persona-text" />
+            {FIELDS.map(([k, label, rows, hint]) => (
+              <label key={k}>
+                <span class="dim small">{label}</span>
+                <textarea rows={rows} placeholder={hint} value={editing[k]} onInput={(e) => setEditing({ ...editing, [k]: (e.target as HTMLTextAreaElement).value })} data-testid={`persona-${k}`} />
+              </label>
+            ))}
             <div class="row">
-              <button class="btn primary" disabled={!editing.name.trim() || !editing.text.trim()} onClick={save} data-testid="persona-save">Save</button>
+              <button class="btn primary" disabled={!complete(editing)} onClick={save} data-testid="persona-save">Save</button>
               <button class="btn" onClick={() => setEditing(null)}>Cancel</button>
             </div>
           </div>
         ) : (
           <div class="row">
-            <button class="btn" onClick={() => { setEditing({ id: newId(), name: '', text: '', model: MODEL }); setNote(null); }} data-testid="persona-add">Add</button>
+            <button class="btn" onClick={() => { setEditing({ id: newId(), name: '', play: '', short: '', pick: '', model: MODEL }); setNote(null); }} data-testid="persona-add">Add</button>
             <button class="btn" onClick={() => picker.current?.click()} data-testid="persona-import">Import</button>
             <button class="btn" disabled={!own.length} onClick={() => void shareFile('personas.json', JSON.stringify(personasFile(own), null, 1))} data-testid="persona-export-all">Export all</button>
             <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = ''; void importFile(f); }} data-testid="persona-file" />

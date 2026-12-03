@@ -9,6 +9,8 @@
  *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7; --only <name> for one)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
+ *   npx vite-node scripts/measure-claude.ts --styles --personas trash-talker,expert --prompts v5,v6 --repeats 3
+ *                                                                        (the style positions: how bold each persona plays)
  *
  * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
  *
@@ -36,7 +38,7 @@ import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/cl
 import { standIn } from '../src/host/claude/standin';
 import { pickPackets, type PacketPick } from '../src/host/claude/packets';
 import { randomPlayer, simplePlayer } from './opponents';
-import { POSITIONS } from './positions';
+import { POSITIONS, STYLES } from './positions';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -98,6 +100,10 @@ async function main() {
   const meter = new Meter(budget);
   const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
   const prompt = promptNamed(a.prompt);
+  if (a.styles) {
+    const list = (k: string, all: string[]) => (typeof a[k] === 'string' ? String(a[k]).split(',') : all);
+    return styles(brain, list('personas', [persona.id]).map((id) => ({ ...personaById(id), model })), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget);
+  }
   if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
   if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
@@ -268,6 +274,60 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
   writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');
   console.log(`\n${row}\nSpent $${meter.spent.toFixed(3)} of $${budget}. Row added to docs/claude-positions.md; decisions in docs/claude-runs/${run}.jsonl`);
 }
+
+/**
+ * The style positions (the persona experiment): each persona under each prompt, `repeats` times per
+ * position, each in a fresh seat. Reports, per persona and prompt, how often it took the bold choice
+ * in each position, overall, and how often it spoke: the personas should differ, and differ more
+ * under a prompt that keeps the persona close to the decision.
+ */
+async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repeats: number, dry: boolean, meter: Meter, budget: number) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-styles-${prompts.map((p) => p.VERSION).join('-')}${dry ? '-standin' : ''}`;
+  const lines: string[] = [];
+  const rows: string[] = [];
+  console.log(`Run ${run}: ${STYLES.length} positions × ${repeats}, personas ${personas.map((p) => p.id).join(', ')}, prompts ${prompts.map((p) => p.VERSION).join(', ')}, budget $${budget}`);
+  outer: for (const prompt of prompts) {
+    for (const persona of personas) {
+      const bold: number[] = [];
+      let spoke = 0, asked = 0;
+      for (const p of STYLES) {
+        let n = 0;
+        for (let k = 0; k < repeats; k++) {
+          const { s, ids } = p.build();
+          const seat = newSeat(s, p.claude, persona, prompt);
+          let choice;
+          try { choice = await decide(seat, s, brain); } catch (e) {
+            if (!(e instanceof ClaudeError)) throw e;
+            console.log(`  stopped: ${e.kind}: ${e.message}`);
+            break outer;
+          }
+          const b = p.bold(choice, ids);
+          n += b ? 1 : 0;
+          for (const rec of seat.records) { asked++; if (rec.say) spoke++; lines.push(JSON.stringify({ prompt: prompt.VERSION, persona: persona.id, position: p.name, axis: p.axis, bold: b, ...rec, board: undefined, usage: undefined })); }
+        }
+        bold.push(n);
+      }
+      const total = bold.reduce((x, y) => x + y, 0);
+      const row = `| ${prompt.VERSION} | ${persona.id} | ${bold.map((n) => `${n}/${repeats}`).join(' | ')} | ${total}/${repeats * STYLES.length} | ${spoke}/${asked} |`;
+      rows.push(row);
+      console.log(row);
+    }
+  }
+  const doc = join(root, 'docs', 'claude-styles.md');
+  if (!existsSync(doc)) writeFileSync(doc, stylesHeader());
+  appendFileSync(doc, `\n**${run}** (${dry ? 'stand-in' : personas[0]!.model}, ${repeats} tries each)\n\n| Prompt | Persona | ${STYLES.map((p) => p.name).join(' | ')} | Bold | Spoke |\n|${'---|'.repeat(STYLES.length + 4)}\n${rows.join('\n')}\n`);
+  const dir = join(root, 'docs', 'claude-runs');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');
+  console.log(`\nSpent $${meter.spent.toFixed(3)} of $${budget}. Table added to docs/claude-styles.md; decisions in docs/claude-runs/${run}.jsonl`);
+}
+
+const stylesHeader = () => `# Claude's seat: style positions
+
+Runs of \`scripts/measure-claude.ts --styles\` (the persona experiment): positions with no single right answer, defined in \`STYLES\` in \`scripts/positions.ts\`, each tried in a fresh seat. Each cell is how often the persona took the bold choice (attack, burn, fire now; for the block, taking the hit); **Bold** totals them; **Spoke** is how many of its decisions said something. The positions:
+
+${STYLES.map((p) => `- **${p.name}**: ${p.axis}`).join('\n')}
+`;
 
 const positionsHeader = () => `# Claude's seat: test positions
 

@@ -81,6 +81,8 @@ export interface Seat {
   compactions?: number;
   /** Claude's side just before its last decision, so an undo back through that one pass can put it back (D18, revised). */
   mark?: SeatMark;
+  /** The persona's line at the end of every message (from prompt v6), fixed with the system text; seats begun before have none. */
+  reminder?: string;
 }
 
 /**
@@ -126,7 +128,8 @@ export function rewind(seat: Seat, s: GameState): boolean {
 }
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT): Seat {
-  return { me, persona, system: system(s.setup, me, persona, prompt), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [], chat: [], inbox: [], chatCost: 0 };
+  const reminder = prompt.PERSONA?.reminder(persona.short);
+  return { me, persona, system: system(s.setup, me, persona, prompt), conversation: { messages: [] }, eventsSeen: 0, pending: [], records: [], chat: [], inbox: [], chatCost: 0, ...(reminder ? { reminder } : {}) };
 }
 
 /** The person's line to Claude: in the chat at once, and sent with Claude's next call. */
@@ -169,7 +172,7 @@ export async function reply(seat: Seat, s: GameState, brain: Brain): Promise<str
   const events = eventsSince(s, seat.eventsSeen);
   seat.eventsSeen = s.events.length;
   seat.inbox = [];
-  const text = [opening, turnText({ events, chat: inbox, board: '', question: 'No question for you now: reply with the say tool if you like.' })].filter(Boolean).join('\n\n');
+  const text = [opening, turnText({ events, chat: inbox, board: '', question: 'No question for you now: reply with the say tool if you like.', reminder: seat.reminder })].filter(Boolean).join('\n\n');
   seat.conversation = withTurn(seat.conversation, text, seat.pending);
   const r = await brain(request(seat.persona.model, seat.system, seat.conversation));
   seat.chatCost = (seat.chatCost ?? 0) + r.cost;
@@ -223,7 +226,7 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
   const opening = compactIfDue(seat, s);
   const chat = seat.inbox ?? [];
   seat.inbox = [];
-  const text = [opening, turnText({ events: eventsSince(s, seat.eventsSeen), chat, board, question })].filter(Boolean).join('\n\n');
+  const text = [opening, turnText({ events: eventsSince(s, seat.eventsSeen), chat, board, question, reminder: seat.reminder })].filter(Boolean).join('\n\n');
   seat.eventsSeen = s.events.length;
   const rec: DecisionRecord = { ...base, how: 'asked', question, board, ...(q.kind === 'priority' || q.kind === 'mulligan' ? { options: q.options.length } : {}), choice: safeDefault(s), calls: 0, ms: 0, cost: 0, usage: [] };
   // One call: the text goes out after the results of Claude's last tool calls; every call in the reply gets a result next time.

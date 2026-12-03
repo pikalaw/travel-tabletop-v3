@@ -76,7 +76,7 @@ export function pickQuestion(history: PastGame[] = []): string {
 }
 
 function system(persona: Persona): Block[] {
-  return [{ type: 'text', text: `${persona.text}\n\n${PROMPT.PICK.system}`, cache_control: { type: 'ephemeral' } }];
+  return [{ type: 'text', text: `${persona.pick}\n\n${PROMPT.PICK.system}`, cache_control: { type: 'ephemeral' } }];
 }
 
 export interface PacketPick {

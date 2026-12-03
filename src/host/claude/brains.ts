@@ -4,6 +4,7 @@
  * without the API.
  */
 import { call } from './client';
+import { DEFAULT_CACHE, withCache, type CacheTtl } from './prompt';
 import type { Brain } from './seat';
 import { standIn } from './standin';
 
@@ -20,6 +21,14 @@ export function perGameLimit(storage: Pick<Storage, 'getItem'>): number {
   return n > 0 ? n : DEFAULT_LIMIT;
 }
 
+/** Where the device keeps how long the cache holds a game between Claude's calls. */
+export const CACHE_ITEM = 'tt3.claude.cache';
+
+/** The cache lifetime set on this device. */
+export function cacheTtl(storage: Pick<Storage, 'getItem'>): CacheTtl {
+  return storage.getItem(CACHE_ITEM) === '1h' ? '1h' : DEFAULT_CACHE;
+}
+
 /** Set by the browser tests: Claude's seat plays the stand-in. */
 export const STANDIN_ITEM = 'tt3.claude.standin';
 
@@ -27,5 +36,6 @@ export const STANDIN_ITEM = 'tt3.claude.standin';
 export function deviceBrain(storage: Pick<Storage, 'getItem'>): Brain | null {
   if (storage.getItem(STANDIN_ITEM)) return standIn({ seed: 1, ms: 0 });
   const key = storage.getItem(KEY_ITEM);
-  return key ? (body) => call(body, { key }) : null;
+  // The lifetime is read at each call, so a change in Settings takes effect at Claude's next call.
+  return key ? (body) => call(withCache(body, cacheTtl(storage)), { key }) : null;
 }

@@ -5,7 +5,8 @@
  * the price table's date, and the export of Claude's refused answers.
  */
 import { useState } from 'preact/hooks';
-import { DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/claude/brains';
+import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/claude/brains';
+import type { CacheTtl } from '../host/claude/prompt';
 import { checkKey } from '../host/claude/failures';
 import { MODEL } from '../host/claude/personas';
 import { PRICES, PRICES_AS_OF } from '../host/claude/prices';
@@ -40,6 +41,8 @@ export function Settings({ onBack }: { onBack: () => void }) {
     setLimit(n);
     try { localStorage.setItem(LIMIT_ITEM, String(n)); } catch { /* kept for this visit only */ }
   };
+  const [ttl, setTtl] = useState<CacheTtl>(() => { try { return cacheTtl(localStorage); } catch { return '5m'; } });
+  const changeTtl = (t: CacheTtl) => { setTtl(t); try { localStorage.setItem(CACHE_ITEM, t); } catch { /* kept for this visit only */ } };
   const remove = () => { try { localStorage.removeItem(KEY_ITEM); } catch { /* nothing saved */ } setKey(null); setEditing(true); setStatus(null); };
 
   if (page === 'personas') return <Personas onBack={() => setPage('settings')} />;
@@ -76,6 +79,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <div class="row">
           <span>$</span>
           <input type="number" inputmode="decimal" min="0.5" step="0.5" value={limit} onChange={(e) => changeLimit((e.target as HTMLInputElement).value)} data-testid="limit-input" />
+        </div>
+        <h3>Claude's memory between moves</h3>
+        <p class="dim">Claude's side of the game is kept ready between its moves, so each move reads it cheaply instead of paying for it again. Five minutes costs less when you play steadily; an hour costs more to keep but survives putting the phone down mid-game. A change takes effect at Claude's next move.</p>
+        <div class="segmented" role="radiogroup" aria-label="Claude's memory between moves">
+          {([['5m', '5 minutes'], ['1h', '1 hour']] as const).map(([t, label]) => (
+            <button key={t} role="radio" aria-checked={ttl === t} class={`btn ${ttl === t ? 'on' : ''}`} onClick={() => changeTtl(t)} data-testid={`cache-${t}`}>{label}</button>
+          ))}
         </div>
         <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input.</p>
       </section>
