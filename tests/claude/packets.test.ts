@@ -1,6 +1,7 @@
 /** Claude's packet pick and play or draw (v3.5 M2 task 7, scratchpad D28 and D30). */
 import { describe, expect, it } from 'vitest';
-import { PICKABLE, packetProfile, pickPackets, pickQuestion } from '../../src/host/claude/packets';
+import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/claude/packets';
+import type { Brain as Seen } from '../../src/host/claude/seat';
 import { persona, PERSONAS } from '../../src/host/claude/personas';
 import type { Brain } from '../../src/host/claude/seat';
 import { standIn } from '../../src/host/claude/standin';
@@ -46,4 +47,34 @@ describe("Claude's packets", () => {
     expect(new Set(pick.packets).size).toBe(3);
     expect(PERSONAS.map((p) => [p.id, p.model])).toEqual([['teacher', 'claude-sonnet-5-5'], ['trash-talker', 'claude-sonnet-5-5'], ['expert', 'claude-sonnet-5-5']]);
   });
+
+  const past = (k: number, over: Partial<PastGame> = {}): PastGame => ({
+    at: Date.UTC(2026, 11, 1 + k), claude: 'p2', persona: 'The Teacher', names: { p1: 'Lawrence', p2: 'Claude' },
+    packets: { p1: PICKABLE.slice(0, 3).map((p) => p.id), p2: PICKABLE.slice(3, 6).map((p) => p.id) },
+    pick: { by: 'claude', play: true, how: 'asked', reasoning: `Reason ${k}.`, calls: 1, ms: 1, cost: 0 },
+    result: { winner: 'p2', reason: 'life' }, turn: 10 + k, ...over,
+  });
+
+  it('writes a past game in a line: both decks, the reason, the result', () => {
+    const name = (i: number) => PICKABLE[i]!.name.replace(/^Avatar (BB|JS): /, '');
+    expect(historyLine(past(1))).toBe(`2026-12-02, as The Teacher: Lawrence played ${name(0)}, ${name(1)}, ${name(2)}; you played ${name(3)}, ${name(4)}, ${name(5)}; your reason: "Reason 1."; you won on turn 11.`);
+    expect(historyLine(past(1, { pick: { by: 'person' }, result: { winner: 'p1', reason: 'life' } }))).toMatch(/\(picked for you\); Lawrence won on turn 11\.$/);
+    expect(historyLine(past(1, { pick: { by: 'random' }, result: { winner: null, reason: 'draw' } }))).toMatch(/\(random\); a draw on turn 11\.$/);
+    const { pick: _pick, ...unpicked } = past(1);
+    expect(historyLine(unpicked)).not.toMatch(/reason|picked|random/); // games from before picks were kept
+    expect(historyLine(past(1, { claude: 'p1', names: { p1: 'Claude', p2: 'Lawrence' }, packets: { p1: [PICKABLE[3]!.id], p2: [PICKABLE[0]!.id] } }))).toMatch(new RegExp(`Lawrence played ${name(0)}; you played ${name(3)};.*Lawrence won`));
+  });
+
+  it('shows the most recent games first, at most ten, and none without history', async () => {
+    expect(pickQuestion()).not.toMatch(/recent games/);
+    const q = pickQuestion(Array.from({ length: 12 }, (_, k) => past(k)));
+    const reasons = [...q.matchAll(/your reason: "Reason (\d+)\."/g)].map((m) => Number(m[1]));
+    expect(reasons).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2].slice(0, HISTORY_GAMES));
+    expect(q.indexOf('recent games')).toBeLessThan(q.indexOf('Question (packets)'));
+    let sent = '';
+    const seen: Seen = async (body) => { sent = JSON.stringify(body.messages); return replying({ reasoning: 'Something different.', options: [7, 8, 9] })(body); };
+    await pickPackets(persona('teacher'), seen, 1, [past(1)]);
+    expect(sent).toContain('Reason 1.');
+  });
 });
+

@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isClaude, people, seatsOf } from '../src/host/seats';
 
@@ -42,6 +42,20 @@ describe('saved games', () => {
     expect(refusals()).toEqual([expect.objectContaining({ gameId: 'c', game: 'Lawrence vs Claire', turn: 3, refusals: ['Not enough mana'] })]);
     deleteGames(['c']);
     expect(loadClaude('c')).toBeNull();
+  });
+
+  it("lists finished games against Claude for its pick, by seat and not by name, and forgets deleted ones", () => {
+    const pick = { by: 'claude' as const, play: true, how: 'asked' as const, reasoning: 'Fliers.', calls: 1, ms: 1, cost: 0.01 };
+    const vsClaude = { ...spec('vs'), names: { p1: 'Lawrence', p2: 'Claude' }, seats: { p2: { kind: 'claude' as const, persona: 'expert' } }, pick };
+    const named = { ...spec('named'), names: { p1: 'Lawrence', p2: 'Claude' } }; // two people, one called Claude
+    const ongoing = { ...vsClaude, id: 'ongoing' };
+    save(vsClaude, finished(begin(vsClaude)));
+    save(named, finished(begin(named)));
+    save(ongoing, begin(ongoing));
+    expect(pastGamesAgainstClaude()).toEqual([expect.objectContaining({ claude: 'p2', persona: 'The Quiet Expert', packets: vsClaude.packets, pick, result: expect.objectContaining({ winner: 'p1' }) })]);
+    expect(load('vs')!.spec.pick).toEqual(pick);
+    deleteGames(['vs']);
+    expect(pastGamesAgainstClaude()).toEqual([]);
   });
 
   it('names a game by its title, or by its players', () => {

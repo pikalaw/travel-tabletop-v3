@@ -10,6 +10,8 @@ import { newGame, restore, type Game, type LoggedChoice } from '../host/controll
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
 import type { Seat } from '../host/claude/seat';
+import type { PastGame, PickNote } from '../host/claude/packets';
+import { persona } from '../host/claude/personas';
 import { BUILD_ID } from '../version';
 
 export interface GameSpec {
@@ -25,6 +27,8 @@ export interface GameSpec {
   title?: string;
   /** Who sits where (v3.5): missing, as in every earlier save, means two people. */
   seats?: Partial<Seats>;
+  /** Against Claude: who picked Claude's packets, and Claude's reasons when it did. */
+  pick?: PickNote;
 }
 
 /** What the home screen lists about a saved game. */
@@ -123,6 +127,23 @@ export function load(id: string): { spec: GameSpec; session: Session } | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The finished games against Claude still on the device, for Claude's packet pick: a game is
+ * against Claude when a seat is Claude's, whatever the players are called. Deleting a game forgets it.
+ */
+export function pastGamesAgainstClaude(): PastGame[] {
+  return listGames().flatMap((g) => {
+    if (!g.result) return [];
+    try {
+      const spec = (JSON.parse(localStorage.getItem(gameKey(g.id)) ?? 'null') as Saved | null)?.spec;
+      const claude = (['p1', 'p2'] as const).find((p) => spec?.seats?.[p]?.kind === 'claude');
+      const seat = claude && spec?.seats?.[claude];
+      if (!spec || !claude || seat?.kind !== 'claude') return [];
+      return [{ at: g.updatedAt, claude, persona: persona(seat.persona, localStorage).name, names: spec.names, packets: spec.packets, ...(spec.pick ? { pick: spec.pick } : {}), result: g.result, turn: g.turn }];
+    } catch { return []; }
+  });
 }
 
 /** The last names, packets and colours picked, to pre-fill the next setup. */

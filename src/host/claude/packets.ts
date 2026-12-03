@@ -4,14 +4,17 @@
  * 50 tokens each, not full card lists), and says whether it would play or draw if it wins the coin
  * flip. One call with its own small prompt; a refused answer gets one retry, then a seeded random
  * pick. The profiles are quick summaries for now; tuning them is part of the prompt hill-climbing.
+ * The question carries the last few finished games against Claude, one line each (both players'
+ * packets, the result, Claude's reason for its pick), so the persona can vary or counter its picks.
  */
 import { packetPlayable } from '../../cards/coverage';
 import { pool } from '../../cards/pool';
 import type { Packet } from '../../cards/types';
 import { seedRng, nextInt } from '../../engine/engine';
+import type { GameResult, PlayerId } from '../../engine/types';
 import type { Brain } from './seat';
 import type { Persona } from './personas';
-import { request, withReply, withTurn, type Block } from './prompt';
+import { PROMPT, request, withReply, withTurn, type Block } from './prompt';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 const KEYWORDS = ['flying', 'haste', 'trample', 'lifelink', 'deathtouch', 'menace', 'vigilance', 'reach', 'flash', 'first strike', 'defender', 'prowess', 'firebending', 'waterbend', 'earthbend', 'airbend'];
@@ -34,17 +37,46 @@ export function packetProfile(p: Packet): string {
   return `${p.name.replace(/^Avatar (BB|JS): /, '')} [${colors}]: ${creatures.length} creatures, ${spells.length - creatures.length} other spells, ${lands.length} lands; average mana value ${curve}${kws.length ? `; ${kws.join(', ')}` : ''}; biggest: ${top.join(', ')}`;
 }
 
-/** The question, in words: every pickable packet, numbered. */
-export function pickQuestion(): string {
+/** How many past games the pick sees. */
+export const HISTORY_GAMES = 10;
+
+/** A finished game against Claude, as the pick's history needs it. */
+export interface PastGame {
+  /** When it was last played (ms since 1970). */
+  at: number;
+  /** Claude's seat. */
+  claude: PlayerId;
+  persona: string;
+  names: Record<PlayerId, string>;
+  packets: Record<PlayerId, string[]>;
+  pick?: PickNote;
+  result: GameResult;
+  turn: number;
+}
+
+const packetName = (id: string) => (pool.packets.find((p) => p.id === id)?.name ?? id).replace(/^Avatar (BB|JS): /, '');
+
+/** One past game in a line: date, persona, both players' packets, Claude's reason, the result. */
+export function historyLine(g: PastGame): string {
+  const person: PlayerId = g.claude === 'p1' ? 'p2' : 'p1';
+  const whose = g.pick?.by === 'person' ? ' (picked for you)' : g.pick?.by === 'random' ? ' (random)' : '';
+  const why = g.pick?.by === 'claude' && g.pick.reasoning ? `; your reason: "${g.pick.reasoning}"` : '';
+  const result = g.result.winner === g.claude ? 'you won' : g.result.winner === person ? `${g.names[person]} won` : 'a draw';
+  return `${new Date(g.at).toISOString().slice(0, 10)}, as ${g.persona}: ${g.names[person]} played ${g.packets[person].map(packetName).join(', ')}; you played ${g.packets[g.claude].map(packetName).join(', ')}${whose}${why}; ${result} on turn ${g.turn}.`;
+}
+
+/** The question, in words: the recent games, if any, then every pickable packet, numbered. */
+export function pickQuestion(history: PastGame[] = []): string {
+  const recent = [...history].sort((a, b) => b.at - a.at).slice(0, HISTORY_GAMES);
   return [
-    'Question (packets): before the game, build your deck: choose 3 different packets of 20 cards each (your opponent picks theirs without seeing yours). Answer with two fields: "options", the 3 packet numbers, and "option", 1 to play first or 2 to draw first if you win the coin flip; e.g. {"options": [4, 17, 30], "option": 1}.',
+    ...(recent.length ? [PROMPT.PICK.history, ...recent.map((g) => `- ${historyLine(g)}`), ''] : []),
+    PROMPT.PICK.question,
     ...PICKABLE.map((p, i) => `  ${i + 1}. ${packetProfile(p)}`),
   ].join('\n');
 }
 
 function system(persona: Persona): Block[] {
-  const text = `${persona.text}\n\nYou are about to play Magic: The Gathering against one opponent, a person, through an app that enforces the rules. Decks are three 20-card packets put together: pick packets whose colours and plans work well together, as your persona would. Answer with the choose tool, reasoning first.`;
-  return [{ type: 'text', text, cache_control: { type: 'ephemeral' } }];
+  return [{ type: 'text', text: `${persona.text}\n\n${PROMPT.PICK.system}`, cache_control: { type: 'ephemeral' } }];
 }
 
 export interface PacketPick {
@@ -59,6 +91,12 @@ export interface PacketPick {
   ms: number;
   cost: number;
 }
+
+/**
+ * Who picked Claude's packets, kept in the game's spec: Claude (with its pick, less the packets the
+ * spec already has), the person, or chance.
+ */
+export type PickNote = ({ by: 'claude' } & Omit<PacketPick, 'packets'>) | { by: 'person' } | { by: 'random' };
 
 /** Why an answer is refused, or null. */
 function check(input: { options?: number[]; option?: number }): string | null {
@@ -78,9 +116,9 @@ export function randomPick(seed: number): string[] {
 }
 
 /** Claude's packets and its play-or-draw choice, from one call (or two, after a refusal). */
-export async function pickPackets(persona: Persona, brain: Brain, seed: number): Promise<PacketPick> {
+export async function pickPackets(persona: Persona, brain: Brain, seed: number, history: PastGame[] = []): Promise<PacketPick> {
   const sys = system(persona);
-  let conversation = withTurn({ messages: [] }, pickQuestion());
+  let conversation = withTurn({ messages: [] }, pickQuestion(history));
   const pick: PacketPick = { packets: randomPick(seed), play: true, how: 'fallback', calls: 0, ms: 0, cost: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await brain(request(persona.model, sys, conversation, 512));

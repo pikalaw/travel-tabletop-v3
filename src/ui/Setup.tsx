@@ -15,10 +15,10 @@ import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';
 import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
 import { checkKey, failureText } from '../host/claude/failures';
-import { pickPackets, randomPick } from '../host/claude/packets';
+import { pickPackets, randomPick, type PickNote } from '../host/claude/packets';
 import { allPersonas, PERSONAS, persona as personaById } from '../host/claude/personas';
 import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/claude/brains';
-import { lastSetup, newGameId, rememberSetup, titleOf, type GameSpec } from './saved';
+import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 
@@ -136,7 +136,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [colors, setColors] = useState<Record<PlayerId, string>>(() => colorsOf(last.colors));
   const [who, setWho] = useState<PlayerId>('p1');
   const [title, setTitle] = useState('');
-  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; claudePlays?: boolean; say?: string } | null>(null);
+  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; pick?: PickNote } | null>(null);
   const [opponent, setOpponent] = useState<Opponent>({ claude: false, persona: PERSONAS[0]!.id, packets: 'claude' });
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -163,36 +163,36 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     const key = (() => { try { return localStorage.getItem(KEY_ITEM); } catch { return null; } })();
     if (!brain) { setProblem('Claude needs your API key: add it in Settings, on the home screen.'); return; }
     const testing = (() => { try { return !!localStorage.getItem(STANDIN_ITEM); } catch { return false; } })();
-    let claudePlays = true, say: string | undefined;
+    let note: PickNote;
     try {
       if (opponent.packets === 'claude') {
         setBusy('Claude is choosing its packets…');
-        const pick = await pickPackets(personaById(opponent.persona, localStorage), brain, seed);
-        setPackets((x) => ({ ...x, p2: pick.packets }));
-        claudePlays = pick.play;
-        say = pick.say;
+        const { packets: picked, ...pick } = await pickPackets(personaById(opponent.persona, localStorage), brain, seed, pastGamesAgainstClaude());
+        setPackets((x) => ({ ...x, p2: picked }));
+        note = { by: 'claude', ...pick };
       } else {
         if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key); if (bad) { setProblem(bad); setBusy(null); return; } }
         if (opponent.packets === 'random') setPackets((x) => ({ ...x, p2: randomPick(seed) }));
+        note = { by: opponent.packets === 'random' ? 'random' : 'person' };
       }
     } catch (e) {
       setProblem(failureText(e)); setBusy(null); return;
     }
     setBusy(null);
-    setFlip({ seed, winner, claudePlays, ...(say ? { say } : {}) });
+    setFlip({ seed, winner, pick: note });
   };
 
   if (flip) {
-    const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona } } } : {};
+    const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona } }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
     const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
     if (opponent.claude && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
-      const first: PlayerId = flip.claudePlays === false ? 'p1' : 'p2';
+      const first: PlayerId = flip.pick?.by === 'claude' && !flip.pick.play ? 'p1' : 'p2';
       return (
         <main class="setup flip" style={colorVars(colors)}>
           <h2><span class="who p2">{names.p2}</span> wins the coin flip</h2>
           <p class="dim">{names.p2} chooses to {first === 'p2' ? 'play first' : 'draw first'}.</p>
-          {flip.say && <p class="say-line" data-testid="claude-say">"{flip.say}"</p>}
+          {flip.pick?.by === 'claude' && flip.pick.say && <p class="say-line" data-testid="claude-say">"{flip.pick.say}"</p>}
           <div class="choices"><button class="btn primary" onClick={() => start(first)} data-testid="start-game">Start</button></div>
         </main>
       );
