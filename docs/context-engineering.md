@@ -116,13 +116,55 @@ which removes most of experiment 2's confound (they were still written with the 
 - **The log summary changed nothing measurable.** Its answers agreed with the full history's as
   often as two full-history answers agree with each other, while sending 28% fewer input tokens
   (the run cost $0.76 against the full history's $0.99).
-- **Claude's own summary changed a few decisions, and in a telling way.** At turn 10, with the full
+- **Claude's own summary changed a few decisions (a reading experiment 3b didn't bear out: see below).** At turn 10, with the full
   history Claude attacked with Loyal Fire Sage both times; with its own summary it held both times.
   The summary it had written ended with a plan: "Alternatively I could hold the Sage back as a
   blocker." A summary that carries plans steers play, for better or worse: here toward caution.
   Elsewhere it more often cast or activated where the full history passed.
 - **Small sample:** one game, 37 decisions, 2 tries each, and only 5 attacks or blocks. Enough to
   say the log summary is safe here, not enough to rank the two summaries on play.
+
+### Experiment 3b: three kinds of Claude-written summary, and a second game
+
+To test whether the plans in Claude's summary caused the change, the run was repeated with 3 tries
+instead of 2 and two more summaries: facts only ("no plans and no advice to yourself"), and plans
+made as its persona plays. Then the same on the Teacher game of 19 turns (23 decisions from turn 10).
+$5.93 and $3.94.
+
+Trash-Talker game, 37 decisions:
+
+| History | Same as full (full: another full try) | Same as itself | Passed when it could act | Attacked when asked | Input tokens |
+|---|---|---|---|---|---|
+| Full history | 73% | 73% | 41% of 93 | 3 of 12 | 44,500 |
+| Log summary | 73% | 71% | 43% | 3 of 12 | 32,000 |
+| Claude's summary | 69% | 70% | 45% | 1 of 12 | 32,000 |
+| Claude's, facts only | 65% | 72% | 51% | 0 of 12 | 32,000 |
+| Claude's, plans as its persona | 72% | 68% | 49% | 0 of 12 | 32,000 |
+
+Teacher game, 23 decisions:
+
+| History | Same as full (full: another full try) | Same as itself | Passed when it could act | Attacked when asked | Input tokens |
+|---|---|---|---|---|---|
+| Full history | 78% | 78% | 21% of 33 | 6 of 9 | 51,600 |
+| Log summary | 73% | 83% | 36% | 6 of 9 | 33,800 |
+| Claude's summary | 80% | 94% | 21% | 6 of 9 | 33,600 |
+| Claude's, facts only | 78% | 81% | 24% | 6 of 9 | 33,700 |
+| Claude's, plans as its persona | 81% | 88% | 24% | 5 of 9 | 33,700 |
+
+**Found:**
+
+- **The plans weren't the cause.** In the Trash-Talker game every Claude-written summary, facts only
+  included, passed a little more and attacked less than the full history; the log summary didn't.
+  But the attack difference is one decision (turn 10's Fire Sage attack: 3 of 3 with the full
+  history), and the pass rates differ by a few answers in 93.
+- **In the Teacher game it flips:** the log summary passed more (36% against 21%), Claude's
+  summaries didn't. That's 5 answers in 33.
+- **So no kind of compaction at turn 10 changed play beyond Claude's own variation in a consistent
+  direction**: each summary agrees with the full history about as often as two full-history tries
+  agree with each other (65 to 81% against 73 to 78%), and the small leans go opposite ways in the
+  two games. The first run's story (written plans steer play) was a reading of noise.
+- **Compaction saves a third of the input**: 28 to 35% fewer input tokens per decision after the
+  cut, whichever summary.
 
 Claude's summary at the cut is in the run's file (`docs/claude-runs/<run>.jsonl`, first line); it
 was accurate on life totals, the board, its hand and Lawrence's deck.
@@ -131,11 +173,11 @@ was accurate on life totals, the board, its hand and Lawrence's deck.
 
 - **Real games under the new texts** are the clean test of fading: no recorded replies from
   another persona or text in the history.
-- **Compaction**: the log summary looks safe to adopt, at a turn boundary, keeping the recent turns
-  whole; repeat experiment 3 on a second game (a Teacher game) before changing the threshold. A
-  notebook (an optional `notes` field on the choose tool, restated after a compaction) would keep
-  plans without a summarising call, but experiment 3 suggests written plans steer play: test it the
-  same way before trusting it.
+- **Compaction**: on two games, summarising turns 1 to 9 changed nothing measurable, whichever kind
+  of summary, and saved about a third of the input. The log summary is free, exact and needs no
+  extra call: the candidate to adopt, at a turn boundary, keeping the recent turns whole, with a
+  lower threshold. Measuring whether play gets better or worse (not just different) needs whole
+  games played out each way.
 - **Facts on the board, not in memory**: the board text doesn't show the cards Claude knows are on
   top of its library (after a scry or a "put on top"); that knowledge lives only in the
   conversation. Showing it needs the engine to track what each player has seen of a library.

@@ -6,11 +6,15 @@
  *   log:    turns before the cut replaced by a summary the app builds from the game's log, one line
  *           per turn, and everything from the cut on as recorded;
  *   claude: the same, with a summary Claude writes itself (one call, at the cut), asked to keep the
- *           board's story, what it knows of its opponent, its plans, and what the board won't show.
+ *           board's story, what it knows of its opponent, its plans, and what the board won't show;
+ *   facts:  Claude's summary asked for facts only: no plans or advice to itself;
+ *   persona: Claude's summary with its plans made in its persona's style.
+ * `--histories` picks which (full is always run, as the baseline).
  * Each decision is asked `repeats` times in each history. Claude isn't deterministic, so a summary's
  * cost is how much more its answers differ from the full history's than two full-history answers
  * differ from each other. Answers are compared as given (the option, attackers or blocks), without
- * the reasoning or words.
+ * the reasoning or words. Also counted: how often each history passes when it could act (a sign of
+ * caution) and how often it attacks when asked to.
  *
  *   npx vite-node scripts/compaction-check.ts --game /tmp/g/game.json --from 10 --repeats 2 --budget 12
  *
@@ -43,7 +47,8 @@ function key(): string {
 
 interface Recorded { spec: { names: Record<PlayerId, string>; packets: Record<PlayerId, string[]>; first: PlayerId; seats: Partial<Record<PlayerId, { kind: string; persona?: string }>> }; claude: { seats: Partial<Record<PlayerId, Seat>> } }
 type Message = Conversation['messages'][number];
-type History = 'full' | 'log' | 'claude';
+type History = 'full' | 'log' | 'claude' | 'facts' | 'persona';
+type Written = Exclude<History, 'full' | 'log'>;
 
 const textOf = (m: Message) => m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n\n');
 /** The turn a message was sent in, from its board ("Turn 7, …"). */
@@ -104,20 +109,31 @@ async function main() {
   const before = messages.slice(0, cut);
   // Claude's own summary, written at the cut, after the last exchange before it.
   const lastCalls = (before.at(-1)!.content.filter((b) => b.type === 'tool_use') as Extract<Block, { type: 'tool_use' }>[]).map((b) => ({ type: 'tool_result' as const, tool_use_id: b.id, content: 'accepted' }));
-  const asked = await ask({ messages: [...before, { role: 'user', content: [...lastCalls, { type: 'text', text: `Before the game goes on: your conversation is about to be compacted to save space. Write, in plain text and under 300 words, what you need to keep playing well from here: how the game has gone (life totals, what's been played and traded), what you know of your opponent's deck and habits, your plans, and anything you know that the board won't show you. Don't use the tools.` }] }] });
-  const claudeSummary = asked.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
-  const summaries: Record<Exclude<History, 'full'>, string> = { log: `${NOTE(from, 'from the game\'s log')}\n${logSummary(before)}`, claude: `${NOTE(from, 'in your own summary')}\n${claudeSummary}` };
+  const histories = ['full', ...(a.histories ?? 'log,claude').split(',').filter((h) => h !== 'full')] as History[];
+  const REQUEST: Record<Written, string> = {
+    claude: "how the game has gone (life totals, what's been played and traded), what you know of your opponent's deck and habits, your plans, and anything you know that the board won't show you.",
+    facts: "how the game has gone (life totals, what's been played and traded), what you know of your opponent's deck and habits, and anything you know that the board won't show you. Facts only: no plans and no advice to yourself.",
+    persona: "how the game has gone (life totals, what's been played and traded), what you know of your opponent's deck and habits, anything you know that the board won't show you, and your plans, made as your persona plays.",
+  };
+  const written = async (w: Written) => {
+    const r = await ask({ messages: [...before, { role: 'user', content: [...lastCalls, { type: 'text', text: `Before the game goes on: your conversation is about to be compacted to save space. Write, in plain text and under 300 words, what you need to keep playing well from here: ${REQUEST[w]} Don't use the tools.` }] }] });
+    return r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
+  };
+  const summaries: Partial<Record<Exclude<History, 'full'>, string>> = {};
+  for (const h of histories) {
+    if (h === 'log') summaries.log = `${NOTE(from, 'from the game\'s log')}\n${logSummary(before)}`;
+    else if (h !== 'full') summaries[h] = `${NOTE(from, 'in your own summary')}\n${await written(h)}`;
+  }
   const historyFor = (h: History, at: number): Conversation => {
     if (h === 'full') return { messages: messages.slice(0, at + 1) };
     const first = withoutResults(messages[cut]!);
-    const opening: Message = { ...first, content: [{ type: 'text', text: summaries[h] }, ...first.content] };
+    const opening: Message = { ...first, content: [{ type: 'text', text: summaries[h]! }, ...first.content] };
     return { messages: [opening, ...messages.slice(cut + 1, at + 1)] };
   };
 
-  const answers = new Map<number, Record<History, string[]>>();
-  const tokens: Record<History, number[]> = { full: [], log: [], claude: [] };
+  const answers = new Map<number, Partial<Record<History, string[]>>>();
+  const tokens: Partial<Record<History, number[]>> = {};
   const lines: string[] = [];
-  const histories: History[] = ['full', 'log', 'claude'];
   // History by history, decisions in order: each decision's history begins with the last one's, so the cache carries over.
   outer: for (const h of histories) {
     for (const [i, d] of decisions.entries()) {
@@ -129,11 +145,11 @@ async function main() {
           break outer;
         }
         const ans = answerOf(reply.content);
-        const entry = answers.get(i) ?? { full: [], log: [], claude: [] };
-        entry[h].push(ans);
+        const entry = answers.get(i) ?? {};
+        (entry[h] ??= []).push(ans);
         answers.set(i, entry);
         const input = reply.usage.input_tokens + (reply.usage.cache_read_input_tokens ?? 0) + (reply.usage.cache_creation_input_tokens ?? 0);
-        tokens[h].push(input);
+        (tokens[h] ??= []).push(input);
         const said = reply.content.find((b) => b.type === 'tool_use') as { input?: { reasoning?: string } } | undefined;
         lines.push(JSON.stringify({ history: h, turn: d.r.turn, kind: d.r.kind, decision: i, answer: ans, reasoning: said?.input?.reasoning, recorded: d.r.reasoning, input, cost: reply.cost }));
       }
@@ -142,26 +158,27 @@ async function main() {
   }
 
   // Agreement: two answers to the same decision, from the same history or two.
-  const agree = (x: History, y: History, kinds?: (kind: string) => boolean) => {
+  const agree = (x: History, y: History) => {
     let same = 0, pairs = 0;
-    for (const [i, e] of answers) {
-      if (kinds && !kinds(decisions[i]!.r.kind)) continue;
-      const xs = e[x], ys = e[y];
+    for (const e of answers.values()) {
+      const xs = e[x] ?? [], ys = e[y] ?? [];
       for (let p = 0; p < xs.length; p++) for (let q = x === y ? p + 1 : 0; q < ys.length; q++) { pairs++; if (xs[p] === ys[q]) same++; }
     }
     return pairs ? `${Math.round((100 * same) / pairs)}% of ${pairs}` : '–';
   };
-  const combat = (kind: string) => kind === 'attackers' || kind === 'blockers';
-  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : 0);
-  const rows = [
-    `| Full with full (Claude's own variation) | ${agree('full', 'full')} | ${agree('full', 'full', combat)} | ${avg(tokens.full)} |`,
-    `| Log summary with full | ${agree('log', 'full')} | ${agree('log', 'full', combat)} | ${avg(tokens.log)} |`,
-    `| Claude's summary with full | ${agree('claude', 'full')} | ${agree('claude', 'full', combat)} | ${avg(tokens.claude)} |`,
-    `| Log summary with itself | ${agree('log', 'log')} | ${agree('log', 'log', combat)} | |`,
-    `| Claude's summary with itself | ${agree('claude', 'claude')} | ${agree('claude', 'claude', combat)} | |`,
-  ];
-  const table = `| Answers compared | Same answer, all decisions | Same answer, attacks and blocks | Average input tokens |\n|---|---|---|---|\n${rows.join('\n')}`;
-  console.log(`\n${table}\n\nClaude's summary:\n${claudeSummary}\n\nSpent $${meter.spent.toFixed(3)}`);
+  const avg = (xs: number[] = []) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : 0);
+  // Caution: of the answers to questions where Claude could act, how many passed; of attack questions, how many attacked.
+  const rate = (h: History, kind: string, hit: (ans: string) => boolean) => {
+    let n = 0, of = 0;
+    for (const [i, e] of answers) if (decisions[i]!.r.kind === kind) for (const ans of e[h] ?? []) { of++; if (hit(ans)) n++; }
+    return of ? `${Math.round((100 * n) / of)}% of ${of}` : '–';
+  };
+  const passed = (ans: string) => /^\{"option":[123]\}$/.test(ans);
+  const attackedSome = (ans: string) => /"attackers":\["/.test(ans);
+  const NAMES: Record<History, string> = { full: 'Full history', log: 'Log summary', claude: "Claude's summary", facts: "Claude's summary, facts only", persona: "Claude's summary, plans as its persona" };
+  const rows = histories.map((h) => `| ${NAMES[h]} | ${h === 'full' ? agree('full', 'full') : agree(h, 'full')} | ${agree(h, h)} | ${rate(h, 'priority', passed)} | ${rate(h, 'attackers', attackedSome)} | ${avg(tokens[h])} |`);
+  const table = `| History | Same answer as the full history (for full: as another full try) | Same answer as itself | Passed when it could act | Attacked when asked | Average input tokens |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
+  console.log(`\n${table}\n\n${Object.entries(summaries).map(([h, t]) => `${h}:\n${t}`).join('\n\n')}\n\nSpent $${meter.spent.toFixed(3)}`);
   const doc = join(root, 'docs', 'claude-styles.md');
   if (existsSync(doc)) appendFileSync(doc, `\n**${run}** (compaction at turn ${from}: ${decisions.length} decisions from a recorded game, ${repeats} tries in each history; $${meter.spent.toFixed(2)})\n\n${table}\n`);
   mkdirSync(join(root, 'docs', 'claude-runs'), { recursive: true });
