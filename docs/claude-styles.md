@@ -49,3 +49,13 @@ The personas' texts were split into play, one line and pick, and rewritten as ru
 - **A long game makes the borderline persona more careful, and the reminder doesn't change that.** The Trash-Talker attacked in 5 of 10 tries with only the decision's own message, 3 or 4 of 10 with the whole game before it; at one decision 5 of 6 short against 0 of 6 long. The long conversations are the recorded games' own, whose earlier replies held back, so this mixes fading with a pull toward the recorded play; the two can't be told apart here.
 - **No regression from v6:** the 15 test positions scored the same for the Quiet Expert under v5 and v6 (44 of 45) and 45 of 45 for Azula; Zuko misses the two positions where the right answer is not to attack, as a reckless persona should.
 - **Two style positions don't measure what they meant to:** in "burn face" and "sweeper now" Claude goes to combat first and decides on the spell after, so the bold choice never comes up as asked.
+
+**2026-12-03T05-42-55-compaction-trash-talker** (compaction at turn 10: 37 decisions from a recorded game, 2 tries in each history; $2.50)
+
+| Answers compared | Same answer, all decisions | Same answer, attacks and blocks | Average input tokens |
+|---|---|---|---|
+| Full with full (Claude's own variation) | 76% of 37 | 80% of 5 | 44508 |
+| Log summary with full | 81% of 148 | 80% of 20 | 32042 |
+| Claude's summary with full | 68% of 148 | 60% of 20 | 31969 |
+| Log summary with itself | 76% of 37 | 80% of 5 | |
+| Claude's summary with itself | 65% of 37 | 80% of 5 | |

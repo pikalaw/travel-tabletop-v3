@@ -85,7 +85,7 @@ short and 0 of 6 long, under every prompt. The long conversations are the record
 whose earlier replies held back (and came from the old persona texts), so this mixes fading with a
 pull toward the recorded play. $7.15.
 
-## Experiment 3: what does compacting at turn 10 change? (running)
+## Experiment 3: what does compacting at turn 10 change?
 
 Lawrence's 21-turn game against the Trash-Talker; every decision Claude was asked from turn 10 on
 (37), under v5 and the game's own persona, 2 tries in each of three histories:
@@ -101,14 +101,41 @@ same answer as the full one, against how often two full-history answers agree wi
 Testing with the persona that played the game keeps Claude's earlier replies in its own persona,
 which removes most of experiment 2's confound (they were still written with the old persona text).
 
-**Results:** to follow.
+**Results** (2026-12-03, $2.50): agreement with the full history's answers, and the input each history sends:
+
+| Answers compared | Same answer | Same, counting the three ways to pass as one | Attacks and blocks | Average input tokens |
+|---|---|---|---|---|
+| Full with full (Claude's own variation) | 76% of 37 pairs | 81% | 80% of 5 | 44,500 |
+| Log summary with full | 81% of 148 | 84% | 80% of 20 | 32,000 |
+| Claude's summary with full | 68% of 148 | 74% | 60% of 20 | 32,000 |
+| Log summary with itself | 76% of 37 | | 80% of 5 | |
+| Claude's summary with itself | 65% of 37 | | 80% of 5 | |
+
+**Found:**
+
+- **The log summary changed nothing measurable.** Its answers agreed with the full history's as
+  often as two full-history answers agree with each other, while sending 28% fewer input tokens
+  (the run cost $0.76 against the full history's $0.99).
+- **Claude's own summary changed a few decisions, and in a telling way.** At turn 10, with the full
+  history Claude attacked with Loyal Fire Sage both times; with its own summary it held both times.
+  The summary it had written ended with a plan: "Alternatively I could hold the Sage back as a
+  blocker." A summary that carries plans steers play, for better or worse: here toward caution.
+  Elsewhere it more often cast or activated where the full history passed.
+- **Small sample:** one game, 37 decisions, 2 tries each, and only 5 attacks or blocks. Enough to
+  say the log summary is safe here, not enough to rank the two summaries on play.
+
+Claude's summary at the cut is in the run's file (`docs/claude-runs/<run>.jsonl`, first line); it
+was accurate on life totals, the board, its hand and Lawrence's deck.
 
 ## Open questions and next steps
 
 - **Real games under the new texts** are the clean test of fading: no recorded replies from
   another persona or text in the history.
-- **A notebook for compaction**: an optional `notes` field on the choose tool, kept by the app and
-  restated after a compaction, so Claude's plans survive without a summarising call.
+- **Compaction**: the log summary looks safe to adopt, at a turn boundary, keeping the recent turns
+  whole; repeat experiment 3 on a second game (a Teacher game) before changing the threshold. A
+  notebook (an optional `notes` field on the choose tool, restated after a compaction) would keep
+  plans without a summarising call, but experiment 3 suggests written plans steer play: test it the
+  same way before trusting it.
 - **Facts on the board, not in memory**: the board text doesn't show the cards Claude knows are on
   top of its library (after a scry or a "put on top"); that knowledge lives only in the
   conversation. Showing it needs the engine to track what each player has seen of a library.
