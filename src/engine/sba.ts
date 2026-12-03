@@ -6,7 +6,7 @@ import { characteristics, isType } from './characteristics';
 import { battlefield, event } from './state';
 import { finalChapter } from './triggers';
 import { leaveBattlefield, sacrifice } from './zones';
-import type { GameState, PlayerId } from './types';
+import type { GameObject, GameState, PlayerId } from './types';
 import { PLAYERS } from './types';
 
 /** Performs one round of state-based actions. True if anything happened, so the caller checks again. */
@@ -21,12 +21,16 @@ export function stateBasedActions(s: GameState): boolean {
   }
 
   // 704.5f, 704.5g, 704.5h: creatures with 0 toughness, lethal damage, or deathtouch damage.
-  const dying = battlefield(s).filter((o) => {
-    if (!isType(s, o, 'Creature')) return false;
+  // The line says why when the damage lines don't: "(0 toughness)", "(deathtouch from Pirate Peddlers)".
+  const why = (o: GameObject): string | null => {
     const t = characteristics(s, o).toughness;
-    return t <= 0 || (o.damage > 0 && (o.damage >= t || o.deathtouched));
-  });
-  for (const o of dying) event(s, `${characteristics(s, o).name} dies`);
+    if (t <= 0) return ' (0 toughness)';
+    if (o.damage > 0 && o.damage >= t) return '';
+    if (o.damage > 0 && o.deathtouchedBy !== null) return ` (deathtouch from ${o.deathtouchedBy})`;
+    return null;
+  };
+  const dying = battlefield(s).filter((o) => isType(s, o, 'Creature') && why(o) !== null);
+  for (const o of dying) event(s, `${characteristics(s, o).name} dies${why(o)!}`);
   if (dying.length) { leaveBattlefield(s, dying.map((o) => o.id), 'graveyard', { dies: true }); acted = true; }
 
   // 714.4: a Saga with as many lore counters as its final chapter, and no chapter ability waiting or on the stack, is sacrificed.

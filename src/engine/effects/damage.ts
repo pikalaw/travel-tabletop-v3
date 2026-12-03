@@ -22,7 +22,7 @@ export function dealDamage(s: GameState, sourceId: string, to: Target, n: number
     const o = s.objects[to];
     if (!o || o.zone !== 'battlefield') return;
     o.damage += n;
-    if (kws.includes('deathtouch')) o.deathtouched = true;
+    if (kws.includes('deathtouch')) o.deathtouchedBy ??= srcName;
     event(s, `${srcName} deals ${n} damage to ${characteristics(s, o).name}`);
   }
   if (src && kws.includes('lifelink')) s.players[src.controller].life += n;

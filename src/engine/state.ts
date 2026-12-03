@@ -44,7 +44,7 @@ export function event(s: GameState, text: string, seen?: { by: PlayerId; text: s
 export function createObject(s: GameState, card: CardId, owner: PlayerId, zone: ZoneId): GameObject {
   const o: GameObject = {
     id: `o${s.nextId++}`, card, owner, controller: owner, zone, timestamp: s.nextTimestamp++,
-    tapped: false, controlledSince: s.turn, damage: 0, deathtouched: false, counters: {},
+    tapped: false, controlledSince: s.turn, damage: 0, deathtouchedBy: null, counters: {},
   };
   s.objects[o.id] = o;
   s.zones[zone].push(o.id);

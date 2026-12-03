@@ -72,8 +72,8 @@ export interface GameObject {
   /** The turn it came under its controller's control; it is summoning-sick on that turn. */
   controlledSince: number;
   damage: number;
-  /** Damage marked by a source with deathtouch since the last state-based check. */
-  deathtouched: boolean;
+  /** Damage marked by a source with deathtouch since damage last wore off: that source's name (the first, if several). */
+  deathtouchedBy: string | null;
   counters: Record<string, number>;
   /** In combat: the player it attacks, or the attackers it blocks. */
   attacking?: PlayerId;

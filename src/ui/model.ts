@@ -171,7 +171,7 @@ function heapKey(s: GameState, perm: Permanent): string | undefined {
   if (Object.values(s.objects).some((x) => x.exiledWith === perm.id)) return undefined;
   const c = characteristics(s, o);
   return JSON.stringify([
-    o.card, o.controller, o.tapped, perm.sick, perm.damage, o.deathtouched, perm.counters, o.chosenColor ?? null, !!o.tokenCopy, !!o.notLegendary,
+    o.card, o.controller, o.tapped, perm.sick, perm.damage, o.deathtouchedBy, perm.counters, o.chosenColor ?? null, !!o.tokenCopy, !!o.notLegendary,
     c.name, c.supertypes, c.types, c.subtypes, c.power, c.toughness, c.colors, c.keywords, c.abilitiesRemoved,
     c.triggered.map((a) => a.key), c.activated.map((a) => a.key), c.restrictions,
   ]);

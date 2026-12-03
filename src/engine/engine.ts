@@ -811,7 +811,7 @@ function turnBased(s: GameState): void {
       const extra = hand(s, a).length - HAND_SIZE;
       if (extra > 0) { s.decision = { kind: 'discard', player: a, count: extra }; return; }
       // 514.2: damage wears off and "until end of turn" effects end, at the same time.
-      for (const o of battlefield(s)) { o.damage = 0; o.deathtouched = false; }
+      for (const o of battlefield(s)) { o.damage = 0; o.deathtouchedBy = null; }
       s.effects = s.effects.filter((e) => e.duration !== 'endOfTurn' && e.duration !== 'endOfCombat');
       break;
     }

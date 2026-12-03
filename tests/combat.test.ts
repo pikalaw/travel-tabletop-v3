@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { proposedSplit } from '../src/engine/combat';
 import { attackCandidates, start } from '../src/engine/engine';
+import { stateBasedActions } from '../src/engine/sba';
 import type { CardId, GameState, ObjectId } from '../src/engine/types';
 import { act, at, blockCandidates, decisionIs, keepBoth, lifeOf, onBattlefield, passUntil, place, refused, setup } from './engine-support';
 
@@ -75,6 +76,18 @@ describe('combat damage', () => {
     expect(onBattlefield(s, 'Hill Giant')).toBe(0);
     expect(lifeOf(s, 'p1')).toBe(22);
     expect(lifeOf(s, 'p2')).toBe(18);
+    // The death lines say why when the damage lines don't.
+    const lines = s.events.map((e) => e.text);
+    expect(lines).toContain('Hill Giant dies (deathtouch from Deathtouch Viper)');
+    expect(lines).toContain('Deathtouch Viper dies'); // 3 damage on a 1/1 explains itself
+  });
+
+  it('a creature with 0 toughness dies, saying so', () => {
+    const [s, [bear]] = board(['bear'], []);
+    s.objects[bear!]!.counters['-1/-1'] = 2;
+    stateBasedActions(s);
+    expect(onBattlefield(s, 'Grizzly Bears')).toBe(0);
+    expect(s.events.map((e) => e.text)).toContain('Grizzly Bears dies (0 toughness)');
   });
 
   it('trample assigns lethal to the blocker and the rest to the player', () => {
