@@ -24,7 +24,9 @@ export const search: Handler<Search> = (e, r) => {
     return r.ask({ kind: 'pick', player: p, from: options, options, min: 0, max, text: options.length ? `Search your library: take up to ${max === 1 ? 'one' : max}` : 'Search your library: nothing matches', done: 'Take', none: 'Find nothing' });
   }
   for (const id of picked.cards) {
-    r.log(`${r.playerName(p)} finds ${r.cardName(id)}`);
+    // Into the hand, what was found stays the searcher's; onto the battlefield, everyone sees it.
+    if (e.to === 'hand') r.log(`${r.playerName(p)} finds a card`, { by: p, text: `${r.playerName(p)} finds ${r.cardName(id)}` });
+    else r.log(`${r.playerName(p)} finds ${r.cardName(id)}`);
     if (e.to === 'hand') move(s, id, zoneOf(p, 'hand')); else putOntoBattlefield(s, id, p, { tapped: !!e.tapped });
   }
   shuffleLibrary(s, p);

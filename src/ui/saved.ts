@@ -198,7 +198,8 @@ export function loadClaude(id: string): ClaudeSave | null {
  */
 export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
   const last = x.game.states[x.game.states.length - 1]!;
-  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), ...(claude ? { claude } : {}) };
+  // The log whole, private lines included: a record is for after the game (PRD, "Log").
+  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: last.events, ...(claude ? { claude } : {}) };
   await shareFile(`${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`, JSON.stringify(record));
 }
 

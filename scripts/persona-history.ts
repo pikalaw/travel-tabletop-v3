@@ -51,11 +51,11 @@ function point(file: string, index: number): Point {
   const [me, seat] = Object.entries(g.claude.seats)[0] as [PlayerId, Seat];
   const record = seat.records[index]!;
   if (record.kind !== 'attackers' || !record.question) throw new Error(`${file}:${index} is not an attack decision Claude was asked`);
-  const at = seat.conversation.messages.findIndex((m) => m.role === 'user' && m.content.some((b) => b.type === 'text' && b.text.includes(record.question!)));
+  const at = seat.conversation!.messages.findIndex((m) => m.role === 'user' && m.content.some((b) => b.type === 'text' && b.text.includes(record.question!)));
   if (at < 0) throw new Error(`${file}:${index}: its message isn't in the conversation (compacted since?)`);
   const setup = gameSetup({ p1: { name: g.spec.names.p1, packets: g.spec.packets.p1 }, p2: { name: g.spec.names.p2, packets: g.spec.packets.p2 } }, g.spec.first);
   // Claude's thinking is bound to the conversation it was written in, and this one's system text differs: it goes.
-  const messages = seat.conversation.messages.slice(0, at + 1).map((m) => ({ ...m, content: m.content.filter((b) => (b as { type: string }).type !== 'thinking') }));
+  const messages = seat.conversation!.messages.slice(0, at + 1).map((m) => ({ ...m, content: m.content.filter((b) => (b as { type: string }).type !== 'thinking') }));
   return { name: `${file.split('/').slice(-2, -1)[0]}:t${record.turn}`, me, setup, conversation: { messages }, record };
 }
 

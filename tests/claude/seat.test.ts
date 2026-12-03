@@ -5,7 +5,7 @@ import type { GameState, PlayerId } from '../../src/engine/types';
 import { current } from '../../src/host/controller';
 import { playMatch } from '../../src/host/claude/match';
 import { persona } from '../../src/host/claude/personas';
-import { decide, newSeat, type Seat } from '../../src/host/claude/seat';
+import { decide, newSeat, REMINDER_MAX, reminderOf, type Seat } from '../../src/host/claude/seat';
 import { standIn } from '../../src/host/claude/standin';
 import { ask, safeDefault } from '../../src/host/claude/questions';
 import { randomAnswer } from '../random-player';
@@ -18,13 +18,15 @@ import type { Block } from '../../src/host/claude/prompt';
 /** The random test player, with a plain answer when its random one is refused as a whole. */
 const randomPlayer = (s: GameState) => { const c = randomAnswer(s); return 'refused' in answer(s, c) ? safeDefault(s) : c; };
 
-async function claudeGame(seed: number, wrongRate = 0): Promise<{ seat: Seat; done: boolean }> {
+async function claudeGame(seed: number, wrongRate = 0): Promise<{ seat: Seat; done: boolean; bodies: Parameters<Brain>[0][] }> {
   const setup = randomGameStates(seed, 1)[0]!.setup;
   const seat = newSeat(randomGameStates(seed, 1)[0]!, 'p2', persona('teacher'));
-  const brain = standIn({ seed, wrongRate });
+  const inner = standIn({ seed, wrongRate });
+  const bodies: Parameters<Brain>[0][] = [];
+  const brain: Brain = (body) => { bodies.push(body); return inner(body); };
   const players: Record<PlayerId, (s: GameState) => unknown> = { p1: randomPlayer, p2: (s) => decide(seat, s, brain) };
   const g = await playMatch(setup, seed, players as never, 3000);
-  return { seat, done: !!current(g).result };
+  return { seat, done: !!current(g).result, bodies };
 }
 
 describe("Claude's seat, with the stand-in", () => {
@@ -63,14 +65,18 @@ describe("Claude's seat, with the stand-in", () => {
     }
   }, 300_000);
 
-  it('keeps the conversation as the API requires: alternating roles, each tool call answered first thing', async () => {
-    const { seat } = await claudeGame(45, 0.2);
-    const m = seat.conversation.messages;
-    m.forEach((msg, i) => expect(msg.role).toBe(i % 2 ? 'assistant' : 'user'));
-    for (let i = 1; i + 1 < m.length; i += 2) {
-      const call = m[i]!.content.find((b) => b.type === 'tool_use') as { id: string };
-      expect(m[i + 1]!.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: call.id });
+  it('sends every request as the API requires: alternating roles, each tool call answered first thing; a decision starts afresh', async () => {
+    const { bodies } = await claudeGame(45, 0.2);
+    expect(bodies.some((b) => b.messages.length > 1)).toBe(true); // some refusals were retried
+    for (const { messages: m } of bodies) {
+      m.forEach((msg, i) => expect(msg.role).toBe(i % 2 ? 'assistant' : 'user'));
+      for (let i = 1; i + 1 < m.length; i += 2) {
+        const calls = m[i]!.content.filter((b) => b.type === 'tool_use') as { id: string }[];
+        expect(m[i + 1]!.content.slice(0, calls.length)).toEqual(calls.map((c) => expect.objectContaining({ type: 'tool_result', tool_use_id: c.id })));
+      }
     }
+    // At most four breakpoints: the system text, the end of the log, the end of the newest message.
+    for (const b of bodies) expect(JSON.stringify(b).split('"cache_control"').length - 1).toBeLessThanOrEqual(4);
   }, 300_000);
 
   it('retries a reply with no choose call, and answers every tool call in a reply', async () => {
@@ -83,15 +89,15 @@ describe("Claude's seat, with the stand-in", () => {
       [{ type: 'tool_use', id: 'toolu_say', name: 'say', input: { text: 'Good luck!' } },
         { type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: playLand } }],
     ];
-    const brain: Brain = async () => ({ content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
+    const sent: Parameters<Brain>[0][] = [];
+    const brain: Brain = async (body) => { sent.push(body); return { content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 }; };
     const choice = await decide(seat, s, brain);
     expect(choice).toEqual({ kind: 'play', object: ids.land });
     expect(seat.records[0]).toMatchObject({ how: 'retried', calls: 2, refusals: ['Answer with the choose tool'], say: 'Good luck!' });
-    // The retry is plain text (there was no call to answer); both later calls get results.
-    const m = seat.conversation.messages;
-    expect(m.map((x) => x.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+    // The retry is plain text (there was no call to answer).
+    const m = sent[1]!.messages;
+    expect(m.map((x) => x.role)).toEqual(['user', 'assistant', 'user']);
     expect(m[2]!.content.map((b) => b.type)).toEqual(['text']);
-    expect(seat.pending).toEqual([{ toolUseId: 'toolu_say', result: 'said' }, { toolUseId: 'toolu_choose', result: 'accepted' }]);
   });
 
   it('asks with room to think; a reply cut off before its answer is retried, told why, and the decision is timed', async () => {
@@ -140,7 +146,9 @@ describe("Claude's seat, with the stand-in", () => {
       { reasoning: 'Step 3.', targets: [[ids.p2[0]!]] },
     ];
     const asked: string[] = [];
+    let last: Parameters<Brain>[0] | undefined;
     const brain: Brain = async (body) => {
+      last = body;
       asked.push(([...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string }).text);
       return { content: [{ type: 'tool_use', id: `toolu_${asked.length}`, name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
     };
@@ -150,9 +158,37 @@ describe("Claude's seat, with the stand-in", () => {
     expect(asked[2]).toMatch(/one step at a time/);
     expect(asked[3]).toMatch(/only "x", a whole number from 0 to 2/);
     expect(asked[4]).toMatch(/target 1 \(target creature\)/);
-    // Each step's tool call is answered before the next step; the last one is answered with the next question.
-    const m = seat.conversation.messages;
+    // Each step's tool call is answered before the next step.
+    const m = last!.messages;
     for (let i = 1; i + 1 < m.length; i += 2) expect(m[i + 1]!.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: (m[i]!.content[0] as { id: string }).id });
-    expect(seat.pending).toEqual([{ toolUseId: 'toolu_5', result: 'accepted' }]);
+  });
+
+  it("keeps Claude's reminder: set with remind, shown at its next decision with the turn it was set, cleared, and undone with its decision", async () => {
+    const land = POSITIONS.find((p) => p.name === 'land drop')!;
+    const { s } = land.build();
+    const seat = newSeat(s, land.claude, persona('teacher'));
+    const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
+    const tails: string[] = [];
+    let remind: string | undefined = 'Cast Reckless Blaze once he commits a third creature.' + ' x'.repeat(200);
+    const brain: Brain = async (body) => {
+      tails.push((body.messages[0]!.content.at(-1) as { text: string }).text);
+      const content: Block[] = [{ type: 'tool_use', id: 'toolu_c', name: 'choose', input: { reasoning: 'Land.', option: playLand } }];
+      if (remind !== undefined) content.push({ type: 'tool_use', id: 'toolu_r', name: 'remind', input: { text: remind } });
+      return { content, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
+    };
+    await decide(seat, s, brain);
+    expect(seat.records[0]!.reminder).toEqual({ text: expect.stringMatching(/^Cast Reckless Blaze once he commits a third creature\./), turn: s.turn, at: s.events.length });
+    expect(seat.records[0]!.reminder!.text.length).toBe(REMINDER_MAX);
+    expect(tails[0]).not.toMatch(/Your reminder/);
+    remind = undefined;
+    await decide(seat, s, brain);
+    expect(tails[1]).toMatch(new RegExp(`Your reminder \\(set on turn ${s.turn}\\): Cast Reckless Blaze`));
+    expect(seat.records[1]!.reminder).toBeUndefined(); // unchanged
+    remind = '';
+    await decide(seat, s, brain);
+    expect(reminderOf(seat)).toBeNull();
+    seat.records.at(-1)!.undone = true; // that decision taken back: the reminder it cleared is back
+    expect(reminderOf(seat)?.text).toMatch(/^Cast Reckless Blaze/);
   });
 });
+

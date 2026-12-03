@@ -6,6 +6,7 @@ import * as v4 from './v4';
 import * as v5 from './v5';
 import * as v6 from './v6';
 import * as v7 from './v7';
+import * as v8 from './v8';
 
 /**
  * `PERSONA`, from v6: where the persona goes, last in the system text and a line at the end of each
@@ -15,4 +16,4 @@ export interface Prompt {
   VERSION: string; RULES: string; APP: string; ANSWERING: string; NOTATION: string;
   PERSONA?: { system: (play: string, who: string) => string; reminder: (short: string) => string };
 }
-export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4, v5, v6, v7 };
+export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4, v5, v6, v7, v8 };

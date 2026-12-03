@@ -100,6 +100,24 @@ export function undoCrosses(x: Session): boolean {
 /** Whose hand may be drawn face up: only the holder's. */
 export const visibleHand = (x: Session): PlayerId | null => (x.holder === 'both' ? null : x.holder);
 
+/** A line of the log as shown: `i` is its event's place in the log, `own` marks a private line shown to its owner. */
+export interface LogLine { i: number; turn: number; text: string; own?: PlayerId }
+
+/**
+ * The log as the device may show it (principle 2): a line one player alone saw shows its private
+ * words to that player while they hold the device, as their hand does, and to both once the game
+ * has ended; otherwise its public words, or nothing when it has none.
+ */
+export function visibleLog(x: Session, s: GameState = current(x.game)): LogLine[] {
+  return s.events.flatMap((e, i) => {
+    if (e.seen && showsPrivate(x, s, e.seen.by)) return [{ i, turn: e.turn, text: e.seen.text, own: e.seen.by }];
+    return e.text ? [{ i, turn: e.turn, text: e.text }] : [];
+  });
+}
+
+/** Whether what `by` alone saw may show (principle 2): to them while they hold the device, to both once the game has ended. Claude's reminders follow it too. */
+export const showsPrivate = (x: Session, s: GameState, by: PlayerId): boolean => !!s.result || x.holder === by;
+
 export function startSession(game: Game, seats?: Partial<Seats>): Session {
   const x: Session = { game, holder: 'both', ...(seats ? { seats } : {}) };
   return { ...x, holder: alone(x) ?? 'both' };

@@ -47,7 +47,7 @@ export function asking(s: GameState): string {
   if (!d) return '';
   switch (d.kind) {
     case 'priority': {
-      const last = s.events[s.events.length - 1]?.text ?? 'your move';
+      const last = [...s.events].reverse().find((e) => e.text)?.text ?? 'your move'; // public lines only
       // Principle 5: the defender learns before the tap that nothing can block.
       return s.step === 'attackers' && !s.zones.stack.length && !blockCandidates(s).length ? `${last}, nothing can block` : last;
     }

@@ -99,7 +99,7 @@ async function main() {
   const setup = gameSetup({ p1: { name: g.spec.names.p1, packets: g.spec.packets.p1 }, p2: { name: g.spec.names.p2, packets: g.spec.packets.p2 } }, g.spec.first);
   const sys = system(setup, me, persona, prompt);
   // Claude's thinking is bound to the conversation it was written in, and the system text here differs: it goes.
-  const messages: Message[] = seat.conversation.messages.map((m) => ({ ...m, content: m.content.filter((b) => (b as { type: string }).type !== 'thinking') }));
+  const messages: Message[] = seat.conversation!.messages.map((m) => ({ ...m, content: m.content.filter((b) => (b as { type: string }).type !== 'thinking') }));
   const cut = messages.findIndex((m) => m.role === 'user' && turnOf(m) >= from);
   if (cut < 0) throw new Error(`the game's conversation never reaches turn ${from}`);
   // Every decision Claude was asked from the cut on, at the message that asked it.

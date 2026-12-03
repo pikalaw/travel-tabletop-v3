@@ -8,7 +8,7 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
-import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, resignGame, undoCrosses, undoLast, visibleHand, type Session } from '../host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, spent, type Driver } from '../host/claude/driver';
 import { canRewind, rewind } from '../host/claude/seat';
@@ -213,6 +213,10 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const [chatNote, setChatNote] = useState<string | null>(null);
   const [, setChatTick] = useState(0);
   const chatLines = claudeSeat ? claudeSide.current.seats[claudeSeat]?.chat ?? [] : [];
+  // Claude's reminders: private to Claude, so in the log only once the game has ended (showsPrivate).
+  const reminders = claudeSeat && showsPrivate(session, s, claudeSeat)
+    ? (claudeSide.current.seats[claudeSeat]?.records ?? []).flatMap((r) => (r.reminder === undefined || r.undone ? [] : [{ at: r.reminder?.at ?? r.at ?? 0, turn: r.turn, text: r.reminder?.text ?? '' }]))
+    : [];
   const bubbled = useRef(chatLines.length);
   const covered = useRef(false);
   covered.current = !!(menu || viewing || pile || logOpen);
@@ -514,7 +518,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     <div class="game" data-facing={bottom} data-turn={(beat ? states[beat.at]! : s).active} style={colorVars(colors)} ref={root}>
       <Board s={beat ? states[beat.at]! : s} ahead={session.game.ahead ?? {}} bottom={bottom} handShown={shown} handFolded={folded} marks={marks} h={handlers} {...(speech ? { speech } : {})}
         {...(beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
-        {...(landscape ? { side: <><LogPanel s={s} since={since} docked chat={chatLines} {...(chatBox ? { chatBox } : {})} />{prompt}{footer}</> } : {})} />
+        {...(landscape ? { side: <><LogPanel s={s} lines={visibleLog(session, s)} since={since} docked chat={chatLines} reminders={reminders} {...(chatBox ? { chatBox } : {})} />{prompt}{footer}</> } : {})} />
       {showEnd && s.result && (
         <div class={`turn-flash end ${s.result.winner ?? 'draw'}`} data-testid="end-flash" aria-live="polite">
           <span>Game over</span><b>{s.result.winner ? `${playerName(s, s.result.winner)} wins` : 'A draw'}</b><i>{s.result.reason}</i>
@@ -565,7 +569,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
           </div>
         </Sheet>
       )}
-      {logOpen && !landscape && <LogPanel s={s} since={since} chat={chatLines} onClose={() => setLogOpen(false)} />}
+      {logOpen && !landscape && <LogPanel s={s} lines={visibleLog(session, s)} since={since} chat={chatLines} reminders={reminders} onClose={() => setLogOpen(false)} />}
       {chatOpen && claudeSeat && (
         <Sheet title={`Chat with ${playerName(s, claudeSeat)}`} onClose={() => setChatOpen(false)}>
           <ol class="chat-sheet" data-testid="chat-sheet">

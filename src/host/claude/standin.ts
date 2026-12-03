@@ -23,7 +23,7 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
     const q = lastText?.text ?? '';
     // Chat with no question gets a short reply with "say", echoing the person's last line.
     const content: Block[] = q.includes('No question for you now')
-      ? [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'say', input: { text: `(stand-in) heard: ${lastChat(q)}` } }]
+      ? [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'say', input: { text: `(stand-in) heard: ${lastChat(body.messages.at(-1)!.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n'))}` } }]
       : [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'choose', input: answerFor(q, rand, (opts.wrongRate ?? 0) > 0 && rand(1000) < (opts.wrongRate ?? 0) * 1000) }];
     const total = JSON.stringify(body.system).length + JSON.stringify(body.messages).length;
     const read = Math.min(cachedChars, total);
@@ -36,10 +36,9 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
   };
 }
 
-/** The text of the last chat line in a message ("Name: text" under "Chat:"). */
+/** The text of the last line the opponent wrote, in the log the message carries ('Turn 3, chat, Claire: "text"'). */
 function lastChat(q: string): string {
-  const lines = q.slice(q.indexOf('Chat:\n') + 6).split('\n\n')[0]!.split('\n');
-  return lines.at(-1)!.replace(/^[^:]*: /, '');
+  return [...q.matchAll(/, chat, [^:]+: "(.*)"$/gm)].at(-1)?.[1] ?? '';
 }
 
 const ids = (text: string) => [...text.matchAll(/\[((?:o\d+)|p[12])\]/g)].map((m) => m[1]!);

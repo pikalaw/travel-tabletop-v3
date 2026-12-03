@@ -1,6 +1,7 @@
 import type { Filter } from '../abilities';
 import { matches } from '../evaluate';
 import { fire } from '../triggers';
+import { seeBottom, seeTop } from '../known';
 import { move, top, zoneOf } from '../state';
 import { putOntoBattlefield } from '../zones';
 import type { Handler } from './kit';
@@ -31,10 +32,20 @@ export const topCard: Handler<TopCard> = (e, r) => {
   }
   const o = picked ? options[picked.index] : undefined;
   if (!o) {
-    if (e.stay === 'bottom') { r.log(`${r.playerName(p)} puts ${e.reveal ? r.cardName(id) : 'it'} on the bottom of their library`); move(s, id, zoneOf(p, 'library'), { bottom: true }); }
+    if (e.stay === 'bottom') {
+      const said = `${r.playerName(p)} puts ${e.reveal ? r.cardName(id) : 'the top card'} on the bottom of their library`;
+      r.log(said, e.reveal ? undefined : { by: p, text: `${r.playerName(p)} puts ${r.cardName(id)} from the top on the bottom of their library` });
+      seeBottom(s, p, [move(s, id, zoneOf(p, 'library'), { bottom: true }).id]);
+    } else if (!e.reveal) {
+      r.log('', { by: p, text: `${r.playerName(p)} looks at the top card of their library, ${r.cardName(id)}, and leaves it there` });
+      seeTop(s, p, [id]);
+    }
     return;
   }
-  r.log(`${r.playerName(p)} ${o.text.charAt(0).toLowerCase()}${o.text.slice(1)}: ${r.cardName(id)}`);
+  // Into the hand unrevealed, the card stays the player's alone; anywhere else it is seen by both.
+  const did = `${r.playerName(p)} ${o.text.charAt(0).toLowerCase()}${o.text.slice(1)}`;
+  if (o.to === 'hand' && !e.reveal) r.log(did, { by: p, text: `${did}: ${r.cardName(id)}` });
+  else r.log(`${did}: ${r.cardName(id)}`);
   if (o.to === 'battlefield') putOntoBattlefield(s, id, p);
   else if (o.to === 'hand') move(s, id, zoneOf(p, 'hand'));
   else if (o.to === 'graveyard') move(s, id, zoneOf(p, 'graveyard'));

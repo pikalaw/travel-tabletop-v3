@@ -326,7 +326,9 @@ button { font: inherit; color: inherit; }
 .hand .card .top-tab { background: var(--ink-2); }
 .log-panel .log-close { position: sticky; top: 0; float: right; z-index: 1; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(201, 166, 90, .5); background: rgba(12, 20, 16, .95); color: var(--ink); font-size: 16px; }
 .log-panel .log li { font-size: 12.5px; padding: 1px 0 1px 6px; border-left: 2px solid transparent; }
-.log-panel .log li.since-look { border-left-color: var(--gold); color: var(--ink); background: rgba(201, 166, 90, .08); }
+.log-panel .log li.own { font-style: italic; opacity: 0.85; }
+.log li.own .own-mark { font-style: normal; font-size: 0.8em; opacity: 0.8; }
+.log li.since-look { border-left-color: var(--gold); color: var(--ink); background: rgba(201, 166, 90, .08); }
 .btn.on { box-shadow: 0 0 0 2px var(--gold) inset; }
 .home .note { background: #2a2414; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 10px; }
 .log-panel .log li.turn-head { margin: 8px 0 3px; padding: 3px 8px; border-left: 0; border-radius: 6px; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #fff; background: rgba(var(--tint, 120, 120, 120), .55); }

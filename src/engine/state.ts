@@ -35,8 +35,9 @@ export function printed(s: GameState, o: GameObject): Printed {
   return p;
 }
 
-export function event(s: GameState, text: string): void {
-  s.events.push({ turn: s.turn, text });
+/** A line of the log: `text` for both players, and `seen` for what one player alone saw (empty `text`: nothing public). */
+export function event(s: GameState, text: string, seen?: { by: PlayerId; text: string }): void {
+  s.events.push({ turn: s.turn, text, ...(seen ? { seen } : {}) });
 }
 
 /** Makes a new object for `card` at the end (top) of `zone`. */
@@ -64,6 +65,11 @@ export function move(s: GameState, id: ObjectId, to: ZoneId, opts: { tapped?: bo
   const dest: ZoneId = exiled ? zoneOf(o.owner, 'exile') : to === 'battlefield' || to === 'stack' ? to : zoneOf(o.owner, to.split('.')[1] as 'library');
   const n = createObject(s, o.card, o.owner, dest);
   if (opts.bottom) { s.zones[dest].pop(); s.zones[dest].unshift(n.id); }
+  // A card put into a library by name is seen there by its owner; a shuffle that follows forgets it.
+  if (dest.endsWith('.library') && !o.zone.endsWith('.library')) {
+    const k = s.players[n.owner].known;
+    if (opts.bottom) k.bottom = [n.id, ...k.bottom]; else k.top = [n.id, ...k.top];
+  }
   if (dest.endsWith('.library') && !o.zone.endsWith('.library')) fire(s, { kind: 'toLibrary', object: n.id });
   if (dest === 'battlefield' || dest === 'stack') n.controller = opts.controller ?? o.controller;
   n.tapped = !!opts.tapped;
@@ -90,6 +96,7 @@ export function shuffleLibrary(s: GameState, p: PlayerId): void {
   const [order, rng] = shuffleWith(s.rng, s.zones[z]);
   s.zones[z] = order;
   s.rng = rng;
+  s.players[p].known = { top: [], bottom: [] };
 }
 
 export function randomInt(s: GameState, n: number): number {

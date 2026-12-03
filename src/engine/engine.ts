@@ -43,7 +43,7 @@ export function start(setup: GameSetup, seed: number): GameState {
   const s: GameState = {
     seq: 0, setup, turn: 0, active: setup.first, step: 'untap', priority: null, passes: 0,
     players: Object.fromEntries(PLAYERS.map((p) => [p, {
-      life: STARTING_LIFE, pool: emptyPool(), combatPool: emptyPool(), landsPlayed: 0, extraLands: 0, drewFromEmpty: false, mulligans: 0, kept: false, counters: {},
+      life: STARTING_LIFE, pool: emptyPool(), combatPool: emptyPool(), landsPlayed: 0, extraLands: 0, drewFromEmpty: false, mulligans: 0, kept: false, counters: {}, known: { top: [] as ObjectId[], bottom: [] as ObjectId[] },
     }])) as GameState['players'],
     objects: {}, zones, nextId: 1, nextTimestamp: 1, rng: seedRng(seed), decision: null, assignments: {},
     result: null, events: [], pendingTurnBased: false, effects: [], pendingTriggers: [], resolving: null, delayed: [],
@@ -319,8 +319,10 @@ function apply(s: GameState, d: Decision, c: Choice): string | null {
       if (c.kind !== 'bottom') return wrong(d, c);
       const bad = checkCards(s, p, c.cards, d.count);
       if (bad) return bad;
+      const names = c.cards.map((id) => nameOf(s, id));
       for (const id of c.cards) move(s, id, zoneOf(p, 'library'), { bottom: true });
-      event(s, `${playerName(s, p)} puts ${d.count} card${d.count > 1 ? 's' : ''} on the bottom of their library`);
+      const text = `${playerName(s, p)} puts ${d.count} card${d.count > 1 ? 's' : ''} on the bottom of their library`;
+      event(s, text, { by: p, text: `${text}: ${names.join(', ')}` });
       nextMulligan(s, p);
       return null;
     }
@@ -830,6 +832,7 @@ export { manaSources, paymentPreview, spellCost, spellPayment, tapForMana, whyNo
 export { insteadCost, usableFromExile } from './permissions';
 export { cardLinks, type CardLink } from './links';
 export { activatedOf, spellOf } from './state';
+export { knownBottom, knownTop } from './known';
 export { proposedSplit, whyCantAttack, whyCantBlock } from './combat';
 export { characteristics, summoningSick } from './characteristics';
 export { nextInt, seedRng } from './rng';

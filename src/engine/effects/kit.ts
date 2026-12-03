@@ -30,7 +30,8 @@ export interface Resolution {
   recipients(ref: ObjectRef | PlayerRef): Target[];
   playerName(p: PlayerId): string;
   cardName(id: ObjectId): string;
-  log(text: string): void;
+  /** A line of the log; `seen`, what one player alone saw of it (session.ts decides who sees which). */
+  log(text: string, seen?: { by: PlayerId; text: string }): void;
   /** The answer to this effect's decision, if it asked one: undefined the first time through. */
   answer<K extends Choice['kind']>(kind: K): Extract<Choice, { kind: K }> | undefined;
   /** The answer to a yes/no decision this effect asked ("may", "pay or else"): undefined the first time through. */
@@ -79,7 +80,7 @@ export function resolution(s: GameState, choice: Choice | undefined): Resolution
     },
     playerName: (p) => s.setup.players[p].name,
     cardName: (id) => characteristics(s, obj(s, id)).name,
-    log: (text) => event(s, text),
+    log: (text, seen) => event(s, text, seen),
     answer: <K extends Choice['kind']>(kind: K) => {
       if (!choice) return undefined;
       if (choice.kind !== kind) throw new Error(`expected a "${kind}" answer, got "${choice.kind}"`);

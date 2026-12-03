@@ -2,6 +2,7 @@ import type { Amount, Filter } from '../abilities';
 import type { Effect } from '.';
 import { matches } from '../evaluate';
 import { shuffle } from '../rng';
+import { seeBottom } from '../known';
 import { move, zoneOf } from '../state';
 import { fire } from '../triggers';
 import { other } from '../types';
@@ -31,6 +32,7 @@ export const lookAtTop: Handler<LookAtTop> = (e, r) => {
     const k = Math.min(r.n(e.lookAtTop), lib.length);
     let seen = lib.slice(lib.length - k).reverse(); // top first
     if (e.rest === 'mill') { seen = seen.map((id) => move(s, id, zoneOf(p, 'graveyard')).id); r.log(`${r.playerName(p)} mills ${k}`); fire(s, { kind: 'milled', player: p, n: k }); }
+    else r.log('', { by: p, text: `${r.playerName(p)} looks at the top ${k} of their library: ${seen.map((id) => r.cardName(id)).join(', ')}` });
     res.looked = seen;
     const options = seen.filter((id) => matches(s, v, s.objects[id]!, { ...e.mayTake, zone: e.rest === 'mill' ? 'graveyard' : 'library' }, ctx));
     if (e.all) {
@@ -58,6 +60,7 @@ export const lookAtTop: Handler<LookAtTop> = (e, r) => {
     const rest = seen.filter((id) => !picked.cards.includes(id));
     const keep = s.zones[zoneOf(p, 'library')].filter((id) => !rest.includes(id));
     s.zones[zoneOf(p, 'library')] = [...rest, ...keep];
+    seeBottom(s, p, rest);
   }
   if (e.rest === 'bottomRandom') {
     const [rest, rng] = shuffle(s.rng, seen.filter((id) => !picked.cards.includes(id)));

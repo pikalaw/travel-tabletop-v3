@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { attackCandidates, legalActions } from '../src/engine/engine';
 import type { Choice } from '../src/engine/types';
 import { current, newGame } from '../src/host/controller';
-import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, resignGame, startSession, undoCrosses, visibleHand, type Session } from '../src/host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, resignGame, showsPrivate, startSession, undoCrosses, visibleHand, visibleLog, type LogLine, type Session } from '../src/host/session';
 import { sharedMoment } from '../src/host/moments';
 import { randomAnswer } from './random-player';
 import { safeDefault } from '../src/host/claude/questions';
@@ -218,4 +218,24 @@ describe('the device session', () => {
       expect(kept, 'a player asked again keeps the device').toBeGreaterThan(3);
     }
   }, 120_000);
+
+  it("a private line shows to its owner while they hold the device, its public words otherwise, and everything once the game has ended", () => {
+    const x0 = startSession(newGame(setup(), 1));
+    const withLines = (x: Session, holder: Session['holder'], ended = false): LogLine[] => {
+      const s = structuredClone(current(x.game));
+      s.events = [{ turn: 1, text: 'Lawrence scries 1: 1 on top, 0 on the bottom', seen: { by: 'p1', text: 'Lawrence scries 1: on top Ogre' } }, { turn: 1, text: '', seen: { by: 'p2', text: 'Claire looks at the top card: Bear' } }];
+      if (ended) s.result = { winner: 'p1', reason: 'test' } as never;
+      return visibleLog({ ...x, holder }, s);
+    };
+    expect(withLines(x0, 'both').map((l) => l.text)).toEqual(['Lawrence scries 1: 1 on top, 0 on the bottom']);
+    expect(withLines(x0, 'p1').map((l) => [l.text, l.own])).toEqual([['Lawrence scries 1: on top Ogre', 'p1']]);
+    expect(withLines(x0, 'p2').map((l) => l.text)).toEqual(['Lawrence scries 1: 1 on top, 0 on the bottom', 'Claire looks at the top card: Bear']);
+    expect(withLines(x0, 'both', true).map((l) => l.text)).toEqual(['Lawrence scries 1: on top Ogre', 'Claire looks at the top card: Bear']);
+    // Against Claude the person always holds the device: their own private lines show, Claude's don't, until the end.
+    const vs = startSession(newGame(setup(), 1), { p2: { kind: 'claude', persona: 'teacher' } });
+    expect(vs.holder).toBe('p1');
+    expect(withLines(vs, vs.holder).map((l) => l.text)).toEqual(['Lawrence scries 1: on top Ogre']);
+    expect(showsPrivate(vs, current(vs.game), 'p2')).toBe(false);
+  });
 });
+

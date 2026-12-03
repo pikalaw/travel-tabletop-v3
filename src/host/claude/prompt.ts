@@ -18,10 +18,10 @@
 import type { GameSetup, Printed } from '../../engine/types';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import * as v5 from './prompts/v5';
+import * as v8 from './prompts/v8';
 
 /** The prompt version Claude's seat plays from. */
-export const PROMPT = v5;
+export const PROMPT = v8;
 import { costText } from './view';
 
 /** A cache breakpoint. */
@@ -90,6 +90,12 @@ export const TOOLS = [
   {
     name: 'say',
     description: 'Reply to your opponent in the chat, without making a move.',
+    strict: true,
+    input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+  },
+  {
+    name: 'remind',
+    description: 'Set your reminder: one line (at most 200 characters) for something you mean to do but can\'t do yet. It replaces the last one; an empty text clears it. Never a record of what happened.',
     strict: true,
     input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
   },

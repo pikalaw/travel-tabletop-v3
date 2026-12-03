@@ -107,8 +107,8 @@ describe('where the persona goes', () => {
     expect(turnText({ events: [], board: 'B', question: 'Q', reminder: 'R' }).endsWith('Q\n\nR')).toBe(true);
     expect(turnText({ events: [], board: 'B', question: 'Q' }).endsWith('Q')).toBe(true);
     // A seat keeps the line with its system text: one begun under v5 has none.
-    expect(newSeat(s, 'p2', teacher, PROMPTS.v6!).reminder).toBe(`As your <persona> says: ${teacher.short}`);
-    expect(newSeat(s, 'p2', teacher, PROMPTS.v5!).reminder).toBeUndefined();
+    expect(newSeat(s, 'p2', teacher, PROMPTS.v6!).personaLine).toBe(`As your <persona> says: ${teacher.short}`);
+    expect(newSeat(s, 'p2', teacher, PROMPTS.v5!).personaLine).toBeUndefined();
   });
 });
 

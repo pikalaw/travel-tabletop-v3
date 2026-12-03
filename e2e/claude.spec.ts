@@ -104,7 +104,7 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   expect(errors).toEqual([]);
 });
 
-test("Claude's limit, memory and record: its turn pauses at the limit, a reload keeps its conversation, the record downloads", async ({ page }) => {
+test("Claude's limit, memory and record: its turn pauses at the limit, a reload keeps its side, the record downloads", async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -131,9 +131,11 @@ test("Claude's limit, memory and record: its turn pauses at the limit, a reload 
   expect(record.spec.id).toBe(spec.id);
   expect(record.claude.seats.p2.records.length).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
-  // A reload keeps Claude's conversation: saved with the game, it goes on from there.
-  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { seats: { p2: { conversation: { messages: unknown[] } } } });
-  expect(before.seats.p2.conversation.messages.length).toBeGreaterThan(1);
+  // The record carries the whole log, private lines included.
+  expect((record as unknown as { log: unknown[] }).log.length).toBeGreaterThan(0);
+  // A reload keeps Claude's side (its records and chat; it keeps no conversation): saved with the game, it goes on from there.
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.vs-claude.claude')!) as { seats: { p2: { records: unknown[] } } });
+  expect(before.seats.p2.records.length).toBeGreaterThan(0);
   await page.reload();
   await expect(failure).toContainText('past its');
   await page.getByTestId('claude-retry').click();

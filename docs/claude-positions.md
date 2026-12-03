@@ -15,3 +15,4 @@ Runs of `scripts/measure-claude.ts --positions` (v3.5 M1 task 7 onwards): small 
 | 2026-12-03T04-45-19-v6-sonnet-5-5-positions | claude-sonnet-5-5 | expert | 44/45 | menace 2/3 |
 | 2026-12-03T04-47-15-v6-sonnet-5-5-positions | claude-sonnet-5-5 | azula | 45/45 | none |
 | 2026-12-03T04-49-16-v6-sonnet-5-5-positions | claude-sonnet-5-5 | zuko | 39/45 | bad attack 0/3, crack-back 0/3 |
+| 2026-12-03T15-57-16-v8-sonnet-5-5-positions | claude-sonnet-5-5 | expert | 45/45 | none |

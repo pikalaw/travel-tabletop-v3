@@ -204,6 +204,22 @@ Where the money goes, one try per decision as in a real game (Teacher game, 23 d
 Claude's summary at the cut is in the run's file (`docs/claude-runs/<run>.jsonl`, first line); it
 was accurate on life totals, the board, its hand and Lawrence's deck.
 
+## Adopted: log only, with private lines and a reminder (prompt v8)
+
+Lawrence chose log only, compacting at every action, without Claude's reasoning in the log: facts
+alone, with the persona deciding afresh. Two additions came with it:
+
+- **What only Claude saw** is now in the facts: the engine tracks what each player has seen of their
+  own library (`src/engine/known.ts`), Claude's board lists it, and the log carries private lines
+  (a scry's cards, a look at the top, the cards bottomed after a mulligan, a search's find), which
+  Claude's log includes and the screen shows only to their owner (`visibleLog` in `session.ts`).
+- **A reminder**, set with the `remind` tool, for what Claude means to do but can't yet: at most 200
+  characters, shown at each decision with the turn it was set, kept in each decision record and
+  shown in the log after the game. Whether Claude keeps it near empty, as asked, is for game
+  records to show.
+
+v8 scored 45 of 45 on the test positions with the Quiet Expert (v5 and v6: 44 of 45).
+
 ## Open questions and next steps
 
 - **Real games under the new texts** are the clean test of fading: no recorded replies from

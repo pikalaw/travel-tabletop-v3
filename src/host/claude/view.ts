@@ -7,9 +7,10 @@
  * Cards are named with their object id in brackets ("Iguana Parrot [o12]"), the handle Claude's
  * answers use; their rules text lives in the card reference, not here.
  */
-import { cardLinks, characteristics, summoningSick } from '../../engine/engine';
+import { cardLinks, characteristics, knownBottom, knownTop, summoningSick } from '../../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../../engine/types';
 import { other } from '../../engine/types';
+import type { ChatLine } from './seat';
 
 const STEPS: Record<Step, string> = {
   untap: 'untap', upkeep: 'upkeep', draw: 'draw', main1: 'first main phase', beginCombat: 'beginning of combat',
@@ -89,6 +90,11 @@ function side(s: GameState, me: PlayerId, p: PlayerId): string[] {
       return `${cardRef(s, id)} ${costText(printed.manaCost)}`.trim();
     });
     lines.push(`  Hand: ${hand.length ? hand.join(' · ') : 'empty'}`);
+    // What the seat has seen of its own library's order (a scry, a look at the top, a mulligan).
+    const top = knownTop(s, p), bottom = knownBottom(s, p);
+    if (top.length || bottom.length) {
+      lines.push(`  Library, known: ${[top.length ? `on top, top first: ${top.map((id) => cardRef(s, id)).join(' · ')}` : '', bottom.length ? `at the bottom, bottom first: ${bottom.map((id) => cardRef(s, id)).join(' · ')}` : ''].filter(Boolean).join('; ')}`);
+    }
   }
   const mineHere = s.zones.battlefield.map((id) => s.objects[id]!).filter((o) => o.controller === p);
   const lands = mineHere.filter((o) => characteristics(s, o).types.includes('Land') && !characteristics(s, o).types.includes('Creature'));
@@ -137,4 +143,22 @@ export function seatView(s: GameState, me: PlayerId): string {
 }
 
 /** The public events since index `from` of the game's event list. */
-export const eventsSince = (s: GameState, from: number): string[] => s.events.slice(from).map((e) => e.text);
+export const eventsSince = (s: GameState, from: number): string[] => s.events.slice(from).map((e) => e.text).filter(Boolean);
+
+/**
+ * The game's log from event `from` to `to` as Claude's seat sees it: the public lines, its own
+ * private lines (marked), and the chat lines given, each before the event it was said before.
+ */
+export function logLines(s: GameState, me: PlayerId, chat: ChatLine[], from: number, to: number): string[] {
+  const say = (l: ChatLine) => (l.from === me ? `Turn ${l.turn}, you said: "${l.text}"` : `Turn ${l.turn}, chat, ${name(s, l.from)}: "${l.text}"`);
+  const out: string[] = [];
+  let c = 0;
+  for (let i = from; i < to; i++) {
+    while (c < chat.length && chat[c]!.at <= i) out.push(say(chat[c++]!));
+    const e = s.events[i]!;
+    if (e.seen?.by === me) out.push(`Turn ${e.turn}: (only you) ${e.seen.text}`);
+    else if (e.text) out.push(`Turn ${e.turn}: ${e.text}`);
+  }
+  while (c < chat.length) out.push(say(chat[c++]!));
+  return out;
+}

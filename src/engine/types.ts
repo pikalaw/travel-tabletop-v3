@@ -251,6 +251,8 @@ export interface PlayerState {
   kept: boolean;
   /** Counters on the player (experience). */
   counters: Record<string, number>;
+  /** The cards this player has seen at each end of their library, in order (`known.ts` reads them). */
+  known: { top: ObjectId[]; bottom: ObjectId[] };
 }
 
 export type Decision =
@@ -357,8 +359,12 @@ export type TurnFact =
   | { kind: 'sacrificed'; player: PlayerId }
   | { kind: 'creatureLeft'; player: PlayerId };
 
-/** One line of the game's public story: what happened, in words both players may read. */
-export interface GameEvent { turn: number; text: string }
+/**
+ * One line of the game's story: `text` in words both players may read (empty when nothing of it is
+ * public), and `seen` what one player alone saw of it, shown to them as their hand is and to both
+ * once the game has ended (`visibleLog` in session.ts).
+ */
+export interface GameEvent { turn: number; text: string; seen?: { by: PlayerId; text: string } }
 
 export interface GameSetup {
   players: Record<PlayerId, { name: string; deck: CardId[] }>;

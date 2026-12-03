@@ -1,11 +1,13 @@
 /**
- * The log (v2's log): every public event, numbered by turn, newest last and in view. Lines since
- * the player last acted are marked, which is what "while you were away" used to show.
+ * The log (v2's log): every event the device may show (`visibleLog` in session.ts decides), numbered
+ * by turn, newest last and in view; a private line shown to its owner is marked as theirs. Lines
+ * since the player last acted are marked, which is what "while you were away" used to show.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { GameState, PlayerId } from '../engine/types';
 import type { ChatLine } from '../host/claude/seat';
+import type { LogLine } from '../host/session';
 import { other } from '../engine/types';
 import { playerName } from './model';
 
@@ -17,16 +19,22 @@ export const turnPlayer = (s: GameState, turn: number): PlayerId | null => (turn
  * it's always open. Against Claude, the chat is in it too, each line where it was said, as speech
  * (M6, D13); docked, `chatBox` sits under it, to write to Claude.
  */
-export function LogPanel({ s, since, onClose, docked = false, chat = [], chatBox }: {
-  s: GameState; since: number | null; onClose?: () => void; docked?: boolean; chat?: ChatLine[]; chatBox?: ComponentChildren;
+export function LogPanel({ s, lines, since, onClose, docked = false, chat = [], reminders = [], chatBox }: {
+  s: GameState; lines: LogLine[]; since: number | null; onClose?: () => void; docked?: boolean; chat?: ChatLine[];
+  /** Claude's reminders, where each was set (empty text: cleared); only what may show is passed. */
+  reminders?: { at: number; turn: number; text: string }[]; chatBox?: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (panel.current) panel.current.scrollTop = panel.current.scrollHeight; }, [s.events.length, chat.length]);
-  const events = s.events.slice(-400);
-  const offset = s.events.length - events.length;
-  const said = (from: number, to: number) => chat.filter((l) => l.at >= from && l.at < to).map((l, k) => (
-    <li key={`c${l.at}-${from}-${k}`} class={`chat-line ${l.from}`} data-testid="log-chat"><b>{playerName(s, l.from)}</b> “{l.text}”</li>
-  ));
+  useEffect(() => { if (panel.current) panel.current.scrollTop = panel.current.scrollHeight; }, [lines.length, chat.length]);
+  const events = lines.slice(-400);
+  const said = (from: number, to: number) => [
+    ...chat.filter((l) => l.at >= from && l.at < to).map((l, k) => (
+      <li key={`c${l.at}-${from}-${k}`} class={`chat-line ${l.from}`} data-testid="log-chat"><b>{playerName(s, l.from)}</b> “{l.text}”</li>
+    )),
+    ...reminders.filter((r) => r.at >= from && r.at < to).map((r, k) => (
+      <li key={`r${r.at}-${from}-${k}`} class="own reminder" data-testid="log-reminder"><span class="own-mark">◉ </span>{r.text ? `Reminder set: ${r.text}` : 'Reminder cleared'}</li>
+    )),
+  ];
   const log = (
     <div class={`log-panel ${docked ? 'docked' : ''}`} data-testid={docked ? 'log-docked' : 'log'} ref={panel}>
       {onClose && <button class="log-close" onClick={onClose} aria-label="Close the log" data-testid="close-log">✕</button>}
@@ -35,10 +43,11 @@ export function LogPanel({ s, since, onClose, docked = false, chat = [], chatBox
           // A banner in the turn player's colour opens each turn, as in v2.
           const head = i === 0 || events[i - 1]!.turn !== e.turn;
           const who = turnPlayer(s, e.turn);
+          const from = i === 0 ? 0 : events[i - 1]!.i + 1;
           return [
             head && <li key={`t${e.turn}`} class={`turn-head ${who ?? ''}`}>{who ? `Turn ${e.turn} · ${playerName(s, who)}` : 'Mulligans'}</li>,
-            ...said(offset + i, offset + i + 1), // said just before this event
-            <li key={offset + i} class={since !== null && offset + i >= since ? 'since-look' : ''}>{e.text}</li>,
+            ...said(from, e.i + 1), // said just before this line
+            <li key={e.i} class={`${since !== null && e.i >= since ? 'since-look' : ''} ${e.own ? `own ${e.own}` : ''}`} data-testid={e.own ? 'log-own' : undefined}>{e.own && <span class="own-mark" title={`Only ${playerName(s, e.own)} saw this`}>◉ </span>}{e.text}</li>,
           ];
         })}
         {said(s.events.length, Infinity)}

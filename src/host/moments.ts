@@ -10,7 +10,7 @@ const RESOLVES = / resolves$| does nothing: /;
 
 /** What a step from `a` to `b` did that both players watch: the resolution line, if any, and its other lines. */
 export function watched(a: GameState, b: GameState): { resolved: string | undefined; lines: string[] } | null {
-  const fresh = b.events.slice(a.events.length).map((e) => e.text);
+  const fresh = b.events.slice(a.events.length).map((e) => e.text).filter(Boolean); // public lines only
   const resolved = fresh.find((t) => RESOLVES.test(t));
   // Damage dealt without anything resolving is combat damage (the only other kind comes from a resolution).
   const combat = !resolved && fresh.some((t) => / deals \d+ damage to /.test(t));

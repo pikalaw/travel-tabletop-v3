@@ -62,13 +62,12 @@ export function driver(o: {
       hear(seatFor(now(), p), now(), from, text);
       return enqueue(() => reply(seats[p]!, now(), o.brain));
     },
-    discard(p, s, by) {
+    discard(p, _s, _by) {
       const seat = seats[p];
       if (!seat) return;
       const last = seat.records.at(-1);
+      // Claude keeps no conversation: the log at its next call shows the position as it now stands.
       if (last) last.undone = true;
-      seat.pending = seat.pending.map((r) => (r.result === 'said' ? r : { ...r, result: `not played: ${by} took back a move while you decided, so the position changed; you'll be asked again` }));
-      seat.eventsSeen = Math.min(seat.eventsSeen, s.events.length);
     },
     answer(x, p) {
       return enqueue(async () => {
