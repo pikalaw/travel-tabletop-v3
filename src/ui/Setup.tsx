@@ -16,7 +16,7 @@ import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
 import { checkKey, failureText } from '../host/claude/failures';
 import { pickPackets, randomPick, type PickNote } from '../host/claude/packets';
-import { allPersonas, PERSONAS, persona as personaById } from '../host/claude/personas';
+import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/claude/personas';
 import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/claude/brains';
 import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
@@ -54,9 +54,10 @@ function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => v
           <h3>Persona</h3>
           <div class="choice-list" role="radiogroup" aria-label="Persona">
             {personas.map((p) => (
-              <button key={p.id} role="radio" aria-checked={o.persona === p.id} class={`btn ${o.persona === p.id ? 'on' : ''}`} onClick={() => onChange({ ...o, persona: p.id })} data-testid={`persona-${p.id}`}>{p.name}</button>
+              <button key={p.id} role="radio" aria-checked={o.persona === p.id} class={`btn ${o.persona === p.id ? 'on' : ''}`} onClick={() => onChange({ ...o, persona: p.id })} data-card={`persona:${p.id}`} data-testid={`persona-${p.id}`}>{p.name}</button>
             ))}
           </div>
+          <p class="dim small">Long-press a persona to read about it.</p>
           <h3>Claude's packets</h3>
           <div class="choice-list" role="radiogroup" aria-label="Claude's packets">
             {([['claude', 'Claude picks'], ['random', 'Random'], ['you', 'You pick']] as const).map(([way, label]) => (
@@ -127,7 +128,13 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   // Long-press a packet to see its cards.
   const root = useRef<HTMLElement>(null);
   const [viewing, setViewing] = useState<Packet | null>(null);
-  useEffect(() => (root.current ? installLongPress(root.current, (id) => setViewing(pool.packets.find((p) => p.id === id) ?? null)) : undefined), [root.current]);
+  // Long-press a persona to read about it.
+  const [about, setAbout] = useState<Persona | null>(null);
+  useEffect(() => (root.current ? installLongPress(root.current, (id) => {
+    const persona = /^persona:(.*)$/.exec(id)?.[1];
+    if (persona) setAbout(personaById(persona, localStorage));
+    else setViewing(pool.packets.find((p) => p.id === id) ?? null);
+  }) : undefined), [root.current]);
   const [names, setNames] = useState<Record<PlayerId, string>>(last.names ?? { p1: 'Player 1', p2: 'Player 2' });
   const [packets, setPackets] = useState<Record<PlayerId, string[]>>(() => {
     const keep = (ids?: string[]) => (ids ?? []).filter((id) => { const p = pool.packets.find((x) => x.id === id); return p && packetPlayable(p); });
@@ -226,6 +233,15 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
       {(who === 'p1' || !claudeChooses) && <Picker who={who} name={names[who]} picked={packets[who]} colors={colors} otherName={names[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
         onName={(n) => setNames((x) => ({ ...x, [who]: n }))} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
       {viewing && <PacketView packet={viewing} onClose={() => setViewing(null)} />}
+      {about && (
+        <div class="sheet" data-testid="persona-about" onClick={() => setAbout(null)}>
+          <div class="persona-about">
+            <h2>{about.name}</h2>
+            <p>{about.about ?? about.text}</p>
+            <p class="dim small">Tap to close.</p>
+          </div>
+        </div>
+      )}
       <footer class="setup-foot">
         <label class="game-name">Game name <span class="dim small">(optional)</span>
           <input value={title} maxLength={60} placeholder={titleOf({ names })} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} data-testid="game-title" />

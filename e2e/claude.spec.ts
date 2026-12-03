@@ -71,6 +71,17 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
   await page.getByTestId('tab-p2').click();
   await page.getByTestId('seat-claude').click();
+  // Hold a persona: a line about it, without picking it.
+  const azula = page.getByTestId('persona-azula');
+  const box = (await azula.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByTestId('persona-about')).toContainText('counter the packets you bring');
+  await page.getByTestId('persona-about').click();
+  await expect(page.getByTestId('persona-about')).toHaveCount(0);
+  await expect(azula).not.toHaveClass(/\bon\b/);
   await page.getByTestId('persona-trash-talker').click();
   await page.getByTestId('packets-claude').click();
   await page.getByTestId('start').click();
