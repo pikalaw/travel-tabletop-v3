@@ -151,8 +151,6 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
     if (c.abilitiesRemoved) continue;
     for (const [kind, n] of Object.entries(s.objects[id]!.counters)) if (n > 0 && KEYWORD_COUNTERS.includes(kind) && !c.keywords.includes(kind)) c.keywords.push(kind);
   }
-  // Restrictions are not layered (613.11): collected from the effects in force.
-  each((e) => !!e.restricts, (c, a) => { c.restrictions.push(...a.effect.restricts!); });
   // Layer 7a: characteristic-defining abilities.
   each((e) => e.cdaPower !== undefined, (c, a) => {
     c.power = amount(s, view, a.effect.cdaPower!, a.ctx);
@@ -178,6 +176,9 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
     c.power += n; c.toughness += n;
     if (n) c.parts.push({ label: Math.abs(n) === 1 ? 'counter' : `${Math.abs(n)} counters`, power: n, toughness: n });
   }
+  // Restrictions are not layered (613.11): collected from the effects in force once every layer has
+  // applied, so an "unless you control a creature with power 4 or greater" reads the power as it is.
+  each((e) => !!e.restricts, (c, a) => { c.restrictions.push(...a.effect.restricts!); });
   return map;
 }
 

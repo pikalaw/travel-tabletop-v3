@@ -207,19 +207,27 @@ export function cardTile(s: GameState, id: ObjectId): Permanent {
 }
 
 /**
+ * A permanent in words, saying what it has become beyond its card (a creature, counters, what's
+ * attached): "Forest · 4/4 creature · Path to Redemption"; a plain one is just its name.
+ */
+export function permanentWords(s: GameState, id: ObjectId): string {
+  const perm = permanentOf(s, id);
+  return [perm.name, ...becameOf(perm)].join(' · ');
+}
+
+const becameOf = (perm: Permanent): string[] => [
+  perm.pt ? `${perm.pt.power}/${perm.pt.toughness} creature` : '',
+  ...perm.counters.filter(([k]) => !perm.pt || k !== '+1/+1').map(([k, n]) => `${n} ${k}`),
+  ...perm.attached.map((a) => a.name),
+].filter(Boolean);
+
+/**
  * How a mana source shows in the payment panel (PRD, "Choosing lands"): plain sources of one kind
- * share a row; one that has become more (a creature, with counters, with something attached) has a
- * row of its own, saying what it has become: "Forest · 4/4 creature · Path to Redemption".
+ * share a row; one that has become more has a row of its own, saying what it has become.
  */
 export function sourceRow(s: GameState, id: ObjectId): { key: string; label: string; creature: boolean } {
   const perm = permanentOf(s, id);
-  const plain = !perm.pt && perm.counters.length === 0 && perm.attached.length === 0;
-  const more = [
-    perm.pt ? `${perm.pt.power}/${perm.pt.toughness} creature` : '',
-    ...perm.counters.filter(([k]) => !perm.pt || k !== '+1/+1').map(([k, n]) => `${n} ${k}`),
-    ...perm.attached.map((a) => a.name),
-  ].filter(Boolean);
-  return { key: plain ? perm.name : id, label: [perm.name, ...more].join(' · '), creature: !!perm.pt };
+  return { key: becameOf(perm).length ? id : perm.name, label: permanentWords(s, id), creature: !!perm.pt };
 }
 
 /**

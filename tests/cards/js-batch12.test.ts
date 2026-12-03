@@ -208,6 +208,13 @@ describe('Jumpstart, batch 12', () => {
     expect(chars(s, ids.p1[0]!).restrictions).toEqual([{ cantAttack: true }, { cantBlock: {} }]);
     const big = board({ p1: ['Tiger-Dillo', 'Komodo Rhino'] });
     expect(chars(big.s, big.ids.p1[0]!).restrictions).toEqual([]);
+    // Power from counters counts: restrictions are read after power and toughness are applied
+    // (Lawrence's game: his earthbent Forest, a 0/0 with seven counters, didn't let it attack).
+    const grown = board({ p1: ['Tiger-Dillo', 'Capital Guard'] });
+    const guard = grown.s.objects[grown.ids.p1[1]!]!;
+    expect(chars(grown.s, guard.id).power).toBeLessThan(4);
+    guard.counters['+1/+1'] = 4 - chars(grown.s, guard.id).power;
+    expect(chars(grown.s, grown.ids.p1[0]!).restrictions).toEqual([]);
   });
 
   cardTest('Fire Nation Raider', () => {

@@ -8,7 +8,7 @@ import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, m
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
-import { formatCost, nameOf, playerName, sourceRow } from './model';
+import { formatCost, nameOf, permanentWords, playerName, sourceRow } from './model';
 import { CardList } from './Sheets';
 import { Dot, Generic, ManaText, Symbol } from './Mana';
 
@@ -299,7 +299,7 @@ export function IntentPrompt(c: Casting) {
         <div class="chips-row">
           {need.legal.map((t) => (
             <button key={t} class={`btn chipbtn ${picking.includes(t) ? 'on' : ''}`} onClick={() => c.pickTarget(t)} data-testid={`target-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>
-              {t === 'p1' || t === 'p2' ? playerName(s, t) : `${nameOf(s, t)}${s.objects[t]!.controller !== c.actor ? ` (${playerName(s, s.objects[t]!.controller)})` : ''}`}
+              {t === 'p1' || t === 'p2' ? playerName(s, t) : `${s.objects[t]!.zone === 'battlefield' ? permanentWords(s, t) : nameOf(s, t)}${s.objects[t]!.controller !== c.actor ? ` (${playerName(s, s.objects[t]!.controller)})` : ''}`}
             </button>
           ))}
         </div>

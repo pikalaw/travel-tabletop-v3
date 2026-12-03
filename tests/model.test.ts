@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, heaps, landsStrip, ptBreakdown, siblings, stackItems, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -81,5 +81,15 @@ describe('the view model', () => {
     const guard = battlefieldRow(after, 'p2').find((p) => p.id === ids.p2[1])!;
     expect(guard.attached.map((a) => [a.id, a.controller])).toEqual([[aura, 'p1']]);
     expect(siblings(after, aura, null)).toEqual([ids.p2[0], aura, ids.p2[1]]);
+  });
+});
+
+describe('permanentWords', () => {
+  it('says what a land has become, so an earthbent Forest stands apart from the plain ones (a target prompt)', () => {
+    const { s, ids } = board({ p1: [...lands(4, 'Forest'), 'Mountain'], hand1: ['Toph, the Blind Bandit'] });
+    let t = passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! }));
+    t = settle(act(t, { kind: 'targets', targets: [[ids.p1[3]!]] }));
+    expect(permanentWords(t, ids.p1[3]!)).toMatch(/^Forest · \d+\/\d+ creature$/);
+    expect(permanentWords(t, ids.p1[0]!)).toBe('Forest');
   });
 });
