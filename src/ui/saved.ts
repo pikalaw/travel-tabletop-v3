@@ -5,7 +5,7 @@
  * each under its own key, with an index of them for the home screen.
  */
 import { gameSetup } from '../cards/setup';
-import type { GameResult, PlayerId } from '../engine/types';
+import type { GameEvent, GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
@@ -198,9 +198,37 @@ export function loadClaude(id: string): ClaudeSave | null {
  */
 export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
   const last = x.game.states[x.game.states.length - 1]!;
-  // The log whole, private lines included: a record is for after the game (PRD, "Log").
-  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: last.events, ...(claude ? { claude } : {}) };
+  // The log whole, private lines and Claude's side included: a record is for after the game (PRD, "Log").
+  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: recordLog(last.events, claude), ...(claude ? { claude } : {}) };
   await shareFile(`${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`, JSON.stringify(record));
+}
+
+/**
+ * One line of a game record's log: a game event (with what one player alone saw), a chat line,
+ * a change to Claude's reminder, or a line for debugging that the screen never shows.
+ */
+export type RecordLine =
+  | ({ type: 'event' } & GameEvent)
+  | { type: 'chat' | 'reminder' | 'system'; turn: number; from: PlayerId; text: string; time?: number };
+
+/**
+ * The game's log as a record carries it: every event, and Claude's chat, reminders and system
+ * lines each where it happened (before the event the log had reached then).
+ */
+export function recordLog(events: GameEvent[], claude: ClaudeSave | null): RecordLine[] {
+  const extra = Object.entries(claude?.seats ?? {}).flatMap(([p, seat]) => [
+    ...(seat.chat ?? []).map((l) => ({ at: l.at, line: { type: 'chat' as const, turn: l.turn, from: l.from, text: l.text } })),
+    ...seat.records.flatMap((r) => (r.reminder === undefined || r.undone ? [] : [{ at: r.reminder?.at ?? 0, line: { type: 'reminder' as const, turn: r.turn, from: p as PlayerId, text: r.reminder?.text ?? '' } }])),
+    ...(seat.systemLines ?? []).map((l) => ({ at: l.at, line: { type: 'system' as const, turn: l.turn, from: p as PlayerId, text: l.text, time: l.time } })),
+  ]).sort((a, b) => a.at - b.at);
+  const out: RecordLine[] = [];
+  let k = 0;
+  events.forEach((e, i) => {
+    while (k < extra.length && extra[k]!.at <= i) out.push(extra[k++]!.line);
+    out.push({ type: 'event', ...e });
+  });
+  while (k < extra.length) out.push(extra[k++]!.line);
+  return out;
 }
 
 /** Every refused answer of Claude's in the games saved on this device (M5: the Claude errors log, D6), newest game first. */

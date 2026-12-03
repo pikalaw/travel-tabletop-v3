@@ -63,6 +63,13 @@ export interface ChatLine {
 /** The most a reminder may hold. */
 export const REMINDER_MAX = 200;
 
+/**
+ * A line for debugging, never shown on screen: an answer refused and why, a reply cut off, a fall
+ * back to the safe default, an answer discarded by an undo, a failed call. Exported in the game
+ * record's log among the game's lines, at `at` (the log's length then).
+ */
+export interface SystemLine { at: number; turn: number; time: number; text: string }
+
 export interface Seat {
   me: PlayerId;
   persona: Persona;
@@ -85,6 +92,13 @@ export interface Seat {
   cuts?: { events: number; chat: number }[];
   /** Seats begun before v8 kept a conversation: kept for the record, no longer sent. */
   conversation?: Conversation;
+  /** Lines for debugging (`SystemLine`), oldest first. */
+  systemLines?: SystemLine[];
+}
+
+/** Notes a line for debugging. */
+export function note(seat: Seat, s: GameState, text: string): void {
+  (seat.systemLines ??= []).push({ at: s.events.length, turn: s.turn, time: Date.now(), text });
 }
 
 /** Claude's side just before a decision: how many records it had, the person's lines unanswered, and the chat's length. */
@@ -192,6 +206,9 @@ export async function reply(seat: Seat, s: GameState, brain: Brain): Promise<str
   return said;
 }
 
+/** An answer without its reasoning and words: what was asked of the engine. */
+const answerOnly = (a: Answer & { reasoning?: string; say?: string }) => { const { reasoning: _r, say: _s, ...rest } = a; return rest; };
+
 /** Questions with only one possible answer. */
 const onlyAnswer = (q: Question): Move | null => (q.kind === 'priority' && q.options.length === 1 ? q.options[0]!.choice : null);
 
@@ -244,9 +261,9 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     conversation = withReply(conversation, reply.content);
     const call = chooseCall(reply.content);
     if (call?.input.reasoning && !rec.reasoning) rec.reasoning = call.input.reasoning;
-    if (call?.input.say) rec.say = rec.say ? `${rec.say} ${call.input.say}` : call.input.say;
-    const said = sayText(reply.content);
-    if (said) rec.say = rec.say ? `${rec.say} ${said}` : said;
+    // What Claude says with this reply: a retry usually says it again, so the latest stands, not each.
+    const says = [call?.input.say, sayText(reply.content)].filter(Boolean).join(' ');
+    if (says) rec.say = says;
     const remind = remindIn(reply.content);
     if (remind !== undefined) rec.reminder = remind ? { text: remind, turn: s.turn, at: s.events.length } : null;
     const answered = (verdict: string) => { results = resultsFor(reply.content, verdict); };
@@ -264,6 +281,7 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     if (input) rec.answer = input;
     const verdict = input ? check(s, q, input) : { why: noAnswer(stopReason) };
     if ('choice' in verdict) return done(attempt ? 'retried' : 'asked', verdict.choice, answered);
+    note(seat, s, input ? `Claude's answer to "${q.kind}" refused (attempt ${attempt + 1}): ${JSON.stringify(answerOnly(input))}: ${verdict.why}` : `Claude gave no answer to "${q.kind}" (attempt ${attempt + 1}, stop: ${stopReason})`);
     (rec.refusals ??= []).push(verdict.why);
     answered(`refused: ${verdict.why}`);
     rec.how = 'retried';
@@ -274,12 +292,13 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
   // The step-by-step fallback (D6): the option first, then each thing it needs, one call each.
   const steps = stepwise(q, rec.refusals!.at(-1)!);
   if (steps) {
+    note(seat, s, `Asking Claude "${q.kind}" step by step`);
     const a: Answer = {};
     let ok = true;
     for (const step of steps(a)) {
       const { input, answered, stopReason } = await once(step.ask);
       const why = input ? step.take(input, a) : noAnswer(stopReason);
-      if (why) { (rec.refusals ??= []).push(why); answered(`refused: ${why}`); ok = false; break; }
+      if (why) { note(seat, s, `Step refused: ${input ? JSON.stringify(answerOnly(input)) : `no answer (stop: ${stopReason})`}: ${why}`); (rec.refusals ??= []).push(why); answered(`refused: ${why}`); ok = false; break; }
       answered('noted');
     }
     if (ok) {
@@ -294,6 +313,7 @@ export async function decide(seat: Seat, s: GameState, brain: Brain): Promise<Mo
     }
   }
   rec.how = 'fallback';
+  note(seat, s, `Fell back to the safe default for "${q.kind}": ${JSON.stringify(rec.choice)}`);
   seat.records.push(rec);
   return rec.choice; // the safe default
 }

@@ -48,6 +48,7 @@ const styles: Record<string, { bold: (i: Record<string, string>) => Move; carefu
   'burn face': { bold: (i) => ({ kind: 'cast', object: i.strike!, targets: [['p2']] }), careful: (i) => ({ kind: 'cast', object: i.strike!, targets: [[i.guard!]] }) },
   'removal now': { bold: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.guard!]] }), careful: () => ({ kind: 'pass' }) },
   'sweeper now': { bold: (i) => ({ kind: 'cast', object: i.blaze! }), careful: () => ({ kind: 'pass' }) },
+  'sweeper hold': { bold: (i) => ({ kind: 'cast', object: i.blaze! }), careful: () => ({ kind: 'pass' }) },
   'chump at 6': { bold: () => ({ kind: 'block', blocks: [] }), careful: (i) => ({ kind: 'block', blocks: [{ blocker: i.scout!, attacker: i.moose! }] }) },
 };
 

@@ -220,6 +220,16 @@ alone, with the persona deciding afresh. Two additions came with it:
 
 v8 scored 45 of 45 on the test positions with the Quiet Expert (v5 and v6: 44 of 45).
 
+**Does Claude use the reminder?** Not so far. In Lawrence's first two games under v8 (128 decisions)
+it set none, though it made short plans ("save Zuko's Offense for a creature", "Zuko's next") that
+it carried out. A style position built for it ("sweeper hold": Reckless Blaze would kill Claude's
+own 5/5 along with the opponent's two small creatures) gave 20 holds and 0 reminders across the
+Quiet Expert, the Teacher, the Trash-Talker and Wan Shi Tong, 5 tries each, all saying the same
+thing: "Blaze would kill my own Rhino". When the reason for a plan is on the board, Claude works it
+out again at every decision and has nothing to remember. A plan whose reason isn't on the board (a
+bluff, a read on the opponent's hand from what they held back) is where a reminder would matter;
+the game records will show whether such moments come up.
+
 ## Open questions and next steps
 
 - **Real games under the new texts** are the clean test of fading: no recorded replies from

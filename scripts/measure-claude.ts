@@ -102,7 +102,7 @@ async function main() {
   const prompt = promptNamed(a.prompt);
   if (a.styles) {
     const list = (k: string, all: string[]) => (typeof a[k] === 'string' ? String(a[k]).split(',') : all);
-    return styles(brain, list('personas', [persona.id]).map((id) => ({ ...personaById(id), model })), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget);
+    return styles(brain, list('personas', [persona.id]).map((id) => ({ ...personaById(id), model })), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget, typeof a.only === 'string' ? String(a.only).split(',') : undefined);
   }
   if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
   if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
@@ -281,16 +281,17 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
  * in each position, overall, and how often it spoke: the personas should differ, and differ more
  * under a prompt that keeps the persona close to the decision.
  */
-async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repeats: number, dry: boolean, meter: Meter, budget: number) {
+async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repeats: number, dry: boolean, meter: Meter, budget: number, only?: string[]) {
+  const positions = only ? STYLES.filter((p) => only.includes(p.name)) : STYLES;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-styles-${prompts.map((p) => p.VERSION).join('-')}${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   const rows: string[] = [];
-  console.log(`Run ${run}: ${STYLES.length} positions × ${repeats}, personas ${personas.map((p) => p.id).join(', ')}, prompts ${prompts.map((p) => p.VERSION).join(', ')}, budget $${budget}`);
+  console.log(`Run ${run}: ${positions.length} positions × ${repeats}, personas ${personas.map((p) => p.id).join(', ')}, prompts ${prompts.map((p) => p.VERSION).join(', ')}, budget $${budget}`);
   outer: for (const prompt of prompts) {
     for (const persona of personas) {
       const bold: number[] = [];
-      let spoke = 0, asked = 0;
-      for (const p of STYLES) {
+      let spoke = 0, asked = 0, reminded = 0;
+      for (const p of positions) {
         let n = 0;
         for (let k = 0; k < repeats; k++) {
           const { s, ids } = p.build();
@@ -303,19 +304,19 @@ async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repe
           }
           const b = p.bold(choice, ids);
           n += b ? 1 : 0;
-          for (const rec of seat.records) { asked++; if (rec.say) spoke++; lines.push(JSON.stringify({ prompt: prompt.VERSION, persona: persona.id, position: p.name, axis: p.axis, bold: b, ...rec, board: undefined, usage: undefined })); }
+          for (const rec of seat.records) { asked++; if (rec.say) spoke++; if (rec.reminder) reminded++; lines.push(JSON.stringify({ prompt: prompt.VERSION, persona: persona.id, position: p.name, axis: p.axis, bold: b, ...rec, board: undefined, usage: undefined })); }
         }
         bold.push(n);
       }
       const total = bold.reduce((x, y) => x + y, 0);
-      const row = `| ${prompt.VERSION} | ${persona.id} | ${bold.map((n) => `${n}/${repeats}`).join(' | ')} | ${total}/${repeats * STYLES.length} | ${spoke}/${asked} |`;
+      const row = `| ${prompt.VERSION} | ${persona.id} | ${bold.map((n) => `${n}/${repeats}`).join(' | ')} | ${total}/${repeats * positions.length} | ${spoke}/${asked} | ${reminded}/${asked} |`;
       rows.push(row);
       console.log(row);
     }
   }
   const doc = join(root, 'docs', 'claude-styles.md');
   if (!existsSync(doc)) writeFileSync(doc, stylesHeader());
-  appendFileSync(doc, `\n**${run}** (${dry ? 'stand-in' : personas[0]!.model}, ${repeats} tries each)\n\n| Prompt | Persona | ${STYLES.map((p) => p.name).join(' | ')} | Bold | Spoke |\n|${'---|'.repeat(STYLES.length + 4)}\n${rows.join('\n')}\n`);
+  appendFileSync(doc, `\n**${run}** (${dry ? 'stand-in' : personas[0]!.model}, ${repeats} tries each)\n\n| Prompt | Persona | ${positions.map((p) => p.name).join(' | ')} | Bold | Spoke | Reminded |\n|${'---|'.repeat(positions.length + 5)}\n${rows.join('\n')}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');

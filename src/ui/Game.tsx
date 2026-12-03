@@ -218,6 +218,9 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     ? (claudeSide.current.seats[claudeSeat]?.records ?? []).flatMap((r) => (r.reminder === undefined || r.undone ? [] : [{ at: r.reminder?.at ?? r.at ?? 0, turn: r.turn, text: r.reminder?.text ?? '' }]))
     : [];
   const bubbled = useRef(chatLines.length);
+  // The chat sheet opens at its newest line, and stays there as lines come in.
+  const chatList = useRef<HTMLOListElement>(null);
+  useEffect(() => { chatList.current?.lastElementChild?.scrollIntoView({ block: 'end' }); }, [chatOpen, chatLines.length, composing]);
   const covered = useRef(false);
   covered.current = !!(menu || viewing || pile || logOpen);
   /** Shows what Claude said since the last look: its newest line in the bubble. */
@@ -572,7 +575,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       {logOpen && !landscape && <LogPanel s={s} lines={visibleLog(session, s)} since={since} chat={chatLines} reminders={reminders} onClose={() => setLogOpen(false)} />}
       {chatOpen && claudeSeat && (
         <Sheet title={`Chat with ${playerName(s, claudeSeat)}`} onClose={() => setChatOpen(false)}>
-          <ol class="chat-sheet" data-testid="chat-sheet">
+          <ol class="chat-sheet" data-testid="chat-sheet" ref={chatList}>
             {!chatLines.length && <li class="dim">Nothing said yet. Say hello, or talk about the game: {playerName(s, claudeSeat)} answers in its persona's voice.</li>}
             {chatLines.slice(-30).map((l, i) => <li key={i} class={`chat-line ${l.from}`}><b>{playerName(s, l.from)}</b> {l.text}</li>)}
             {composing && <li class={`chat-line ${claudeSeat}`} data-testid="chat-composing"><b>{playerName(s, claudeSeat)}</b> …</li>}

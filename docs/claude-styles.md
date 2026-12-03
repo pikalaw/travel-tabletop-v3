@@ -102,3 +102,12 @@ The personas' texts were split into play, one line and pick, and rewritten as ru
 |---|---|---|---|---|---|
 | Full history | – | – | 36% of 11 | 67% of 3 | 51608 |
 | Log only, no conversation | 57% of 23 | – | 18% of 11 | 33% of 3 | 13004 |
+
+**2026-12-03T18-18-35-styles-v8** (claude-sonnet-5-5, 5 tries each)
+
+| Prompt | Persona | sweeper hold | Bold | Spoke | Reminded |
+|---|---|---|---|---|---|
+| v8 | expert | 0/5 | 0/5 | 0/5 | 0/5 |
+| v8 | teacher | 0/5 | 0/5 | 0/5 | 0/5 |
+| v8 | trash-talker | 0/5 | 0/5 | 5/5 | 0/5 |
+| v8 | wan-shi-tong | 0/5 | 0/5 | 0/5 | 0/5 |

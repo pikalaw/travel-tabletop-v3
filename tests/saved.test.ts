@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isClaude, people, seatsOf } from '../src/host/seats';
 
@@ -95,4 +95,24 @@ describe('saved games', () => {
     const seats = seatsOf(load('claude')!.spec.seats);
     expect([people(seats), isClaude(seats, 'p2'), isClaude(seats, 'p1')]).toEqual([1, true, false]);
   });
+
+  it("a record's log is the game's events with Claude's chat, reminders and system lines, each where it happened", () => {
+    const events = [{ turn: 1, text: 'Lawrence plays Forest' }, { turn: 1, text: '', seen: { by: 'p2' as const, text: 'Claude scries 1: on top Plains' } }, { turn: 2, text: 'Claude plays Plains' }];
+    const seat = {
+      chat: [{ from: 'p1', text: 'hi', at: 1, turn: 1 }],
+      records: [{ turn: 2, reminder: { text: 'Blaze later', turn: 2, at: 2 } }, { turn: 2, reminder: null, undone: true }],
+      systemLines: [{ at: 3, turn: 2, time: 5, text: 'Claude gave no answer' }],
+    };
+    const log = recordLog(events, { seats: { p2: seat as never }, allowed: 0 });
+    expect(log.map((l) => [l.type, l.text])).toEqual([
+      ['event', 'Lawrence plays Forest'],
+      ['chat', 'hi'],
+      ['event', ''],
+      ['reminder', 'Blaze later'],
+      ['event', 'Claude plays Plains'],
+      ['system', 'Claude gave no answer'],
+    ]);
+    expect(log[2]).toMatchObject({ seen: { by: 'p2', text: 'Claude scries 1: on top Plains' } });
+  });
 });
+

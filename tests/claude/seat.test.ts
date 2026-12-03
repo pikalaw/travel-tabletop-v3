@@ -190,5 +190,17 @@ describe("Claude's seat, with the stand-in", () => {
     seat.records.at(-1)!.undone = true; // that decision taken back: the reminder it cleared is back
     expect(reminderOf(seat)?.text).toMatch(/^Cast Reckless Blaze/);
   });
+
+  it('notes refused answers and the fall to step by step as system lines, and says a retried line once', async () => {
+    const land = POSITIONS.find((p) => p.name === 'land drop')!;
+    const { s, ids } = land.build();
+    const seat = newSeat(s, land.claude, persona('teacher'));
+    const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
+    const inputs = [{ reasoning: 'Oops.', option: 99, say: 'Your move soon!' }, { reasoning: 'Land.', option: playLand, say: 'Your move soon!' }];
+    const brain: Brain = async () => ({ content: [{ type: 'tool_use', id: 'toolu_c', name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
+    expect(await decide(seat, s, brain)).toEqual({ kind: 'play', object: ids.land });
+    expect(seat.records[0]!.say).toBe('Your move soon!');
+    expect(seat.systemLines).toEqual([expect.objectContaining({ at: s.events.length, turn: s.turn, text: expect.stringMatching(/^Claude's answer to "priority" refused \(attempt 1\): \{"option":99\}: /) })]);
+  });
 });
 

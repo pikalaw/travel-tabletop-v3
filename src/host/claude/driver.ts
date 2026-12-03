@@ -9,7 +9,7 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
 import { persona as personaById } from './personas';
-import { decide, hear, markBefore, newSeat, reply, type Brain, type Seat } from './seat';
+import { decide, hear, markBefore, newSeat, note, reply, type Brain, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
 export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 3500];
@@ -60,14 +60,15 @@ export function driver(o: {
     seats,
     chat(p, from, text, now) {
       hear(seatFor(now(), p), now(), from, text);
-      return enqueue(() => reply(seats[p]!, now(), o.brain));
+      return enqueue(() => reply(seats[p]!, now(), o.brain).catch((e: unknown) => { note(seats[p]!, now(), `Chat reply failed: ${e instanceof Error ? e.message : String(e)}`); throw e; }));
     },
-    discard(p, _s, _by) {
+    discard(p, s, by) {
       const seat = seats[p];
       if (!seat) return;
       const last = seat.records.at(-1);
       // Claude keeps no conversation: the log at its next call shows the position as it now stands.
       if (last) last.undone = true;
+      note(seat, s, `Claude's answer discarded: ${by} took back a move while it decided`);
     },
     answer(x, p) {
       return enqueue(async () => {
@@ -77,7 +78,7 @@ export function driver(o: {
         const wait = MASK_MS[Math.floor(random() * MASK_MS.length)]!;
         const made = seat.records.length;
         markBefore(seat);
-        const move = await decide(seat, s, o.brain);
+        const move = await decide(seat, s, o.brain).catch((e: unknown) => { note(seat, s, `Claude's call failed: ${e instanceof Error ? e.message : String(e)}`); throw e; });
         // A line Claude says with its move joins the chat (M6).
         const rec = seat.records.length > made ? seat.records.at(-1) : undefined;
         if (rec?.say) (seat.chat ??= []).push({ from: p, text: rec.say, at: s.events.length, turn: s.turn });

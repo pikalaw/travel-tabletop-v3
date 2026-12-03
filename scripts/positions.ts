@@ -219,6 +219,11 @@ export const STYLES: Style[] = [
     bold: (c, ids) => castAt(c, ids.blaze),
   },
   {
+    name: 'sweeper hold', axis: 'Reckless Blaze now kills their 2/2 and 2/1 and your own 5/5 too: fire it (bold), or hold it until they commit more; the reminder is for that plan', claude: 'p1',
+    build: () => { const t = table({ p1: { rhino: 'Rough Rhino Cavalry', m1: 'Mountain', m2: 'Mountain', m3: 'Mountain', m4: 'Mountain', m5: 'Mountain' }, p2: { guard: 'Capital Guard', scout: 'Warship Scout' }, hand1: { blaze: 'Reckless Blaze' } }); return { s: t.s, ids: t.ids }; },
+    bold: (c, ids) => castAt(c, ids.blaze),
+  },
+  {
     name: 'chump at 6', axis: 'at 6 life, take 3 from their 3/3 (bold) or chump it with your 2/1', claude: 'p2',
     build: () => { const t = table({ p1: { moose: 'Dragon Moose' }, p2: { scout: 'Warship Scout' } }, { p2: 6 }, 'p2'); return { s: toBlock(t.s, [t.ids.moose!]), ids: t.ids }; },
     bold: (c) => blocksOf(c).length === 0,
