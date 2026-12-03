@@ -122,7 +122,7 @@ test("while a question is open, the full view shows Cast greyed with the reason;
   await page.getByTestId('close-sheet').click();
   await page.getByTestId('attack').click();
   for (let i = 0; i < 40 && !(await page.getByTestId('pass').isVisible()); i++) {
-    if (await page.getByTestId('beat-end').isVisible()) await page.getByTestId('beat-end').click();
+    if (await page.getByTestId('beat').isVisible()) await page.getByTestId((await page.getByTestId('beat-end').isVisible()) ? 'beat-end' : 'beat-next').click();
     await page.waitForTimeout(250);
   }
   await page.getByTestId('exile-p1').click();

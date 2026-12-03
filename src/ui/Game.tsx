@@ -151,6 +151,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     next: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : p)),
     auto: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1, auto: true } : p)),
     end: () => setPlay(null),
+    // A tap on the board shows the next step, and only ends the playback after the last one, so no effect is missed.
+    tap: () => setPlay((p) => (p && p.k + 1 < p.beats.length ? { ...p, k: p.k + 1 } : null)),
     running: !!play?.auto, last: !!play && play.k + 1 >= play.beats.length,
   };
 
@@ -422,7 +424,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
 
   const handlers = {
     onCard: (id: ObjectId) => {
-      if (beat) { setPlay(null); return; } // a tap during playback ends it; the next one acts
+      if (beat) { controls.tap(); return; } // a tap during playback shows the next step; after the last, the next tap acts
       if (live.selectable.has(id)) onPick(id);
       else if (live.selectable.size) setToast(whyNotChosen(id)); // choosing: a tap picks, or says why it can't
       // Only a long press opens the full view (longpress.ts); a tap on a card in the hand says how to play it.
@@ -430,7 +432,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     },
     onPlayer: (p: PlayerId) => onPick(p),
     onPile: (p: PlayerId, which: 'graveyard' | 'exile') => setPile({ p, pile: which }),
-    onHandChip: () => (beat ? setPlay(null) : off && actor === me ? takeLook() : setFolded((f) => !f)),
+    onHandChip: () => (beat ? controls.tap() : off && actor === me ? takeLook() : setFolded((f) => !f)),
     onDrop: (id: ObjectId, at: Target | null, choosing = false) => {
       if (!priorityHere || !actor) return;
       const o = s.objects[id]!;
@@ -497,7 +499,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const prompt = beat ? (
       <div class="prompt" data-testid="playback-prompt">
         <p>{beat.lines[0] ?? `${beat.title} resolves`}{play!.beats.length > 1 ? ` (${play!.k + 1} of ${play!.beats.length})` : ''}.</p>
-        <p class="dim">Tap ✕ above, or the board, to go on{actor ? `; then ${playerName(s, actor)} looks to ${lookTo}` : ''}.</p>
+        <p class="dim">{controls.last ? <>Tap ✕ above, or the board, to go on{actor ? `; then ${playerName(s, actor)} looks to ${lookTo}` : ''}.</> : 'Tap › above, or the board, for the next step.'}</p>
       </div>
     )
     : !here || !d ? null

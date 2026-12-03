@@ -105,7 +105,7 @@ test('a cast paid with lands goes straight on the stack, and Undo on the hand-of
   let name: string | null = null;
   for (let i = 0; i < 120 && !name; i++) {
     await page.waitForTimeout(50); // let the view open or close
-    if (await vis('beat-end')) { await page.getByTestId('beat-end').click(); continue; }
+    if (await vis('beat')) { await page.getByTestId(await vis('beat-end') ? 'beat-end' : 'beat-next').click(); continue; }
     if (await vis('keep')) { await page.getByTestId('keep').click(); continue; }
     if (await page.locator('.prompt .pipbtn').count()) { await page.locator('.prompt .pipbtn').first().click(); continue; }
     if (await vis('handoff')) {

@@ -55,8 +55,8 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
   let stuck = 0;
   for (let i = 0; i < steps; i++) {
     if (await vis('home')) return;
-    if (await vis('beat-end')) {
-      // While playback shows what happened, the prompt asks nothing; a tap on the board ends it, and opens nothing.
+    if (await vis('beat')) {
+      // While playback shows what happened, the prompt asks nothing; a tap on the board shows the next step, and opens nothing.
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
       // A playback is shared: the footer is neither player's. With two people both hands are blinded and
       // it faces the player whose turn it is; with one (against Claude) nobody else watches, so the
@@ -67,14 +67,17 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
       if (alone) expect(facing, 'against Claude the board faces the person').toBe('p1');
       else {
         await expect(page.locator('.hand:not(.folded)'), 'no hand shows during a playback').toHaveCount(0);
-        if (await vis('beat-end')) expect(facing, 'a playback faces the turn').toBe(turn);
+        if (await vis('beat')) expect(facing, 'a playback faces the turn').toBe(turn);
       }
+      // ✕ is offered only where » isn't: every step is seen, one at a time or played out.
+      if (await vis('beat-auto')) await expect(page.getByTestId('beat-end')).toHaveCount(0);
       const card = page.locator('.field .card').first();
       if (rnd(2) && (await card.count())) {
+        const last = await vis('beat-end');
         await card.click({ position: await tapPoint(card) });
         await expect(page.getByTestId('card-view'), 'a tap never opens the full view').toHaveCount(0);
-        await expect(page.getByTestId('beat-end')).toHaveCount(0);
-      } else await page.getByTestId('beat-end').click(); // end the playback
+        if (!last) await expect(page.getByTestId('beat'), 'before the last step, a tap shows the next one').toBeVisible();
+      } else await page.getByTestId(await vis('beat-end') ? 'beat-end' : 'beat-next').click(); // the next step, or the end
       continue;
     }
     if (await vis('thinking')) { await page.waitForTimeout(150); continue; } // Claude's turn: nothing for the person to tap
