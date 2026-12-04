@@ -8,7 +8,7 @@
 These are markdown exports of the living Claude Docs, with their diagrams and mockups:
 
 - [PRD](https://claude.ai/artifact/DX8Ad5vNTpBzigYBG5AWoa) and [technical design](https://claude.ai/artifact/MaL5LLZvcH6ngGaq2nJrLw) on Claude Docs.
-- [images/](./images/): the architecture and build-order diagrams, and the board mockup.
+- [images/](./images/): the architecture and build-order diagrams, the board mockup, and the README's screenshots (`scripts/screenshots/`).
 - [mockup/](./mockup/): the script that renders the board mockup from the real cards.
 - [card-pool-scan/](./card-pool-scan/): the first, rougher scan of the v2 deck export, kept for the record.
 

@@ -1,0 +1,68 @@
+[
+ {
+  "from": "p1",
+  "text": "Peace offering with food",
+  "at": 33,
+  "turn": 6
+ },
+ {
+  "from": "p2",
+  "text": "Thanks for the food. I'll make good use of it, but I won't go easy on you.",
+  "at": 33,
+  "turn": 6
+ },
+ {
+  "from": "p1",
+  "text": "Why are you messing with snowballs?",
+  "at": 40,
+  "turn": 7
+ },
+ {
+  "from": "p2",
+  "text": "Because snowballs sting, and your elephant needs a moment to cool off. Nothing personal.",
+  "at": 40,
+  "turn": 7
+ },
+ {
+  "from": "p1",
+  "text": "Too much heat for your snowballs? ;)",
+  "at": 98,
+  "turn": 12
+ },
+ {
+  "from": "p2",
+  "text": "Enjoy it while it lasts. You've burned through a lot of cards to get there, and I'm still standing.",
+  "at": 98,
+  "turn": 12
+ },
+ {
+  "from": "p1",
+  "text": "Good night, katara",
+  "at": 116,
+  "turn": 14
+ },
+ {
+  "from": "p2",
+  "text": "Don't count me out yet. The tide always comes back in.",
+  "at": 116,
+  "turn": 14
+ },
+ {
+  "from": "p1",
+  "text": "You live for one more turn. Fitting you would personal be the last standing!",
+  "at": 131,
+  "turn": 16
+ },
+ {
+  "from": "p2",
+  "text": "One more turn is all I need to keep standing. I'm not done protecting what's mine.",
+  "at": 131,
+  "turn": 16
+ },
+ {
+  "from": "p2",
+  "text": "You earned this one, Lawrence. Well played. I couldn't hold the line this time.",
+  "at": 142,
+  "turn": 16
+ }
+]
