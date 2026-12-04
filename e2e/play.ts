@@ -58,6 +58,14 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
     if (await vis('beat')) {
       // While playback shows what happened, the prompt asks nothing; a tap on the board shows the next step, and opens nothing.
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
+      // In landscape, the chat box (against Claude) stays above the band, never under it.
+      const chatBox = page.locator('.side .chat-box'), band = page.locator('.side .band');
+      if (await chatBox.isVisible() && await band.isVisible()) {
+        const [c, b] = await Promise.all([chatBox.boundingBox(), band.boundingBox()]);
+        if (c && b) expect(c.y + c.height, 'the chat box ends above the band').toBeLessThanOrEqual(b.y + 1);
+        const foot = await page.locator('.side .foot').boundingBox();
+        if (foot) expect(foot.y + foot.height, 'the footer stays on screen').toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+      }
       // A life change shows inside its stats bar, which clips anything above or below it.
       for (const p of ['p1', 'p2'] as const) {
         const tag = page.getByTestId(`life-pulse-${p}`);

@@ -395,7 +395,7 @@ button { font: inherit; color: inherit; }
   /* The log, docked: always open, newest at the bottom. */
   .log-panel.docked { position: static; flex: 1; min-height: 0; max-height: none; box-shadow: none; border-top: 1px solid var(--line); background: none; z-index: auto; }
 
-  .side .prompt { max-height: 60dvh; }
+  .side .prompt { max-height: 60dvh; flex: 0 1 auto; min-height: 48px; }
   .side .foot { height: auto; min-height: 60px; flex-wrap: wrap; justify-content: flex-end; }
   .side .foot .say { flex: 1 0 100%; -webkit-line-clamp: 3; font-size: 12.5px; }
   .side .foot.handoff .say { font-size: 12.5px; }
@@ -486,7 +486,11 @@ button { font: inherit; color: inherit; }
 .chat-box input { flex: 1; min-width: 0; padding: 9px 10px; font-size: 16px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink); }
 .log-with-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .log-with-chat > .log-panel { flex: 1; min-height: 0; }
-.log-with-chat > .chat-box { padding: 6px 8px; border-top: 1px solid var(--line); }
+.log-with-chat > .chat-box { padding: 6px 8px; border-top: 1px solid var(--line); flex: none; }
+/* In the landscape side column the band, prompt and footer come below. When the column is short, the
+   log shrinks first, down to the chat box, which never shrinks (so it can't slide under the band);
+   then the prompt, which scrolls. */
+.side .log-with-chat { min-height: 76px; }
 
 /* Momo on the home screen: a round crop of his card's art, between the game lists. */
 .momo { width: 72px; height: 72px; margin: 14px auto; border-radius: 50%; background-size: 232% auto; background-position: 67% 15%; box-shadow: 0 0 0 2px var(--line); }

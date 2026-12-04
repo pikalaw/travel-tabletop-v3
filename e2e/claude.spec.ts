@@ -294,3 +294,25 @@ test("undo back through one pass of Claude's: the person's move and Claude's pas
   await expect.poll(async () => (await saved()).records.length, { timeout: 20_000 }).toBeGreaterThan(before.records.length);
   expect(errors).toEqual([]);
 });
+
+test.describe('on a phone held sideways', () => {
+  test.use({ viewport: { width: 923, height: 411 } }); // Lawrence's phone, in CSS pixels
+  test('against Claude in landscape, a tall band squeezes the log, never the chat box or the footer', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate((s) => {
+      localStorage.clear();
+      localStorage.setItem('tt3.claude.standin', '1');
+      localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+    }, spec);
+    await page.goto(`./#game=${spec.id}`);
+    await expect(page.locator('.side .chat-box')).toBeVisible();
+    // A step played back makes the band tall (120 px of card and lines, more with a long prompt):
+    // stand in for one, a little taller, so the column is as squeezed as it gets.
+    await page.addStyleTag({ content: '.board.landscape .side .band { height: 150px !important; min-height: 150px !important; }' });
+    // And a long playback prompt (here Claude is thinking, so there is none): 170 px, as tall as a three-line one with its hint.
+    await page.evaluate(() => { const d = document.createElement('div'); d.className = 'prompt'; d.style.height = '170px'; document.querySelector('.side .foot')!.before(d); });
+    const [chat, band, foot] = await Promise.all(['.side .chat-box', '.side .band', '.side .foot'].map((s) => page.locator(s).boundingBox()));
+    expect(chat!.y + chat!.height, 'the chat box ends above the band').toBeLessThanOrEqual(band!.y + 1);
+    expect(foot!.y + foot!.height, 'the footer stays on screen').toBeLessThanOrEqual(411 + 1);
+  });
+});
