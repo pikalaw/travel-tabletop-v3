@@ -43,6 +43,8 @@ export interface ManaSource {
   genericOnly?: boolean;
   /** A creature that makes mana (a mana creature, an earthbent land): tapped only after the plain sources, so it can still attack and block. */
   creature?: boolean;
+  /** A permanent the spell or ability being paid for targets (an earthbend's land): tapped after the other plain sources, before creatures. */
+  targeted?: boolean;
 }
 
 /** Which source pays which symbol: indexes into the cost's non-generic symbols, then generic. */
@@ -58,14 +60,18 @@ export interface Payment { sources: string[] }
  * deficit stays within the generic slots gives the best payment for that order (Rado–Edmonds): none
  * is earlier in it. The order: floating mana, then mana sources before generic-only ones, then
  * sources that aren't creatures (keeping creatures, earthbent lands among them, free to attack and
- * block), then sources that make fewer kinds of mana (so flexible ones stay untapped), then the
+ * block), with the permanents the spell or ability targets after the other plain sources (so the land
+ * an earthbend makes a creature with haste isn't tapped to pay for it), then sources that make fewer kinds of mana (so flexible ones stay untapped), then the
  * given order, which makes the result deterministic.
  */
+/** How much a source should be kept untapped: plain, targeted by what is being paid for, a creature. */
+const reserve = (s: ManaSource) => (s.creature ? 2 : s.targeted ? 1 : 0);
+
 export function solvePayment(cost: readonly ManaSymbol[], sources: readonly ManaSource[]): Payment | null {
   const order = sources
     .map((s, i) => ({ s, i }))
     .sort((a, b) => Number(!!b.s.floating) - Number(!!a.s.floating) || Number(!!a.s.genericOnly) - Number(!!b.s.genericOnly)
-      || Number(!!a.s.creature) - Number(!!b.s.creature) || a.s.makes.length - b.s.makes.length || a.i - b.i)
+      || reserve(a.s) - reserve(b.s) || a.s.makes.length - b.s.makes.length || a.i - b.i)
     .map((x) => x.s);
   const needs = needsOf(cost);
   const generic = genericOf(cost);

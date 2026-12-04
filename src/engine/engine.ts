@@ -165,7 +165,7 @@ function whyNotActivate(s: GameState, p: PlayerId, id: ObjectId, index: number, 
   const chosenCost = costChoiceProblem(costChoices(s, p, a.cost, id), sacrificing, discarding);
   if (chosenCost) return chosenCost;
   // Mana for the cost comes from other sources when the ability taps this one.
-  if ((a.cost.mana || a.cost.waterbend) && !costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), id, !!a.cost.tap)) return 'Not enough mana of the right colours';
+  if ((a.cost.mana || a.cost.waterbend) && !costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), { source: id, tapsSource: !!a.cost.tap })) return 'Not enough mana of the right colours';
   if (!hasTargets(s, a.targets ?? [], ctxFor(p, id))) return 'No legal target';
   return targets === undefined ? null : checkTargets(s, a.targets ?? [], targets, ctxFor(p, id));
 }
@@ -567,7 +567,7 @@ function activate(s: GameState, p: PlayerId, id: ObjectId, index: number, target
   if (a.exhaust) s.exhausted[key] = true;
   for (const t of tapping) { tap(s, t); event(s, `${playerName(s, p)} taps ${nameOf(s, t)}`); }
   if (a.cost.mana || a.cost.waterbend) {
-    const payment = costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), id, !!a.cost.tap);
+    const payment = costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), { source: id, tapsSource: !!a.cost.tap, targets });
     if (!payment) return 'Not enough mana of the right colours';
     pay(s, p, payment.sources);
   }

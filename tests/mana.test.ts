@@ -50,6 +50,12 @@ describe('the payment solver', () => {
     expect(solvePayment(parseCost('{2}{G}'), sources)!.sources).toContain('earthbent'); // only when it must
   });
 
+  it("taps what's being targeted after the other plain sources, and before a creature", () => {
+    const sources: ManaSource[] = [{ id: 'target', makes: ['G'], targeted: true }, { id: 'earthbent', makes: ['G'], creature: true }, { id: 'forest', makes: ['G'] }];
+    expect(solvePayment(parseCost('{G}'), sources)!.sources).toEqual(['forest']);
+    expect(solvePayment(parseCost('{1}{G}'), sources)!.sources.sort()).toEqual(['forest', 'target']);
+  });
+
   it('spends floating mana first', () => {
     const pay = solvePayment(parseCost('{1}'), [land('plains', 'W'), { id: 'pool', makes: ['R'], floating: true }]);
     expect(pay?.sources).toEqual(['pool']);

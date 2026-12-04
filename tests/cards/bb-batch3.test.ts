@@ -1,5 +1,5 @@
 /** Beginner Box cards, batch 3: chosen colours, modes, scry, searches and landcycling, X, abilities from hand and graveyard. */
-import { describe, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { legalActions, manaSources } from '../../src/engine/engine';
 import type { GameState } from '../../src/engine/types';
 import { act, lifeOf, passUntil, refused } from '../engine-support';
@@ -138,5 +138,22 @@ describe('Beginner Box, batch 3', () => {
     s = act(toAttack(s), { kind: 'attack', attackers: [ids.p1[0]!] });
     s = settle(act(s, { kind: 'targets', targets: [['p2']] }));
     expect(s.zones['p2.library']).toHaveLength(lib - 2);
+  });
+});
+
+describe('paying for a spell that targets your own land', () => {
+  it('Earthbending Lesson leaves the land it earthbends untapped when other lands pay, so its haste counts', () => {
+    const { s, ids } = board({ p1: lands(5, 'Forest'), hand1: ['Earthbending Lesson'] });
+    const target = ids.p1[0]!; // first on the battlefield: the one battlefield order alone would tap
+    const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[target]] })));
+    expect(t.objects[target]!.tapped).toBe(false);
+    expect(chars(t, target).types).toContain('Creature');
+    expect(ids.p1.slice(1).every((id) => t.objects[id]!.tapped)).toBe(true);
+  });
+
+  it('taps the target only when nothing else pays', () => {
+    const { s, ids } = board({ p1: lands(4, 'Forest'), hand1: ['Earthbending Lesson'] });
+    const t = act(s, { kind: 'cast', object: ids.hand1[0]!, targets: [[ids.p1[3]!]] });
+    expect(ids.p1.every((id) => t.objects[id]!.tapped)).toBe(true);
   });
 });

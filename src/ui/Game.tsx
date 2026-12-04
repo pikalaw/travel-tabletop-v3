@@ -292,11 +292,12 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const need: Need | null = intent && actor ? nextNeed(s, actor, intent) : null;
   const preview = intent && actor && need?.kind === 'confirm' ? paymentPreview(s, actor, toChoice(intent)) : null;
   // No confirm step when the payment only taps lands (and floating mana): Undo takes back a miscast.
-  // It stays when the payment taps a creature or an artifact (waterbend) or converts mana, which
-  // are easy to miss and costly to notice late.
+  // It stays when the payment taps a creature or an artifact (waterbend), or a land the spell targets
+  // (it does only when nothing else pays), or converts mana: easy to miss and costly to notice late.
+  const aimed = new Set<string>(intent?.targets.flat() ?? []);
   const plainPayment = !!preview && !preview.converted && preview.tapped.every((id) => {
     const c = characteristics(s, s.objects[id]!);
-    return c.types.includes('Land') && !c.types.includes('Creature');
+    return c.types.includes('Land') && !c.types.includes('Creature') && !aimed.has(id);
   });
   // A free cast (an effect's "without paying its mana cost") has no payment to confirm either.
   const straightOn = (plainPayment && !intent?.choosing) || (!!intent?.free && need?.kind === 'confirm');

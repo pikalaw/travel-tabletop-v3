@@ -67,7 +67,8 @@ export function tapForMana(s: GameState, id: ObjectId, forSpell?: ObjectId): { m
  * then untapped mana sources. For a waterbend cost, also each untapped artifact and creatures not
  * already a mana source, paying generic only (701.67; like convoke, summoning sickness doesn't matter).
  */
-export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boolean; forSpell?: ObjectId } = {}): ManaSource[] {
+export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boolean; forSpell?: ObjectId; targets?: readonly Target[][] } = {}): ManaSource[] {
+  const targeted = new Set<Target>((opts.targets ?? []).flat());
   const out: ManaSource[] = [];
   for (const [prefix, pool] of [['pool', s.players[p].pool], ['combat', s.players[p].combatPool]] as const) {
     for (const c of [...COLORS, 'C'] as const) for (let i = 0; i < pool[c]; i++) out.push({ id: `${prefix}:${c}:${i}`, makes: [c], floating: true });
@@ -80,7 +81,7 @@ export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boole
     if (!t) continue;
     // A source that makes two mana is two units of one tap: "id", then "id#1".
     const creature = isType(s, o, 'Creature');
-    for (let k = 0; k < t.n; k++) out.push({ id: k ? `${o.id}#${k}` : o.id, makes: t.makes, ...(creature ? { creature } : {}) });
+    for (let k = 0; k < t.n; k++) out.push({ id: k ? `${o.id}#${k}` : o.id, makes: t.makes, ...(creature ? { creature } : {}), ...(targeted.has(o.id) ? { targeted: true } : {}) });
     mana.add(o.id);
   }
   // "Tap two untapped Foods you control: Add one mana of any color" (The Cabbage Merchant): each group is one source.
@@ -107,11 +108,13 @@ export function manaSources(s: GameState, p: PlayerId, opts: { waterbend?: boole
 
 /**
  * A cost's mana and waterbend parts as one cost to solve, and the sources that may pay it. The
- * ability's own source is excluded when the cost taps it, and otherwise tapped for waterbend last.
+ * ability's own source is excluded when the cost taps it, and otherwise tapped for waterbend last;
+ * what the spell or ability targets is tapped after the other plain sources.
  */
-export function costToPay(s: GameState, p: PlayerId, mana: ManaSymbol[], waterbend = 0, source?: ObjectId, tapsSource = false, forSpell?: ObjectId) {
+export function costToPay(s: GameState, p: PlayerId, mana: ManaSymbol[], waterbend = 0, opts: { source?: ObjectId; tapsSource?: boolean; forSpell?: ObjectId; targets?: readonly Target[][] } = {}) {
+  const { source, tapsSource = false, forSpell, targets } = opts;
   const cost: ManaSymbol[] = waterbend ? [...mana, { kind: 'generic', amount: waterbend }] : mana;
-  const all = manaSources(s, p, { waterbend: waterbend > 0, ...(forSpell ? { forSpell } : {}) }).filter((m) => !(tapsSource && (m.id === source || m.id === `wb:${source}`)));
+  const all = manaSources(s, p, { waterbend: waterbend > 0, ...(forSpell ? { forSpell } : {}), ...(targets ? { targets } : {}) }).filter((m) => !(tapsSource && (m.id === source || m.id === `wb:${source}`)));
   const own = all.filter((m) => m.id === `wb:${source}`);
   const sources = [...all.filter((m) => m.id !== `wb:${source}`), ...own];
   const plain = solvePayment(cost, sources);
@@ -180,7 +183,7 @@ export function pay(s: GameState, p: PlayerId, sources: string[]): void {
  */
 export function spellPayment(s: GameState, p: PlayerId, id: ObjectId, x = 0, option?: number, targets?: Target[][]) {
   const { mana, waterbend } = spellCost(s, p, id, x, option, targets);
-  return costToPay(s, p, mana, waterbend, undefined, false, id);
+  return costToPay(s, p, mana, waterbend, { forSpell: id, ...(targets ? { targets } : {}) });
 }
 
 /**
@@ -249,7 +252,7 @@ export function paymentPreview(s: GameState, p: PlayerId, c: Choice): { tapped: 
   else if (c.kind === 'activate') {
     const a = s.objects[c.object] ? activatedOf(s, c.object)[c.ability] : undefined;
     if (!a) return null;
-    pay = a.cost.mana || a.cost.waterbend ? costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), c.object, !!a.cost.tap) : { sources: [] };
+    pay = a.cost.mana || a.cost.waterbend ? costToPay(s, p, parseCost(a.cost.mana ?? ''), waterbendOf(a.cost), { source: c.object, tapsSource: !!a.cost.tap, ...(c.targets ? { targets: c.targets } : {}) }) : { sources: [] };
   }
   if (!pay) return null;
   const tapped = new Set<ObjectId>();
