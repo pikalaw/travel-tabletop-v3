@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -81,6 +81,26 @@ describe('the view model', () => {
     const guard = battlefieldRow(after, 'p2').find((p) => p.id === ids.p2[1])!;
     expect(guard.attached.map((a) => [a.id, a.controller])).toEqual([[aura, 'p1']]);
     expect(siblings(after, aura, null)).toEqual([ids.p2[0], aura, ids.p2[1]]);
+  });
+});
+
+describe('tapMark', () => {
+  it("shows a land's pip, dimmed when tapped, and the tap symbol on anything else only when tapped (a choice's chips)", () => {
+    const { s, ids } = board({ p1: ['Komodo Rhino', 'Forest', 'Mountain', 'Forest'] });
+    const tapped = (t: GameState, id: string): GameState => ({ ...t, objects: { ...t.objects, [id]: { ...t.objects[id]!, tapped: true } } });
+    const t = tapped(tapped(s, ids.p1[1]!), ids.p1[0]!);
+    expect(tapMark(t, ids.p1[1]!)).toEqual({ kind: 'pip', color: 'G', tapped: true });
+    expect(tapMark(t, ids.p1[2]!)).toEqual({ kind: 'pip', color: 'R', tapped: false });
+    expect(tapMark(t, ids.p1[0]!)).toEqual({ kind: 'tapped' });
+    expect(tapMark(s, ids.p1[0]!)).toBeNull();
+  });
+
+  it('marks an earthbent land as the creature it is: the tap symbol, not a pip', () => {
+    const { s, ids } = board({ p1: [...lands(4, 'Forest'), 'Mountain'], hand1: ['Toph, the Blind Bandit'] });
+    let t = passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! }));
+    t = settle(act(t, { kind: 'targets', targets: [[ids.p1[3]!]] }));
+    expect(tapMark(t, ids.p1[3]!)?.kind).not.toBe('pip');
+    expect(tapMark(t, ids.p1[0]!)?.kind).toBe('pip');
   });
 });
 

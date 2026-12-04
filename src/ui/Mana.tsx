@@ -66,3 +66,14 @@ export function ManaText({ text }: { text: string }): ComponentChildren {
     return sym ? <Symbol key={i} sym={sym} /> : part;
   })}</>;
 }
+
+/** The tap symbol {T}, drawn in the dots' style: a grey circle with an arrow turning right and down. */
+export function TapSymbol({ label = 'tapped' }: { label?: string }) {
+  return (
+    <svg class="tapsym" viewBox="0 0 16 16" role="img" aria-label={label} data-testid="tapped">
+      <circle cx="8" cy="8" r="8" fill={COLOURS.C} />
+      <path d="M4.6 12V7.6a3.4 3.4 0 0 1 6.8 0" fill="none" stroke="#1b1b1b" stroke-width="1.9" />
+      <path d="M9.2 7.2h4.4L11.4 10.6z" fill="#1b1b1b" />
+    </svg>
+  );
+}

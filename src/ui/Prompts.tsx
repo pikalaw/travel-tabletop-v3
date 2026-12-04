@@ -9,9 +9,9 @@ import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, m
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
-import { formatCost, nameOf, permanentWords, playerName, sourceRow } from './model';
+import { formatCost, nameOf, permanentWords, playerName, sourceRow, tapMark } from './model';
 import { CardList } from './Sheets';
-import { Dot, Generic, ManaText, Symbol } from './Mana';
+import { Dot, Generic, ManaText, Symbol, TapSymbol } from './Mana';
 
 const COLOUR_NAMES: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 
@@ -91,11 +91,17 @@ function ChoiceButtons({ s, chooser, options, picked, onPick, testid, children }
     const theirs = t !== 'p1' && t !== 'p2' && s.objects[t] && s.objects[t]!.controller !== chooser ? ` (${playerName(s, s.objects[t]!.controller)})` : '';
     return `${targetName(s, t)}${theirs}`;
   };
+  // Whether it is tapped: a land's pip, dimmed when tapped, as on the lands strip; anything else the tap symbol.
+  const mark = (t: Target) => {
+    const m = t === 'p1' || t === 'p2' ? null : tapMark(s, t);
+    if (!m) return null;
+    return m.kind === 'pip' ? <span class={`pip ${m.color} ${m.tapped ? 'off' : ''}`} role="img" aria-label={m.tapped ? 'tapped' : 'untapped'} /> : <TapSymbol />;
+  };
   return (
     <div class="chips-row">
       {options.map((t) => (
         <button key={t} class={`btn chipbtn ${picked.includes(t) ? 'on' : ''}`} onClick={() => onPick(t)}
-          data-testid={`${testid}-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>{label(t)}</button>
+          data-testid={`${testid}-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>{mark(t)}{label(t)}</button>
       ))}
       {children}
     </div>

@@ -208,7 +208,9 @@ button { font: inherit; color: inherit; }
 .prompt p { margin: 0; }
 .prompt .opt { text-align: left; white-space: normal; }
 .chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.chipbtn { padding: 5px 9px; font-size: 12px; }
+.chipbtn { padding: 5px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.chipbtn .pip { width: .85em; height: .85em; }
+.tapsym { width: 1.05em; height: 1.05em; flex: none; }
 .stepper { justify-content: flex-start; }
 .stepper span { flex: 1; }
 /* A prompt's cards: the battlefield's tiles in a sideways row with edge counts; what can't be picked is dimmed. */

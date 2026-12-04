@@ -84,6 +84,26 @@ export function linkLines(s: GameState, id: ObjectId): string[] {
 const isCreature = (s: GameState, o: GameObject) => characteristics(s, o).types.includes('Creature');
 const isLand = (s: GameState, o: GameObject) => characteristics(s, o).types.includes('Land');
 
+/** A land's pip: the colour it taps for, or colourless when it makes more than one kind (or none). */
+function landPip(s: GameState, id: ObjectId): Color | 'C' {
+  const makes = tapForMana(s, id)?.makes ?? [];
+  return makes.length === 1 ? makes[0]! : 'C';
+}
+
+/**
+ * How a permanent shows whether it is tapped where a choice names it (PRD, "Dropping on a target
+ * targets it"): a land that isn't a creature by its pip, as on the lands strip, dimmed when tapped;
+ * anything else by the tap symbol, only when tapped.
+ */
+export type TapMark = { kind: 'pip'; color: Color | 'C'; tapped: boolean } | { kind: 'tapped' } | null;
+
+export function tapMark(s: GameState, id: ObjectId): TapMark {
+  const o = s.objects[id];
+  if (!o || !s.zones.battlefield.includes(id)) return null;
+  if (isLand(s, o) && !isCreature(s, o)) return { kind: 'pip', color: landPip(s, id), tapped: o.tapped };
+  return o.tapped ? { kind: 'tapped' } : null;
+}
+
 /** One chip per land name: "Mountain ×3", a pip per land, dimmed when tapped. */
 export interface LandChip { name: string; ids: ObjectId[]; pips: { color: Color | 'C'; tapped: boolean }[] }
 
@@ -95,13 +115,12 @@ export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open
     const o = s.objects[id]!;
     if (o.controller !== p || !isLand(s, o) || isCreature(s, o)) continue;
     const name = characteristics(s, o).name;
-    const makes = tapForMana(s, id)?.makes ?? [];
-    const color = makes.length === 1 ? makes[0]! : 'C';
+    const color = landPip(s, id);
     const chip = chips.get(name) ?? { name, ids: [], pips: [] };
     chip.ids.push(id);
     chip.pips.push({ color, tapped: o.tapped });
     chips.set(name, chip);
-    if (!o.tapped && makes.length) open.push(color);
+    if (!o.tapped && tapForMana(s, id)?.makes.length) open.push(color);
   }
   const floating: (Color | 'C')[] = [];
   for (const pool of [s.players[p].pool, s.players[p].combatPool]) for (const c of [...COLORS, 'C'] as const) for (let i = 0; i < pool[c]; i++) floating.push(c);

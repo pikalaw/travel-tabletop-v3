@@ -174,4 +174,8 @@ test("a trigger's target list names an earthbent land with what it has become", 
   const chips = page.locator('.prompt .chipbtn');
   await expect(chips.filter({ hasText: /^Forest · \d+\/\d+ creature$/ })).toHaveCount(1);
   await expect(chips.filter({ hasText: /^Forest$/ }).first()).toBeVisible();
+  // Whether each is tapped: a plain Forest shows its pip, as on the lands strip; the earthbent one is a creature, with no pip.
+  for (const chip of await chips.filter({ hasText: /^Forest$/ }).all()) await expect(chip.locator('.pip.G')).toHaveCount(1);
+  await expect(chips.filter({ hasText: /creature$/ }).locator('.pip')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/target-chips-tapped.png' });
 });
