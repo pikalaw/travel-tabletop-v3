@@ -249,7 +249,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
       )}
       <footer class="setup-foot">
         <label class="game-name">Game name <span class="dim small">(optional)</span>
-          <input value={title} maxLength={60} placeholder={titleOf({ names })} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} data-testid="game-title" />
+          <input value={title} maxLength={60} placeholder={titleOf({ names: seatNames })} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} data-testid="game-title" />
         </label>
         {busy && <p class="dim" data-testid="setup-busy"><span class="spinner" aria-hidden="true" /> {busy}</p>}
         {problem && <p class="warn" data-testid="setup-problem">{problem}</p>}

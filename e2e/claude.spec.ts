@@ -91,6 +91,7 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   await expect(page.getByTestId('tab-p2')).toContainText('Trash-Talker');
   await page.getByTestId('persona-bumi').click();
   await expect(page.getByTestId('tab-p2')).toContainText('Bumi');
+  await expect(page.getByTestId('game-title')).toHaveAttribute('placeholder', /vs Bumi$/);
   await page.getByTestId('persona-trash-talker').click();
   await page.getByTestId('packets-claude').click();
   await page.getByTestId('start').click();
