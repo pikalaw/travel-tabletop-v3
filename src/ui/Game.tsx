@@ -570,7 +570,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         handShown={replay ? replayHands(session).includes(replay.bottom) : shown} handFolded={!replay && folded}
         marks={replay ? EMPTY : marks} h={replay ? replayHandlers : handlers} {...(speech && !replay ? { speech } : {})}
         {...(replay ? {} : beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
-        {...(landscape ? { side: <><LogPanel s={s} lines={visibleLog(session, s)} since={since} docked chat={chatLines} reminders={reminders} {...(chatBox ? { chatBox } : {})} />{prompt}{footer}</> } : {})} />
+        {...(landscape ? { sideTop: <LogPanel s={s} lines={visibleLog(session, s)} since={since} docked chat={chatLines} reminders={reminders} {...(chatBox ? { chatBox } : {})} />, side: <>{prompt}{footer}</> } : {})} />
       {showEnd && s.result && (
         <div class={`turn-flash end ${s.result.winner ?? 'draw'}`} data-testid="end-flash" aria-live="polite">
           <span>Game over</span><b>{s.result.winner ? `${playerName(s, s.result.winner)} wins` : 'A draw'}</b><i>{s.result.reason}</i>

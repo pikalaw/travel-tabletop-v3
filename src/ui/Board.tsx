@@ -81,7 +81,7 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
           {st.name} <span class="chat-icon" aria-hidden="true">💬</span>{chat.unread && <span class="unread" data-testid="chat-unread" />}
         </button>
       ) : <span class={`name ${p}`}>{st.name}</span>}
-      <span class={`life ${pulse ? `pulse ${pulse.kind}` : ''}`} data-testid={`life-${p}`}>♥ {st.life}{pulse && <span class={`float ${pulse.kind}`}>{pulse.label}</span>}</span>
+      <span class={`life ${pulse ? `pulse ${pulse.kind}` : ''}`} data-testid={`life-${p}`}>♥ {st.life}{pulse && <span class={`float ${pulse.kind}`} data-testid={`life-pulse-${p}`}>{pulse.label}</span>}</span>
       <button class={`handchip ${mine ? 'mine' : ''}`} data-tip={mine ? 'Hide or show your hand.' : h.onTheirHand ? 'Open this hand as it was then.' : 'Cards in hand. Only its owner sees them.'} onClick={(e) => { if (mine) { e.stopPropagation(); h.onHandChip(); } else if (h.onTheirHand) { e.stopPropagation(); h.onTheirHand(p); } }} data-testid={`hand-${p}`}>
         Hand <b>{st.hand}</b>{mine && handHidden ? ' · hidden' : ''}
       </button>
@@ -432,13 +432,16 @@ function BlockLines({ s, marks, root }: { s: GameState; marks: Marks; root: { cu
   return blocker ? <Lines pairs={pairs} root={root} cls={`block-lines ${blocker.controller}`} testid="block-lines" /> : null;
 }
 
-export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, side, speech }: {
+export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handlers, band, sideTop, side, speech }: {
   s: GameState; ahead: Partial<Record<PlayerId, PassAhead>>; bottom: PlayerId; handShown: boolean; handFolded: boolean; marks: Marks; h: BoardHandlers;
   /** Against Claude: its speech bubble and the way into the chat (M6). */
   speech?: Speech;
   /** Replaces the band's contents (ordering triggers). */
   band?: ComponentChildren;
-  /** Landscape: the rest of the side column under the band (the log, the prompt, the footer). */
+  /** Landscape: the top of the side column, above the band (the log and the chat box). */
+  sideTop?: ComponentChildren;
+  /** Landscape: the rest of the side column under the band (the prompt, the footer): the band sits
+   *  just above them, so a playback step's buttons and the stack are near the thumb. */
   side?: ComponentChildren;
 }) {
   const top = other(bottom);
@@ -478,7 +481,7 @@ export function Board({ s, ahead, bottom, handShown, handFolded, marks, h: handl
     return (
       <div class={`board landscape facing-${bottom}`} ref={root}>
         <div class="main" key={bottom}>{opp}{me}{hand}</div>
-        <div class="side">{bandEl}{side}</div>
+        <div class="side">{sideTop}{bandEl}{side}</div>
         <Arrows s={s} from={arrowFrom} root={root} />
         <BlockLines s={s} marks={marks} root={root} />
       </div>

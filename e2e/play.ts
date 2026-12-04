@@ -58,6 +58,13 @@ export async function playRandomly(page: Page, seed: number, steps: number, eage
     if (await vis('beat')) {
       // While playback shows what happened, the prompt asks nothing; a tap on the board shows the next step, and opens nothing.
       if (await vis('playback-prompt')) await expect(page.locator('.prompt button')).toHaveCount(0);
+      // A life change shows inside its stats bar, which clips anything above or below it.
+      for (const p of ['p1', 'p2'] as const) {
+        const tag = page.getByTestId(`life-pulse-${p}`);
+        if (!(await tag.isVisible())) continue;
+        const [t, bar] = await Promise.all([tag.boundingBox(), page.getByTestId(`stats-${p}`).boundingBox()]);
+        if (t && bar) expect(t.y >= bar.y - 1 && t.y + t.height <= bar.y + bar.height + 1, `the life change for ${p} sits inside its stats bar`).toBe(true);
+      }
       // A playback is shared: the footer is neither player's. With two people both hands are blinded and
       // it faces the player whose turn it is; with one (against Claude) nobody else watches, so the
       // person's hand stays shown and the board faces them (principle 2).
