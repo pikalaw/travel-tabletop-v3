@@ -8,7 +8,7 @@ export interface ExileReturns { exileReturns: ObjectRef; now?: boolean }
 export const exileReturns: Handler<ExileReturns> = (e, r) => {
   const targets = r.objs(e.exileReturns).filter((o) => o.zone === 'battlefield');
   if (!targets.length) return;
-  for (const o of targets) r.log(`${r.cardName(o.id)} is exiled until the next end step`);
+  for (const o of targets) r.log(`${r.cardName(o.id)} is exiled${e.now ? '' : ' until the next end step'}`);
   const ids = leaveBattlefield(r.s, targets.map((o) => o.id), 'exile');
   if (!ids.length) return; // tokens cease to exist
   if (e.now) { r.then([{ returnToBattlefield: { ids }, toOwner: true }]); return; }

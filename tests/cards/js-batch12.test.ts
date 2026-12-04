@@ -32,6 +32,11 @@ describe('Jumpstart, batch 12', () => {
     const t = settle(cast(s, ids.hand1[0]!, { targets: [[ids.p1[0]!]] }));
     expect(named(t, 'Capital Guard')).toHaveLength(1);
     expect(t.objects[ids.p1[0]!]).toBeUndefined(); // a new object
+    // It comes back at once, and the log says so: not "until the next end step".
+    const lines = t.events.map((e) => e.text);
+    expect(lines).toContain('Capital Guard is exiled');
+    expect(lines.some((l) => l.includes('until the next end step'))).toBe(false);
+    expect(lines).toContain('Capital Guard returns to the battlefield');
   });
 
   cardTest('Enter the Avatar State', () => {
