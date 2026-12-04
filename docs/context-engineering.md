@@ -230,6 +230,40 @@ out again at every decision and has nothing to remember. A plan whose reason isn
 bluff, a read on the opponent's hand from what they held back) is where a reminder would matter;
 the game records will show whether such moments come up.
 
+## Lessons (2026-12-03)
+
+What the prompt changes from v4 to v9 taught, each tied to the evidence above. The working story
+going in was signal to noise: before v5 one prompt held the pick and the play, the persona was a few
+sentences, and the board was repeated in every message, so the instruction that mattered lost out
+for attention. Half of that held up.
+
+- **Saying exactly what you want is what changed behaviour.** Rewriting the persona texts as
+  concrete rules for attacks, blocks, spells and talk separated the personas clearly, under v5
+  already (experiment 1: bold choices 15, 15, 11 and 9 of 21, where they had barely differed). A
+  missing sentence works the same way: in one game under v8, Azula repeated one line fourteen times
+  until v9 said not to (one game, so anecdotal).
+- **Where the instruction sits didn't matter.** The persona first (v5), at the end in tags (v6), or
+  only a pointer (v7) agreed within a try or two (experiment 2). If the persona had been losing out
+  for attention, moving it next to the question should have helped; it didn't.
+- **Cutting the noise paid in cost and speed, with at most a small effect on play.** Log only cut
+  the input by about three quarters and the cost by 40% (experiment 3c); it nudged the Trash-Talker
+  toward its persona and left the Teacher as it was. A long history made a borderline persona more
+  careful (experiment 2), but those histories were full of recorded replies that held back, so
+  fading and copying its own past play can't be told apart.
+- **Untested parts of the story stay untested.** Splitting the pick from the play shipped with the
+  persona rewrite in v5 and was never measured on its own. Tools were not cut (two, then three with
+  `remind` in v8): what went was the replayed conversation that carried them. The card reference,
+  most of the system text, stayed in every version.
+- **Measure before believing a story.** Two confident explanations were noise: that plans in
+  Claude's own summaries steer its play (experiment 3b), and that the persona's placement matters.
+  Claude's own variation is large (two full-history tries agree on 71 to 86% of answers), so a
+  change needs several tries, and more than one game, before it counts.
+- **Check the plumbing before the prompt.** Several things that read as Claude's judgement were
+  bugs: the 1,024-token limit cut Claude off before it answered, so it skipped blocks (fixed by
+  raising it to 16,000); a rules bug left Tiger-Dillo unable to attack or block, and Claude's
+  blocking counts were made on that wrong board; a retried decision doubled Claude's chat line. A
+  game record with Claude's reasoning beside each decision is what found them.
+
 ## Open questions and next steps
 
 - **Real games under the new texts** are the clean test of fading: no recorded replies from
