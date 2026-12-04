@@ -8,6 +8,8 @@
 import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
+import { packetName, type PickNote } from './packets';
+import type { DeckNames } from './prompt';
 import { persona as personaById } from './personas';
 import { decide, hear, markBefore, newSeat, note, reply, type Brain, type Seat } from './seat';
 
@@ -43,6 +45,8 @@ export function driver(o: {
   storage?: Pick<Storage, 'getItem'>;
   /** Seats saved with the game, to go on with (D19). */
   seats?: Driver['seats'];
+  /** Each player's packets, and who picked Claude's: named in the system text (prompt v11). */
+  decks?: { packets: Record<PlayerId, string[]>; pick?: PickNote | undefined };
   sleep?: (ms: number) => Promise<void>; now?: () => number; random?: () => number;
 }): Driver {
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -50,7 +54,10 @@ export function driver(o: {
   const random = o.random ?? Math.random;
   const seats: Driver['seats'] = o.seats ?? {};
   let queue: Promise<unknown> = Promise.resolve();
-  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage)));
+  const namesOf = (p: PlayerId): DeckNames | undefined => (o.decks
+    ? { mine: o.decks.packets[p].map(packetName), theirs: o.decks.packets[p === 'p1' ? 'p2' : 'p1'].map(packetName), pick: o.decks.pick }
+    : undefined);
+  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage), undefined, namesOf(p)));
   const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run);
     queue = next.catch(() => undefined);

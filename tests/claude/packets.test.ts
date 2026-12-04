@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import * as v9 from '../../src/host/claude/prompts/v9';
 import * as v10 from '../../src/host/claude/prompts/v10';
+import * as v11 from '../../src/host/claude/prompts/v11';
 import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/claude/packets';
 import type { Brain as Seen } from '../../src/host/claude/seat';
 import { persona, PERSONAS } from '../../src/host/claude/personas';
@@ -34,6 +35,23 @@ describe("Claude's packets", () => {
   it('takes three different packets and play or draw', async () => {
     const pick = await pickPackets(persona('teacher'), replying({ reasoning: 'Fliers.', options: [1, 2, 3], option: 2 }), 1);
     expect(pick).toMatchObject({ packets: PICKABLE.slice(0, 3).map((p) => p.id), play: false, how: 'asked', calls: 1 });
+  });
+
+  it('keeps a note to its play when the pick sets one with the remind tool (v11), and none otherwise', async () => {
+    const noting: Brain = async () => ({
+      content: [
+        { type: 'tool_use', id: 'toolu_1', name: 'choose', input: { reasoning: 'Reach against his fliers.', options: [1, 2, 3], option: 1 } },
+        { type: 'tool_use', id: 'toolu_2', name: 'remind', input: { text: `  He rarely blocks early: race him. ${'x'.repeat(300)}` } },
+      ],
+      usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1,
+    });
+    const pick = await pickPackets(persona('toph'), noting, 1, [], v11.PICK);
+    expect(pick.note?.startsWith('He rarely blocks early: race him.')).toBe(true);
+    expect(pick.note).toHaveLength(200);
+    expect((await pickPackets(persona('toph'), replying({ reasoning: 'Earth.', options: [1, 2, 3] }), 1)).note).toBeUndefined();
+    // Only v11's history asks for it, and only for what matters in play.
+    expect(v11.PICK.history).toContain('remind tool');
+    expect(v10.PICK.history).not.toContain('remind tool');
   });
 
   it('retries a bad pick once, then picks at random, the same for a seed', async () => {

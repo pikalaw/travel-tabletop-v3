@@ -16,12 +16,13 @@
  * answer.
  */
 import type { GameSetup, Printed } from '../../engine/types';
+import type { PickNote } from './packets';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import * as v10 from './prompts/v10';
+import * as v11 from './prompts/v11';
 
 /** The prompt version Claude's seat plays from. */
-export const PROMPT = v10;
+export const PROMPT = v11;
 import { costText } from './view';
 
 /** A cache breakpoint. */
@@ -116,11 +117,15 @@ export function cardReference(setup: GameSetup): string {
   return [...byName.keys()].sort().map((n) => cardLine(byName.get(n)!)).join('\n');
 }
 
+/** The packets of each deck by name, and how Claude's were picked, for the system text (from prompt v11). */
+export interface DeckNames { mine: string[]; theirs: string[]; pick?: PickNote | undefined }
+
 /** The system text: fixed for the game, so it's cached once and read on every call. */
-export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt: Prompt = PROMPT): Block[] {
+export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt: Prompt = PROMPT, decks?: DeckNames): Block[] {
   const opp = me === 'p1' ? 'p2' : 'p1';
   const who = `Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`;
-  const game = [prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION, `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`];
+  const named = prompt.DECKS && decks ? [prompt.DECKS(decks)] : [];
+  const game = [prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION, ...named, `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`];
   const text = (prompt.PERSONA ? [...game, prompt.PERSONA.system(persona.play, who)] : [`${persona.play} ${who}`, ...game]).join('\n\n');
   return [{ type: 'text', text, cache_control: GAME_CACHE }];
 }

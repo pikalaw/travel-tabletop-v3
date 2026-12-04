@@ -16,7 +16,7 @@ import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import { GAME_CACHE, noAnswer, PROMPT, request, system, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
+import { GAME_CACHE, noAnswer, PROMPT, request, system, withReply, withTurn, type Block, type Conversation, type DeckNames, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
 import { logLines, seatView } from './view';
 
@@ -132,9 +132,9 @@ export function rewind(seat: Seat, s: GameState): boolean {
   return true;
 }
 
-export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT): Seat {
+export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT, decks?: DeckNames): Seat {
   const personaLine = prompt.PERSONA?.reminder(persona.short);
-  return { me, persona, system: system(s.setup, me, persona, prompt), records: [], chat: [], inbox: [], chatCost: 0, cuts: [], ...(personaLine ? { personaLine } : {}) };
+  return { me, persona, system: system(s.setup, me, persona, prompt, decks), records: [], chat: [], inbox: [], chatCost: 0, cuts: [], ...(personaLine ? { personaLine } : {}) };
 }
 
 /** The person's line to Claude: in the chat at once, and owed a reply. */

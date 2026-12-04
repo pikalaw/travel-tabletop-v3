@@ -55,7 +55,10 @@ export interface PastGame {
   turn: number;
 }
 
-const packetName = (id: string) => (pool.packets.find((p) => p.id === id)?.name ?? id).replace(/^Avatar (BB|JS): /, '');
+/** The most a pick's note to Claude's play may hold: a reminder's length. */
+const NOTE_MAX = 200;
+
+export const packetName = (id: string) => (pool.packets.find((p) => p.id === id)?.name ?? id).replace(/^Avatar (BB|JS): /, '');
 
 /** One past game in a line: date, persona, both players' packets, Claude's reason, the result. */
 export function historyLine(g: PastGame): string {
@@ -99,6 +102,8 @@ export interface PacketPick {
   how: 'asked' | 'retried' | 'fallback';
   reasoning?: string;
   say?: string;
+  /** A note to itself for the game, set with the remind tool when its past games show something that matters in play (prompt v11). */
+  note?: string;
   refusals?: string[];
   calls: number;
   ms: number;
@@ -141,6 +146,9 @@ export async function pickPackets(persona: Persona, brain: Brain, seed: number, 
     const input = (call?.input ?? {}) as { options?: number[]; option?: number; reasoning?: string; say?: string };
     if (input.reasoning) pick.reasoning = input.reasoning;
     if (input.say) pick.say = input.say;
+    const note = reply.content.find((b) => b.type === 'tool_use' && b.name === 'remind') as Extract<Block, { type: 'tool_use' }> | undefined;
+    const noteText = String((note?.input as { text?: unknown } | undefined)?.text ?? '').trim().slice(0, NOTE_MAX);
+    if (noteText) pick.note = noteText;
     const why = call ? check(input) : noAnswer(reply.stopReason);
     if (!why) return { ...pick, packets: input.options!.map((n) => PICKABLE[n - 1]!.id), play: input.option !== 2, how: attempt ? 'retried' : 'asked' };
     (pick.refusals ??= []).push(why);

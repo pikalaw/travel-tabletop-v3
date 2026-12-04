@@ -281,6 +281,17 @@ small sample; the colour errors are the solid finding, the rest are leanings.
 
 **Adopted** (Dec 4, release 3.12.0): Claude picks with v10.
 
+## Prompt v11: the decks named, and the pick's note (not measured)
+
+In a game under v10, Lawrence asked Toph which packets she had picked and got a deflection. The
+system text held every card of both decks, but not which packets they came from, so Claude couldn't
+have said. v11 adds one line: each player's packets by name, how Claude's were picked and why (its
+pick's reasoning), and, when the pick left one, a note to itself for the game. The pick may leave
+the note with the `remind` tool, only when its past games show something about the opponent that
+matters in play; most picks should leave none, and a note it doesn't need is noise in every
+decision's context. Play is otherwise v10's. Not measured: whether the pick writes notes, and
+whether they help, is for game records to show.
+
 ## Lessons (2026-12-03)
 
 What the prompt changes from v4 to v9 taught, each tied to the evidence above. The working story

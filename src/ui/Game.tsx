@@ -210,7 +210,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     if (claudeDriver.current) return claudeDriver.current;
     const brain = deviceBrain(localStorage);
     if (!brain) return null;
-    return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
+    return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, decks: { packets: spec.packets, pick: spec.pick }, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
   }
 
   // ----- the chat with Claude (M6): a bubble over its battlefield for each line it says, until tapped

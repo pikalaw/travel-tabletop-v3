@@ -110,5 +110,19 @@ describe('where the persona goes', () => {
     expect(newSeat(s, 'p2', teacher, PROMPTS.v6!).personaLine).toBe(`As your <persona> says: ${teacher.short}`);
     expect(newSeat(s, 'p2', teacher, PROMPTS.v5!).personaLine).toBeUndefined();
   });
+
+  it('names the decks from v11: each player\'s packets, and how Claude\'s were picked', () => {
+    const text = (prompt: string, decks?: Parameters<typeof system>[4]) => (system(s.setup, 'p2', persona('toph'), PROMPTS[prompt]!, decks)[0] as { text: string }).text;
+    const decks = { mine: ['Toph', 'Earthbending (2)', 'Earth Rumble (1)'], theirs: ['Gliding (1)', 'Gliding (2)', 'Aang'] };
+    const picked = text('v11', { ...decks, pick: { by: 'claude', reasoning: 'Earth packets, solid green mana.' } as never });
+    expect(picked).toContain('The decks: yours is three packets of 20 cards, Toph, Earthbending (2) and Earth Rumble (1). You picked them before the game, for this reason: "Earth packets, solid green mana". Your opponent\'s is Gliding (1), Gliding (2) and Aang.');
+    expect(text('v11', { ...decks, pick: { by: 'random' } })).toContain('Earth Rumble (1). They were picked at random. Your opponent');
+    expect(text('v11', { ...decks, pick: { by: 'person' } })).toContain('Your opponent picked them for you.');
+    expect(text('v11', decks)).toContain('Earth Rumble (1). Your opponent\'s is');
+    expect(text('v11', { ...decks, pick: { by: 'claude', reasoning: 'Reach.', note: 'He rarely blocks early: race him.' } as never }))
+      .toContain('Your opponent\'s is Gliding (1), Gliding (2) and Aang. Your note to yourself from the pick: "He rarely blocks early: race him."');
+    expect(text('v10', decks)).not.toContain('The decks:'); // a version a run has used stays as it was
+    expect(text('v11')).not.toContain('The decks:'); // a run with no packets (a test position)
+  });
 });
 
