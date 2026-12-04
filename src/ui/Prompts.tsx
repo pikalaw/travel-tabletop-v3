@@ -71,7 +71,11 @@ export function asking(s: GameState): string {
 
 const payWords = (d: Extract<Decision, { kind: 'payOrElse' }>) => [d.cost, d.waterbend ? `waterbend {${d.waterbend}}` : ''].filter(Boolean).join(' and ');
 
-const targetName = (s: GameState, t: Target) => (t === 'p1' || t === 'p2' ? playerName(s, t) : nameOf(s, t));
+/**
+ * A choice in a prompt in words: a player by name, a permanent with what it has become beyond its card
+ * ("Mountain · 2/2 creature", so an earthbent land stands apart from the plain ones), any other card by name.
+ */
+const targetName = (s: GameState, t: Target) => (t === 'p1' || t === 'p2' ? playerName(s, t) : s.objects[t]?.zone === 'battlefield' ? permanentWords(s, t) : nameOf(s, t));
 
 /** The engine's question. */
 export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a: Answering; send: (c: Choice) => void }) {
@@ -213,7 +217,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
           <p><ManaText text={d.text} /> ({given}/{d.total})</p>
           {d.options.map((id) => (
             <div key={id} class="row stepper">
-              <span>{nameOf(s, id)}</span>
+              <span>{targetName(s, id)}</span>
               <button class="btn" onClick={() => a.setSplit((v) => ({ ...v, [id]: Math.max(0, (v[id] ?? 0) - 1) }))}>−</button>
               <b>{a.split[id] ?? 0}</b>
               <button class="btn" disabled={given >= d.total} onClick={() => a.setSplit((v) => ({ ...v, [id]: (v[id] ?? 0) + 1 }))} data-testid={`more-${nameOf(s, id)}`}>+</button>
@@ -282,7 +286,7 @@ export function IntentPrompt(c: Casting) {
     case 'sacrifice': case 'discard': return (
       <div class="prompt">
         <p><b>{name}</b>: choose {need.count > 1 ? `${need.count} ` : ''}to {need.kind}{need.count > 1 ? ` (${picking.length}/${need.count})` : ''}</p>
-        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`${need.kind}-${nameOf(s, id)}`}>{nameOf(s, id)}</button>)}</div>
+        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`${need.kind}-${nameOf(s, id)}`}>{targetName(s, id)}</button>)}</div>
         <div class="row">{cancel}</div>
       </div>
     );
@@ -299,7 +303,7 @@ export function IntentPrompt(c: Casting) {
         <div class="chips-row">
           {need.legal.map((t) => (
             <button key={t} class={`btn chipbtn ${picking.includes(t) ? 'on' : ''}`} onClick={() => c.pickTarget(t)} data-testid={`target-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>
-              {t === 'p1' || t === 'p2' ? playerName(s, t) : `${s.objects[t]!.zone === 'battlefield' ? permanentWords(s, t) : nameOf(s, t)}${s.objects[t]!.controller !== c.actor ? ` (${playerName(s, s.objects[t]!.controller)})` : ''}`}
+              {t === 'p1' || t === 'p2' ? playerName(s, t) : `${targetName(s, t)}${s.objects[t]!.controller !== c.actor ? ` (${playerName(s, s.objects[t]!.controller)})` : ''}`}
             </button>
           ))}
         </div>
@@ -309,7 +313,7 @@ export function IntentPrompt(c: Casting) {
     case 'tap': return (
       <div class="prompt">
         <p><b>{name}</b>: {need.power !== undefined ? `crew ${need.power}: tap creatures with total power ${need.power} or more` : 'tap an untapped creature you control'}</p>
-        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`tap-${nameOf(s, id)}`}>{nameOf(s, id)}</button>)}</div>
+        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`tap-${nameOf(s, id)}`}>{targetName(s, id)}</button>)}</div>
         <div class="row">{cancel}</div>
       </div>
     );

@@ -159,3 +159,19 @@ test('"Sacrifice a land": the earthbent Forest is its own tile, never heaped wit
   await expect(forests.filter({ hasNot: page.getByTestId('heap-count') }).locator('.pt')).toHaveText('4/4');
   await page.screenshot({ path: 'test-results/sacrifice-a-land.png' });
 });
+
+test("a trigger's target list names an earthbent land with what it has become", async ({ page }) => {
+  // Lawrence's game of Dec 3 (turn 49), turn 14: his trigger earthbends, with a Forest already earthbent.
+  const game = JSON.parse(readFileSync(new URL('./earthbent-trigger-game.json', import.meta.url), 'utf8')) as object;
+  await page.goto('./');
+  await page.evaluate((g) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem('tt3.game.earthbent', JSON.stringify({ build: 'test', ...g }));
+  }, game);
+  await page.goto('./#game=earthbent');
+  if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').click();
+  const chips = page.locator('.prompt .chipbtn');
+  await expect(chips.filter({ hasText: /^Forest · \d+\/\d+ creature$/ })).toHaveCount(1);
+  await expect(chips.filter({ hasText: /^Forest$/ }).first()).toBeVisible();
+});
