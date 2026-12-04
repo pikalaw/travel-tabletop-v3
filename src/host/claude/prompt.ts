@@ -18,10 +18,10 @@
 import type { GameSetup, Printed } from '../../engine/types';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import * as v9 from './prompts/v9';
+import * as v10 from './prompts/v10';
 
 /** The prompt version Claude's seat plays from. */
-export const PROMPT = v9;
+export const PROMPT = v10;
 import { costText } from './view';
 
 /** A cache breakpoint. */

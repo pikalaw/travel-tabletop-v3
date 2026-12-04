@@ -1,5 +1,6 @@
 /** Claude's packet pick and play or draw (v3.5 M2 task 7, scratchpad D28 and D30). */
 import { describe, expect, it } from 'vitest';
+import * as v9 from '../../src/host/claude/prompts/v9';
 import * as v10 from '../../src/host/claude/prompts/v10';
 import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/claude/packets';
 import type { Brain as Seen } from '../../src/host/claude/seat';
@@ -20,7 +21,7 @@ describe("Claude's packets", () => {
       expect(line.length, p.id).toBeLessThan(320);
       expect(line).toMatch(/\[[WUBRG]+\]: \d+ creatures, \d+ other spells, \d+ lands; average mana value/);
     }
-    expect(pickQuestion().length / 4).toBeLessThan(4500); // D28: about 4k tokens for all of them
+    expect(pickQuestion([], v9.PICK).length / 4).toBeLessThan(4500); // D28: about 4k tokens for all of them (to v9)
   });
 
   it('v10 shows each packet as the packet guide does: its colours from its lands, its counts and its description', () => {

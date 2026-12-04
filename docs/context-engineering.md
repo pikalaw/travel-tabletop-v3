@@ -279,6 +279,8 @@ strongest deck is still three white packets with the same key cards (three Aangs
 Path to Redemptions), and a persona that plays to win finds it either way. Three picks per cell is a
 small sample; the colour errors are the solid finding, the rest are leanings.
 
+**Adopted** (Dec 4, release 3.12.0): Claude picks with v10.
+
 ## Lessons (2026-12-03)
 
 What the prompt changes from v4 to v9 taught, each tied to the evidence above. The working story
