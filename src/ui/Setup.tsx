@@ -100,6 +100,8 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
       </div>
       {hardToTell(colors.p1, colors.p2) && <p class="color-note" data-testid="color-note">Red and green look alike to some colour-blind players.</p>}
       <p class="deck-line">Deck: {picked.length} of 3 packets · {picked.length * 20} cards <Pips colors={COLOR_ORDER.filter((c) => deckColors.includes(c))} /></p>
+      {/* The packet guide (PRD, "Choosing packets"): a page the app ships and keeps offline, built by scripts/packet-guide.ts. */}
+      <p class="guide-link"><a href="./packets.html" target="_blank" rel="noopener" data-testid="packet-guide">Which packets? Read the guide ›</a></p>
       {groups.map(([title, packets]) => (
         <div key={title}>
           <h3>{title}</h3>

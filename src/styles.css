@@ -518,3 +518,7 @@ button { font: inherit; color: inherit; }
 .prompt.replay .replay-lines { margin: 2px 0 6px; padding-left: 18px; font-size: 0.9em; max-height: 4.5em; overflow-y: auto; }
 .prompt.replay .row { display: flex; gap: 8px; justify-content: center; }
 .prompt.replay .row .btn { min-width: 48px; }
+
+/* Setup: the link to the packet guide (public/packets.html). */
+.guide-link { margin: 4px 0 8px; }
+.guide-link a { color: var(--gold); text-decoration: none; }
