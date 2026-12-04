@@ -8,6 +8,7 @@
  * packets, the result, Claude's reason for its pick), so the persona can vary or counter its picks.
  */
 import { packetPlayable } from '../../cards/coverage';
+import { guideRows } from '../../cards/guide-pages';
 import { pool } from '../../cards/pool';
 import type { Packet } from '../../cards/types';
 import { seedRng, nextInt } from '../../engine/engine';
@@ -65,18 +66,30 @@ export function historyLine(g: PastGame): string {
   return `${new Date(g.at).toISOString().slice(0, 10)}, as ${g.persona}: ${g.names[person]} played ${g.packets[person].map(packetName).join(', ')}; you played ${g.packets[g.claude].map(packetName).join(', ')}${whose}${why}; ${result} on turn ${g.turn}.`;
 }
 
+/**
+ * A prompt version's pick texts. `described` (from v10): each packet is shown as the packet guide
+ * shows it, with its written description, rather than as a counted profile.
+ */
+export interface PickTexts { system: string; history: string; question: string; described?: boolean }
+
+/** One packet as the packet guide describes it (src/cards/guide.ts), in a line. */
+export function packetDescription(p: Packet): string {
+  const r = guideRows(pool).find((x) => x.id === p.id)!;
+  return `${r.name} [${r.colors}]: ${r.creatures} creatures (${r.flyers} flying, ${r.reach} reach), ${r.removal} removal, ${r.tempo} tempo, average mana value ${r.curve}. ${r.theme}: ${r.text}`;
+}
+
 /** The question, in words: the recent games, if any, then every pickable packet, numbered. */
-export function pickQuestion(history: PastGame[] = []): string {
+export function pickQuestion(history: PastGame[] = [], texts: PickTexts = PROMPT.PICK): string {
   const recent = [...history].sort((a, b) => b.at - a.at).slice(0, HISTORY_GAMES);
   return [
-    ...(recent.length ? [PROMPT.PICK.history, ...recent.map((g) => `- ${historyLine(g)}`), ''] : []),
-    PROMPT.PICK.question,
-    ...PICKABLE.map((p, i) => `  ${i + 1}. ${packetProfile(p)}`),
+    ...(recent.length ? [texts.history, ...recent.map((g) => `- ${historyLine(g)}`), ''] : []),
+    texts.question,
+    ...PICKABLE.map((p, i) => `  ${i + 1}. ${texts.described ? packetDescription(p) : packetProfile(p)}`),
   ].join('\n');
 }
 
-function system(persona: Persona): Block[] {
-  return [{ type: 'text', text: `${persona.pick}\n\n${PROMPT.PICK.system}`, cache_control: { type: 'ephemeral' } }];
+function system(persona: Persona, texts: PickTexts): Block[] {
+  return [{ type: 'text', text: `${persona.pick}\n\n${texts.system}`, cache_control: { type: 'ephemeral' } }];
 }
 
 export interface PacketPick {
@@ -116,9 +129,9 @@ export function randomPick(seed: number): string[] {
 }
 
 /** Claude's packets and its play-or-draw choice, from one call (or two, after a refusal). */
-export async function pickPackets(persona: Persona, brain: Brain, seed: number, history: PastGame[] = []): Promise<PacketPick> {
-  const sys = system(persona);
-  let conversation = withTurn({ messages: [] }, pickQuestion(history));
+export async function pickPackets(persona: Persona, brain: Brain, seed: number, history: PastGame[] = [], texts: PickTexts = PROMPT.PICK): Promise<PacketPick> {
+  const sys = system(persona, texts);
+  let conversation = withTurn({ messages: [] }, pickQuestion(history, texts));
   const pick: PacketPick = { packets: randomPick(seed), play: true, how: 'fallback', calls: 0, ms: 0, cost: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await brain(request(persona.model, sys, conversation));

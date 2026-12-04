@@ -1,5 +1,6 @@
 /** Claude's packet pick and play or draw (v3.5 M2 task 7, scratchpad D28 and D30). */
 import { describe, expect, it } from 'vitest';
+import * as v10 from '../../src/host/claude/prompts/v10';
 import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/claude/packets';
 import type { Brain as Seen } from '../../src/host/claude/seat';
 import { persona, PERSONAS } from '../../src/host/claude/personas';
@@ -20,6 +21,13 @@ describe("Claude's packets", () => {
       expect(line).toMatch(/\[[WUBRG]+\]: \d+ creatures, \d+ other spells, \d+ lands; average mana value/);
     }
     expect(pickQuestion().length / 4).toBeLessThan(4500); // D28: about 4k tokens for all of them
+  });
+
+  it('v10 shows each packet as the packet guide does: its colours from its lands, its counts and its description', () => {
+    const q = pickQuestion([], v10.PICK);
+    expect(q).toContain('Gliding (1) [W]: 8 creatures (5 flying, 0 reach), 1 removal, 3 tempo');
+    expect(q).toContain('Siege Engines [B]:'); // v9's profile showed it as [WB], from a hybrid card
+    expect(q.length / 4).toBeLessThan(8000);
   });
 
   it('takes three different packets and play or draw', async () => {

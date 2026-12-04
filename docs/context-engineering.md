@@ -30,6 +30,7 @@ answer with Claude's reasoning).
 | `scripts/measure-claude.ts --styles --personas a,b --prompts v5,v6 --repeats 3` | The style positions with no single right answer (`STYLES`): how often each persona takes the bold choice, and how often it speaks. |
 | `scripts/persona-history.ts --points <game.json>:<record>,… --personas a,b --prompts v5,v6,v7 --repeats 2` | Attack decisions from recorded games, asked again with the whole conversation before them (long) and with only their own message (short). |
 | `scripts/compaction-check.ts --game <game.json> --from 10 --repeats 2` | Every decision from a turn on, asked with the full history, with turns before it summarised from the log, and with a summary Claude writes; compares the answers. |
+| `scripts/pick-experiment.ts --personas a,b --prompts v9,v10 --repeats 3` | The packet pick, each persona under each prompt with the same history (`docs/claude-runs/pick-history-2026-12-04.json`), scored from the packet guide's counts: taste, colours, flyers and reach, removal, tempo. |
 
 All take `--budget` (dollars, default 5 to 15) and stop at it; the key comes from `.claude-key`.
 Recorded games are the files "Download game record" saves; they aren't kept in the repo.
@@ -229,6 +230,54 @@ thing: "Blaze would kill my own Rhino". When the reason for a plan is on the boa
 out again at every decision and has nothing to remember. A plan whose reason isn't on the board (a
 bluff, a read on the opponent's hand from what they held back) is where a reminder would matter;
 the game records will show whether such moments come up.
+
+## Experiment 4: the packet pick with the packet guide's descriptions (prompt v10)
+
+**Question.** Claude picks its packets from a one-line profile per packet counted from keywords
+(v9). The packet guide (`docs/packets.md`) has counts of what matters (flyers, reach, removal,
+tempo) and a written description of each packet. Does showing those instead (v10, which changes only
+the pick) change what Claude picks, and does it follow its persona's taste better?
+
+**Setup.** Eight personas (the Quiet Expert, the Teacher, Azula, Toph, Zuko, Bumi, Wan Shi Tong,
+Aang), three picks each under v9 and v10, all with the same history: Lawrence's three most recent
+games (two losses to the Quiet Expert's Gliding (1) + Gliding (2) deck, one win over Katara). 48 calls,
+$0.66; picks in `docs/claude-runs/2026-12-04T15-09-37-picks-v9-v10.jsonl`.
+
+**Results.**
+
+| Persona | v9 picks (×3 unless noted) | v10 picks |
+|---|---|---|
+| Quiet Expert | Gliding (1), Gliding (2), Aang | Gliding (1), Gliding (2), Insurgent (1) (×3) |
+| Teacher | Aang Tutorial, Aang, Gliding (2) | three different white decks, with Insurgent (1) in each |
+| Azula | Azula, Relentless (1), Siege Engines | Ozai, Siege Engines and Azula or Relentless (1) |
+| Toph | Toph, Earth Kingdom (2), Earthbending (1 or 2) | Toph, Earth Rumble (1 or 2), Earthbending |
+| Zuko | Zuko Tutorial, Firebending (1), Firebending (2) | Zuko Tutorial, Firebending (1), Rebelling (1) |
+| Bumi | Big Creatures, Cabbages, At the Zoo | Bumi, Cabbages, At the Zoo |
+| Wan Shi Tong | Librarian, Spirit, Underwater | Librarian, Spirit, and Underwater, Wise (1) or Wise (2) |
+| Aang | Gliding (1), Gliding (2), Aang Tutorial | the same twice; once Airbending for Gliding (2) |
+
+- **Taste:** no change. Every persona that names packets picked three of them under both prompts.
+- **Accuracy:** the clearest difference. v9's profile takes a packet's colours from its cards, so a
+  hybrid card adds a colour it doesn't have, and Claude repeated it in four of eight personas'
+  reasons: "Siege Engines (WB)", Toph's "All W/G", Bumi's "green-red stompers", Wan Shi Tong's "a
+  light red touch from the Librarian packet". Every packet is one colour (Shrines aside). Under v10
+  every reason had the colours right.
+- **Answers:** v10 picks leaned toward removal, a little: the deck's removal count rose for the
+  Expert (4 to 5), the Teacher (6 to 7 or 8), Azula (7 to 8) and Toph (3 to 4 or 5), and their
+  reasons name answers ("extra removal to handle reach creatures", "fight removal").
+- **Variety:** v10 varied more where the persona asks for it: the Teacher picked three different
+  decks to v9's one, Wan Shi Tong two.
+- **Every pick was one colour**, under both prompts: three packets of a colour is what Claude
+  reaches for, whatever the persona.
+- **The Expert's Gliding pick didn't change.** With the descriptions it kept both Gliding packets
+  and swapped Aang for Insurgent (1), for more flyers and removal: the descriptions made its pick
+  stronger, not different.
+
+**Reading.** v10 is an accuracy fix more than a taste fix: the descriptions correct what the counted
+profile got wrong, and nudge picks toward answers. They don't change the balance question: the
+strongest deck is still three white packets with the same key cards (three Aangs, three Appas, three
+Path to Redemptions), and a persona that plays to win finds it either way. Three picks per cell is a
+small sample; the colour errors are the solid finding, the rest are leanings.
 
 ## Lessons (2026-12-03)
 

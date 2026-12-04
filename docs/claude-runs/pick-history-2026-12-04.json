@@ -1,0 +1,98 @@
+[
+ {
+  "at": 1796339321386,
+  "claude": "p2",
+  "persona": "Katara",
+  "names": {
+   "p1": "Lawrence",
+   "p2": "Claude"
+  },
+  "packets": {
+   "p1": [
+    "js-kyoshi",
+    "js-earthbending-2",
+    "js-powerful-1"
+   ],
+   "p2": [
+    "bb-waterbending",
+    "js-adaptive",
+    "js-katara"
+   ]
+  },
+  "pick": {
+   "by": "claude",
+   "play": true,
+   "how": "asked",
+   "reasoning": "Katara loves water: Waterbending, Adaptive and Katara packets, all W/U for smooth mana with flyers and waterbend. Play first."
+  },
+  "result": {
+   "winner": "p1",
+   "reason": "Claude resigns"
+  },
+  "turn": 16
+ },
+ {
+  "at": 1796392557987,
+  "claude": "p2",
+  "persona": "The Quiet Expert",
+  "names": {
+   "p1": "Lawrence",
+   "p2": "The Quiet Expert"
+  },
+  "packets": {
+   "p1": [
+    "js-kyoshi",
+    "js-earthbending-2",
+    "js-powerful-1"
+   ],
+   "p2": [
+    "js-gliding-1",
+    "js-gliding-2",
+    "js-aang"
+   ]
+  },
+  "pick": {
+   "by": "claude",
+   "play": true,
+   "how": "asked",
+   "reasoning": "Mono-white fliers: Gliding (1), Gliding (2), Aang. Perfect mana, evasion against opponent's ground-based green decks. Play first."
+  },
+  "result": {
+   "winner": "p2",
+   "reason": "Lawrence is at -6 life"
+  },
+  "turn": 18
+ },
+ {
+  "at": 1796396348774,
+  "claude": "p2",
+  "persona": "The Quiet Expert",
+  "names": {
+   "p1": "Lawrence",
+   "p2": "The Quiet Expert"
+  },
+  "packets": {
+   "p1": [
+    "js-iroh",
+    "js-insurgent-1",
+    "js-at-the-zoo"
+   ],
+   "p2": [
+    "js-gliding-1",
+    "js-gliding-2",
+    "js-airbending"
+   ]
+  },
+  "pick": {
+   "by": "claude",
+   "play": true,
+   "how": "asked",
+   "reasoning": "Mono-white fliers again (Gliding 1, Gliding 2, Airbending): perfect mana, evasion against the opponent's ground-based decks. I swapped Aang for Airbending to vary slightly. Play first."
+  },
+  "result": {
+   "winner": "p2",
+   "reason": "Lawrence is at 0 life"
+  },
+  "turn": 17
+ }
+]

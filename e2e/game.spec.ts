@@ -150,8 +150,8 @@ test('a new turn announces itself, and the log opens each turn with a banner', a
     else if (await page.getByTestId('attack').isVisible()) await page.getByTestId('attack').click();
     else await page.getByTestId('pass').click();
   }
-  await expect(page.getByTestId('turn-flash')).toContainText('Turn 2');
-  await expect(page.getByTestId('turn-flash')).toContainText('Claire');
+  // One check of both words: the banner fades by itself, so two checks could fall either side of it.
+  await expect(page.getByTestId('turn-flash')).toContainText(/Turn 2[\s\S]*Claire/);
   await expect(page.getByTestId('turn-flash')).toHaveCount(0, { timeout: 4000 }); // it fades by itself
   await page.getByTestId('menu').click();
   await page.getByTestId('log-button').click();
