@@ -87,6 +87,11 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   await expect(page.getByTestId('persona-about')).toHaveCount(0);
   await expect(azula).not.toHaveClass(/\bon\b/);
   await page.getByTestId('persona-trash-talker').click();
+  // Claude's seat takes its persona's name, with no name box of its own.
+  await expect(page.getByTestId('tab-p2')).toContainText('Trash-Talker');
+  await page.getByTestId('persona-bumi').click();
+  await expect(page.getByTestId('tab-p2')).toContainText('Bumi');
+  await page.getByTestId('persona-trash-talker').click();
   await page.getByTestId('packets-claude').click();
   await page.getByTestId('start').click();
   await expect(page.getByTestId('setup-problem')).toContainText('API key');
@@ -100,6 +105,7 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   await expect(page.getByTestId('handoff')).toHaveCount(0);
   const saved = await page.evaluate(() => { const ids = JSON.parse(localStorage.getItem('tt3.games')!) as { id: string }[]; return JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}`)!) as { spec: { seats: unknown; packets: { p2: string[] } } }; });
   expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'trash-talker' } });
+  expect((saved.spec as unknown as { names: { p2: string } }).names.p2).toBe('The Trash-Talker');
   expect(saved.spec.packets.p2).toHaveLength(3);
   expect(errors).toEqual([]);
 });

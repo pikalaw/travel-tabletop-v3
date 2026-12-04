@@ -73,7 +73,8 @@ function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => v
 
 function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColor }: {
   who: PlayerId; name: string; picked: string[]; colors: Record<PlayerId, string>; otherName: string;
-  onName: (n: string) => void; onToggle: (id: string) => void; onColor: (id: string) => void;
+  /** Absent for a seat that is Claude's: it takes its persona's name. */
+  onName?: ((n: string) => void) | undefined; onToggle: (id: string) => void; onColor: (id: string) => void;
 }) {
   const theirs = colors[other(who)];
   const deckColors = [...new Set(picked.flatMap((id) => packetColors(pool.packets.find((p) => p.id === id)!)))];
@@ -85,7 +86,8 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
     <section class={`picker ${who}`}>
       <label class="name-field">
         <span>Player {who === 'p1' ? 1 : 2}</span>
-        <input value={name} maxLength={16} onInput={(e) => onName((e.target as HTMLInputElement).value)} data-testid={`name-${who}`} />
+        {onName ? <input value={name} maxLength={16} onInput={(e) => onName((e.target as HTMLInputElement).value)} data-testid={`name-${who}`} />
+          : <b data-testid={`name-${who}`}>{name}</b>}
       </label>
       <div class="swatches" role="radiogroup" aria-label="Colour">
         {PALETTE.map((c) => (
@@ -150,6 +152,9 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
 
   const toggle = (p: PlayerId, id: string) => setPackets((x) => ({ ...x, [p]: x[p].includes(id) ? x[p].filter((y) => y !== id) : [...x[p], id] }));
   const claudeChooses = opponent.claude && opponent.packets !== 'you';
+  // A seat that is Claude's takes its persona's name ("Bumi"); the name typed for that seat is kept
+  // for a game between two people.
+  const seatNames: Record<PlayerId, string> = opponent.claude ? { ...names, p2: personaById(opponent.persona, localStorage).name } : names;
   const ready = packets.p1.length === 3 && (claudeChooses || packets.p2.length === 3);
 
   const flipCoin = () => {
@@ -191,14 +196,14 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
 
   if (flip) {
     const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona } }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
     if (opponent.claude && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
       const first: PlayerId = flip.pick?.by === 'claude' && !flip.pick.play ? 'p1' : 'p2';
       return (
         <main class="setup flip" style={colorVars(colors)}>
-          <h2><span class="who p2">{names.p2}</span> wins the coin flip</h2>
-          <p class="dim">{names.p2} chooses to {first === 'p2' ? 'play first' : 'draw first'}.</p>
+          <h2><span class="who p2">{seatNames.p2}</span> wins the coin flip</h2>
+          <p class="dim">{seatNames.p2} chooses to {first === 'p2' ? 'play first' : 'draw first'}.</p>
           {flip.pick?.by === 'claude' && flip.pick.say && <p class="say-line" data-testid="claude-say">"{flip.pick.say}"</p>}
           <div class="choices"><button class="btn primary" onClick={() => start(first)} data-testid="start-game">Start</button></div>
         </main>
@@ -206,8 +211,8 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     }
     return (
       <main class="setup flip" style={colorVars(colors)}>
-        <h2><span class={`who ${flip.winner}`}>{names[flip.winner]}</span> wins the coin flip</h2>
-        <p class="dim">{names[flip.winner]} chooses:</p>
+        <h2><span class={`who ${flip.winner}`}>{seatNames[flip.winner]}</span> wins the coin flip</h2>
+        <p class="dim">{seatNames[flip.winner]} chooses:</p>
         <div class="choices">
           <button class="btn primary" onClick={() => start(flip.winner)} data-testid="play-first">Play first</button>
           <button class="btn" onClick={() => start(other(flip.winner))} data-testid="draw-first">Draw first</button>
@@ -224,14 +229,14 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
         <div class="tabs">
           {(['p1', 'p2'] as const).map((p) => (
             <button key={p} class={`tab ${who === p ? 'on' : ''} ${p}`} onClick={() => setWho(p)} data-testid={`tab-${p}`}>
-              <span class="who">{names[p] || (p === 'p1' ? 'Player 1' : 'Player 2')}</span> · {packets[p].length}/3
+              <span class="who">{seatNames[p] || (p === 'p1' ? 'Player 1' : 'Player 2')}</span> · {packets[p].length}/3
             </button>
           ))}
         </div>
       </header>
-      {who === 'p2' && <SeatChoice o={opponent} onChange={(o) => { setOpponent(o); if (o.claude && !opponent.claude) setNames((x) => ({ ...x, p2: 'Claude' })); }} />}
-      {(who === 'p1' || !claudeChooses) && <Picker who={who} name={names[who]} picked={packets[who]} colors={colors} otherName={names[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
-        onName={(n) => setNames((x) => ({ ...x, [who]: n }))} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
+      {who === 'p2' && <SeatChoice o={opponent} onChange={setOpponent} />}
+      {(who === 'p1' || !claudeChooses) && <Picker who={who} name={seatNames[who]} picked={packets[who]} colors={colors} otherName={seatNames[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
+        {...(who === 'p2' && opponent.claude ? {} : { onName: (n: string) => setNames((x) => ({ ...x, [who]: n })) })} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
       {viewing && <PacketView packet={viewing} onClose={() => setViewing(null)} />}
       {about && (
         <div class="sheet" data-testid="persona-about" onClick={() => setAbout(null)}>
