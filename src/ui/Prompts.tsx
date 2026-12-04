@@ -3,6 +3,7 @@
  * activation in progress needs (an intent). Effects ask through a few general decisions (pick,
  * arrange, may, pay or else, choose a colour), so a new mechanic needs no new prompt here.
  */
+import type { ComponentChildren } from 'preact';
 import { useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, manaSources, spellCost, spellPayment, triggerTargetOptions, type ManaSource } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
@@ -77,6 +78,30 @@ const payWords = (d: Extract<Decision, { kind: 'payOrElse' }>) => [d.cost, d.wat
  */
 const targetName = (s: GameState, t: Target) => (t === 'p1' || t === 'p2' ? playerName(s, t) : s.objects[t]?.zone === 'battlefield' ? permanentWords(s, t) : nameOf(s, t));
 
+/**
+ * The buttons of a choice in a prompt (a spell's or a trigger's targets, a sacrifice, discard or tap
+ * cost): one for each option, named by targetName, with its controller's name when that isn't the
+ * chooser ("Momo (Bumi)"), lit when picked. The one place a choice button is drawn.
+ */
+function ChoiceButtons({ s, chooser, options, picked, onPick, testid, children }: {
+  s: GameState; chooser: PlayerId; options: readonly Target[]; picked: readonly Target[];
+  onPick: (t: Target) => void; testid: string; children?: ComponentChildren;
+}) {
+  const label = (t: Target) => {
+    const theirs = t !== 'p1' && t !== 'p2' && s.objects[t] && s.objects[t]!.controller !== chooser ? ` (${playerName(s, s.objects[t]!.controller)})` : '';
+    return `${targetName(s, t)}${theirs}`;
+  };
+  return (
+    <div class="chips-row">
+      {options.map((t) => (
+        <button key={t} class={`btn chipbtn ${picked.includes(t) ? 'on' : ''}`} onClick={() => onPick(t)}
+          data-testid={`${testid}-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>{label(t)}</button>
+      ))}
+      {children}
+    </div>
+  );
+}
+
 /** The engine's question. */
 export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a: Answering; send: (c: Choice) => void }) {
   // A tap on a listed card that can't be picked says so; holding any card opens it (longpress.ts).
@@ -144,10 +169,9 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
         <div class="prompt">
           <p><b>{t.sourceName}</b>: {t.ability.text}</p>
           <p class="dim">Choose a target{opts.length > 1 ? ` (${a.picking.length + 1}/${opts.length})` : ''}.</p>
-          <div class="chips-row">
-            {(spec?.legal ?? []).map((x) => <button key={x} class="btn chipbtn" onClick={() => a.onPick(x)}>{targetName(s, x)}</button>)}
+          <ChoiceButtons s={s} chooser={d.player} options={spec?.legal ?? []} picked={[]} onPick={a.onPick} testid="target">
             {spec && 'objects' in spec.spec && spec.spec.upTo && <button class="btn" onClick={() => a.onPick('')} data-testid="no-target">No target</button>}
-          </div>
+          </ChoiceButtons>
         </div>
       );
     }
@@ -286,7 +310,7 @@ export function IntentPrompt(c: Casting) {
     case 'sacrifice': case 'discard': return (
       <div class="prompt">
         <p><b>{name}</b>: choose {need.count > 1 ? `${need.count} ` : ''}to {need.kind}{need.count > 1 ? ` (${picking.length}/${need.count})` : ''}</p>
-        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`${need.kind}-${nameOf(s, id)}`}>{targetName(s, id)}</button>)}</div>
+        <ChoiceButtons s={s} chooser={c.actor} options={need.options} picked={picking} onPick={c.pickCost} testid={need.kind} />
         <div class="row">{cancel}</div>
       </div>
     );
@@ -300,20 +324,14 @@ export function IntentPrompt(c: Casting) {
     case 'target': return (
       <div class="prompt">
         <p><b>{name}</b>: choose {need.text}{need.count > 1 ? ` (${picking.length}/${need.count})` : ''}</p>
-        <div class="chips-row">
-          {need.legal.map((t) => (
-            <button key={t} class={`btn chipbtn ${picking.includes(t) ? 'on' : ''}`} onClick={() => c.pickTarget(t)} data-testid={`target-${t === 'p1' || t === 'p2' ? t : nameOf(s, t)}`}>
-              {t === 'p1' || t === 'p2' ? playerName(s, t) : `${targetName(s, t)}${s.objects[t]!.controller !== c.actor ? ` (${playerName(s, s.objects[t]!.controller)})` : ''}`}
-            </button>
-          ))}
-        </div>
+        <ChoiceButtons s={s} chooser={c.actor} options={need.legal} picked={picking} onPick={c.pickTarget} testid="target" />
         <div class="row">{cancel}{need.upTo && <button class="btn primary" onClick={() => { setIntent({ ...intent, targets: [...intent.targets, picking] }); c.setPicking([]); }} data-testid="targets-done">Done</button>}</div>
       </div>
     );
     case 'tap': return (
       <div class="prompt">
         <p><b>{name}</b>: {need.power !== undefined ? `crew ${need.power}: tap creatures with total power ${need.power} or more` : 'tap an untapped creature you control'}</p>
-        <div class="chips-row">{need.options.map((id) => <button key={id} class={`btn chipbtn ${picking.includes(id) ? 'on' : ''}`} onClick={() => c.pickCost(id)} data-testid={`tap-${nameOf(s, id)}`}>{targetName(s, id)}</button>)}</div>
+        <ChoiceButtons s={s} chooser={c.actor} options={need.options} picked={picking} onPick={c.pickCost} testid="tap" />
         <div class="row">{cancel}</div>
       </div>
     );
