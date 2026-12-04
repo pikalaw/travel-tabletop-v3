@@ -62,6 +62,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
 
   const [intent, setIntent] = useState<Intent | null>(null);
   const [picking, setPicking] = useState<Target[]>([]);
+  // A trigger's target slots already chosen; `picking` holds the slot being chosen.
+  const [slots, setSlots] = useState<Target[][]>([]);
   const [viewing, setViewing] = useState<ObjectId | null>(null);
   /** When the full view shows a card as it was in an earlier state (a step being played back): that state's index. */
   const [viewAt, setViewAt] = useState<number | null>(null);
@@ -272,7 +274,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   };
 
   useEffect(() => {
-    setAtk(new Set()); setBlocks(new Map()); setArmed(null); setChosen([]); setPicking([]);
+    setAtk(new Set()); setBlocks(new Map()); setArmed(null); setChosen([]); setPicking([]); setSlots([]);
     setOrder(d?.kind === 'triggerOrder' ? d.triggers : []);
     setSplit(d?.kind === 'damage' ? proposedSplit(s, s.objects[d.attacker]!) : {});
     if (d?.kind === 'arrange') setChosen([]);
@@ -351,7 +353,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         break;
       }
       case 'triggerTargets': {
-        const spec = triggerTargetOptions(s)[picking.length];
+        const spec = triggerTargetOptions(s)[slots.length];
         marks = { ...marks, selectable: new Set(spec?.legal ?? []), selected: new Set(picking) };
         break;
       }
@@ -385,6 +387,14 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
    * A tap that picks, on the board or with the full view's choose button: 'chosen' when it only marks
    * the pick (a Done or the next pick follows), 'answered' when it moved the question on.
    */
+  /** Ends a trigger's target slot with these targets: the next slot, or the answer once every slot has its targets. */
+  const finishSlot = (targets: Target[]): Picked => {
+    const done = [...slots, targets];
+    setPicking([]);
+    if (done.length < triggerTargetOptions(s).length) { setSlots(done); return 'chosen'; }
+    send({ kind: 'targets', targets: done });
+    return 'answered';
+  };
   const onPick = (t: Target): Picked => {
     if (!here) return 'chosen';
     if (intent && need?.kind === 'target') return pickTarget(t);
@@ -400,12 +410,12 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         return 'chosen';
       }
       case 'triggerTargets': {
-        const opts = triggerTargetOptions(s);
-        const next = [...picking, t];
-        // '' stands for no target, for an "up to one" spec left empty.
-        if (next.length < opts.length) { setPicking(next); return 'chosen'; }
-        send({ kind: 'targets', targets: next.map((y) => (y ? [y] : [])) });
-        return 'answered';
+        // A slot takes its count of targets ("each of up to two target creatures"); '' ends an "up to" slot with what's picked.
+        const spec = triggerTargetOptions(s)[slots.length];
+        const next = t === '' ? picking : picking.includes(t) ? picking.filter((y) => y !== t) : [...picking, t];
+        const count = typeof spec?.count === 'number' ? spec.count : 1;
+        if (t !== '' && next.length < count && next.length < (spec?.legal.length ?? 0)) { setPicking(next); return 'chosen'; }
+        return finishSlot(next);
       }
       case 'bottom': case 'discard': toggleChosen(t, d.count); return 'chosen';
       case 'pick': toggleChosen(t, d.max); return 'chosen';
@@ -508,7 +518,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const redoable = canRedo(session.game) && !(claudeSeat && session.game.redo.at(-1)?.player === claudeSeat);
 
   // ----- the prompt panel
-  const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, onPick, say: setToast };
+  const answering: Answering = { chosen, toggleChosen, atk, blocks, armed, split, setSplit, order, picking, slots, onPick, say: setToast };
   // While playback shows what just happened, the prompt says so: the question waits until it ends.
   // A playback is shared (principle 2): both players watch, and it says who looks next.
   const lookTo = d?.kind === 'attackers' ? 'declare attackers' : d?.kind === 'blockers' ? 'declare blockers' : d?.kind === 'priority' ? 'act' : 'answer';

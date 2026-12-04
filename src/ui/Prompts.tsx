@@ -26,6 +26,8 @@ export interface Answering {
   setSplit: Dispatch<StateUpdater<Record<string, number>>>;
   order: number[];
   picking: Target[];
+  /** A trigger's target slots already chosen. */
+  slots: Target[][];
   onPick: (t: Target) => void;
   /** A brief note on the board, for a tap on a listed card that can't be picked. */
   say: (text: string) => void;
@@ -170,13 +172,17 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     case 'triggerTargets': {
       const t = s.pendingTriggers[d.trigger]!;
       const opts = triggerTargetOptions(s);
-      const spec = opts[a.picking.length];
+      const spec = opts[a.slots.length];
+      const count = typeof spec?.count === 'number' ? spec.count : 1;
+      const which = count > 1 ? `${spec?.upTo ? 'up to ' : ''}${count} targets (${a.picking.length}/${count})` : 'a target';
       return (
         <div class="prompt">
           <p><b>{t.sourceName}</b>: {t.ability.text}</p>
-          <p class="dim">Choose a target{opts.length > 1 ? ` (${a.picking.length + 1}/${opts.length})` : ''}.</p>
-          <ChoiceButtons s={s} chooser={d.player} options={spec?.legal ?? []} picked={[]} onPick={a.onPick} testid="target">
-            {spec && 'objects' in spec.spec && spec.spec.upTo && <button class="btn" onClick={() => a.onPick('')} data-testid="no-target">No target</button>}
+          <p class="dim">Choose {which}{opts.length > 1 ? `, ${a.slots.length + 1} of ${opts.length}` : ''}.</p>
+          <ChoiceButtons s={s} chooser={d.player} options={spec?.legal ?? []} picked={a.picking} onPick={a.onPick} testid="target">
+            {spec?.upTo && (a.picking.length
+              ? <button class="btn primary" onClick={() => a.onPick('')} data-testid="targets-done">Done</button>
+              : <button class="btn" onClick={() => a.onPick('')} data-testid="no-target">No target</button>)}
           </ChoiceButtons>
         </div>
       );

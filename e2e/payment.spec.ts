@@ -179,3 +179,34 @@ test("a trigger's target list names an earthbent land with what it has become", 
   await expect(chips.filter({ hasText: /creature$/ }).locator('.pip')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/target-chips-tapped.png' });
 });
+
+test('a trigger that targets "up to two" takes two, or one and Done', async ({ page }) => {
+  // A random game (scripts/trigger-targets-game.ts) stopped at Earth Kingdom Soldier's trigger.
+  const game = JSON.parse(readFileSync(new URL('./trigger-targets-game.json', import.meta.url), 'utf8')) as { choices: unknown[] };
+  const open = async () => {
+    await page.goto('./');
+    await page.evaluate((g) => { localStorage.clear(); localStorage.setItem('tt3.game.trigger-targets', JSON.stringify({ build: 'test', ...g })); }, game);
+    await page.goto('./#game=trigger-targets');
+    if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').click();
+    await expect(page.locator('.prompt')).toContainText('Choose up to 2 targets (0/2)');
+  };
+  const answer = async () => {
+    await page.waitForFunction((n) => (JSON.parse(localStorage.getItem('tt3.game.trigger-targets')!) as { choices: unknown[] }).choices.length > n, game.choices.length);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tt3.game.trigger-targets')!) as { choices: { choice: { kind: string; targets?: string[][] } }[] });
+    return saved.choices[game.choices.length]!.choice;
+  };
+  const chips = page.locator('.prompt .chipbtn');
+
+  await open();
+  await expect(page.getByTestId('no-target')).toBeVisible(); // up to: none is an answer too
+  await chips.nth(0).click();
+  await expect(page.locator('.prompt')).toContainText('(1/2)');
+  await expect(page.getByTestId('targets-done')).toBeVisible();
+  await chips.nth(1).click(); // the second ends the slot
+  expect((await answer()).targets?.[0]).toHaveLength(2);
+
+  await open();
+  await chips.nth(0).click();
+  await page.getByTestId('targets-done').click();
+  expect((await answer()).targets?.[0]).toHaveLength(1);
+});
