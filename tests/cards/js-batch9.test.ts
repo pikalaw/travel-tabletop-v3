@@ -22,6 +22,10 @@ describe('Jumpstart, batch 9', () => {
     const { s, ids } = board({ p1: ['Capital Guard', ...lands(6, 'Forest')], hand1: ['Guru Pathik', 'Shared Roots'], library1: ['Octopus Form', 'Island'] });
     let t = passUntil(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })), decisionIs('pick'));
     expect(t.decision).toMatchObject({ options: [ids.library1[0]] }); // the Lesson
+    // The look is public, the cards private: the opponent's line says what happened, the looker's names the cards.
+    const look = t.events.find((e) => e.seen?.by === 'p1' && e.seen.text.includes('looks at the top'))!;
+    expect(look.text).toBe('Lawrence looks at the top 5 cards of their library');
+    expect(look.seen!.text).toContain('Octopus Form');
     t = settle(act(t, { kind: 'pick', cards: [ids.library1[0]!] }));
     expect(handNames(t)).toContain('Octopus Form');
     t = act(t, { kind: 'cast', object: ids.hand1[1]! }); // a Lesson: a counter on another creature, the Guard

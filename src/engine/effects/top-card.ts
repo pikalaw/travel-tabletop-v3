@@ -37,7 +37,7 @@ export const topCard: Handler<TopCard> = (e, r) => {
       r.log(said, e.reveal ? undefined : { by: p, text: `${r.playerName(p)} puts ${r.cardName(id)} from the top on the bottom of their library` });
       seeBottom(s, p, [move(s, id, zoneOf(p, 'library'), { bottom: true }).id]);
     } else if (!e.reveal) {
-      r.log('', { by: p, text: `${r.playerName(p)} looks at the top card of their library, ${r.cardName(id)}, and leaves it there` });
+      r.log(`${r.playerName(p)} looks at the top card of their library and leaves it there`, { by: p, text: `${r.playerName(p)} looks at the top card of their library, ${r.cardName(id)}, and leaves it there` });
       seeTop(s, p, [id]);
     }
     return;

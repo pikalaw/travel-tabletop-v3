@@ -25,7 +25,10 @@ export function dealDamage(s: GameState, sourceId: string, to: Target, n: number
     if (kws.includes('deathtouch')) o.deathtouchedBy ??= srcName;
     event(s, `${srcName} deals ${n} damage to ${characteristics(s, o).name}`);
   }
-  if (src && kws.includes('lifelink')) s.players[src.controller].life += n;
+  if (src && kws.includes('lifelink') && n > 0) {
+    s.players[src.controller].life += n;
+    event(s, `${s.setup.players[src.controller].name} gains ${n} life (lifelink, ${srcName})`);
+  }
 }
 
 export const damage: Handler<Damage> = (e, r) => {

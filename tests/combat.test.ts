@@ -80,6 +80,7 @@ describe('combat damage', () => {
     const lines = s.events.map((e) => e.text);
     expect(lines).toContain('Hill Giant dies (deathtouch from Deathtouch Viper)');
     expect(lines).toContain('Deathtouch Viper dies'); // 3 damage on a 1/1 explains itself
+    expect(lines.find((l) => l.startsWith('Lawrence gains 2 life (lifelink'))).toBeDefined(); // every life change has its line
   });
 
   it('a creature with 0 toughness dies, saying so', () => {
