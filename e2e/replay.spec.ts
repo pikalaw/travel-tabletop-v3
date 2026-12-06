@@ -91,3 +91,30 @@ test("a finished game against Claude gets one review, after a confirmation, and 
   await expect(page.getByTestId('replay-start')).toBeVisible();
   await expect(page.getByTestId('review-start')).toHaveCount(0);
 });
+
+test("a finished game's footer: the result whole, the buttons beside it while they fit and under it when they don't", async ({ page }) => {
+  const open = async (p2: string) => {
+    const { spec } = saved as { spec: { names: Record<string, string> } };
+    await page.goto('./');
+    await page.evaluate((g) => { localStorage.clear(); localStorage.setItem('tt3.game.finished', JSON.stringify({ build: 'test', ...g })); }, { ...saved, spec: { ...spec, names: { ...spec.names, p2 } } });
+    await page.goto('./#game=finished');
+    await expect(page.getByTestId('result')).toBeVisible();
+  };
+  const whole = () => page.getByTestId('result').evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight);
+  const rows = async () => {
+    const r = (await page.getByTestId('result').boundingBox())!;
+    const h = (await page.getByTestId('home').boundingBox())!;
+    return h.y >= r.y + r.height ? 2 : 1;
+  };
+  // A phone held upright: five buttons leave too little room, so the result takes its own row.
+  await open('The Trash-Talker of Ba Sing Se');
+  await expect(page.getByTestId('result')).toContainText('The Trash-Talker of Ba Sing Se');
+  expect(await whole()).toBe(true);
+  expect(await rows()).toBe(2);
+  await page.screenshot({ path: 'test-results/finished-footer-wrapped.png' });
+  // A tablet held upright: the same result fits beside the buttons, in one row.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await open('The Trash-Talker of Ba Sing Se');
+  expect(await whole()).toBe(true);
+  expect(await rows()).toBe(1);
+});

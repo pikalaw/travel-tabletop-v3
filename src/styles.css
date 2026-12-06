@@ -534,3 +534,8 @@ button { font: inherit; color: inherit; }
 .guide-link { margin: 4px 0 8px; }
 .guide-link a { color: var(--gold); text-decoration: none; }
 .sheet .review { white-space: pre-wrap; line-height: 1.5; }
+/* A finished game's footer: the result at its full width, the buttons beside it while they fit,
+   else wrapped onto a row of their own. */
+.foot.ended { height: auto; min-height: 60px; flex-wrap: wrap; row-gap: 6px; }
+.foot.ended .say { flex: 1 0 auto; max-width: 100%; font-size: 13px; } /* alone on its row, a long result may take two lines */
+.foot.ended .acts { display: flex; gap: 8px; margin-left: auto; }
