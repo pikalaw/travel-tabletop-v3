@@ -19,13 +19,16 @@ export const turnPlayer = (s: GameState, turn: number): PlayerId | null => (turn
  * it's always open. Against Claude, the chat is in it too, each line where it was said, as speech
  * (M6, D13); docked, `chatBox` sits under it, to write to Claude.
  */
-export function LogPanel({ s, lines, since, onClose, docked = false, chat = [], reminders = [], chatBox }: {
+export function LogPanel({ s, lines, since, onClose, docked = false, chat = [], reminders = [], advice = [], chatBox }: {
   s: GameState; lines: LogLine[]; since: number | null; onClose?: () => void; docked?: boolean; chat?: ChatLine[];
   /** Claude's reminders, where each was set (empty text: cleared); only what may show is passed. */
-  reminders?: { at: number; turn: number; text: string }[]; chatBox?: ComponentChildren;
+  reminders?: { at: number; turn: number; text: string }[];
+  /** The advisor's answers to the person (PRD, "The advisor"): their private lines; only what may show is passed. */
+  advice?: { at: number; turn: number; ask: string; text: string }[];
+  chatBox?: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (panel.current) panel.current.scrollTop = panel.current.scrollHeight; }, [lines.length, chat.length]);
+  useEffect(() => { if (panel.current) panel.current.scrollTop = panel.current.scrollHeight; }, [lines.length, chat.length, advice.length]);
   const events = lines.slice(-400);
   const said = (from: number, to: number) => [
     ...chat.filter((l) => l.at >= from && l.at < to).map((l, k) => (
@@ -33,6 +36,9 @@ export function LogPanel({ s, lines, since, onClose, docked = false, chat = [], 
     )),
     ...reminders.filter((r) => r.at >= from && r.at < to).map((r, k) => (
       <li key={`r${r.at}-${from}-${k}`} class="own reminder" data-testid="log-reminder"><span class="own-mark">◉ </span>{r.text ? `Reminder set: ${r.text}` : 'Reminder cleared'}</li>
+    )),
+    ...advice.filter((a) => a.at >= from && a.at < to && a.text).map((a, k) => (
+      <li key={`a${a.at}-${from}-${k}`} class="own advice-line" data-testid="log-advice"><span class="own-mark">💡 </span>{a.ask ? <i>You asked: “{a.ask}” </i> : null}{a.text}</li>
     )),
   ];
   const log = (

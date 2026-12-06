@@ -542,3 +542,13 @@ button { font: inherit; color: inherit; }
 .deck-facts { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.45; }
 .deck-facts p { margin: 2px 0; }
 .deck-facts .warn { color: var(--gold); }
+/* The advisor's box (PRD, "The advisor"): above the choices; a tap folds it to one line and back. */
+.advice { margin: 6px 8px 0; padding: 8px 10px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(201, 166, 90, .10); flex: none; }
+.advice-text { all: unset; display: flex; gap: 8px; align-items: flex-start; width: 100%; cursor: pointer; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.advice-words { flex: 1; white-space: pre-wrap; }
+.advice.folded .advice-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.advice-fold { color: var(--ink-2); }
+.advice-ask { display: flex; gap: 6px; margin-top: 8px; }
+.advice-ask input { flex: 1; min-width: 0; }
+.log .advice-line i { color: var(--ink-2); }
+.foot .btn.icon.on { border-color: var(--gold); }

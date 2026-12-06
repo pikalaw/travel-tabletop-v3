@@ -52,6 +52,8 @@ export interface FooterProps {
   onExit: () => void;
   /** A finished game: watch it again from the start (PRD, "Watching a finished game again"). */
   onReplay?: () => void;
+  /** The person may ask the advisor about this decision (PRD, "The advisor"); open when there is advice on it. */
+  advice?: { onAsk: () => void; open: boolean; busy: boolean };
 }
 
 export function Footer(f: FooterProps) {
@@ -126,6 +128,7 @@ export function Footer(f: FooterProps) {
     <div class={`foot ${d.player}`}>
       <span class="say">{passing ? <>Pass: <b>{passMeaning(s)}</b></> : <b>{playerName(s, d.player)}</b>}</span>
       {menu}
+      {f.advice && <button class={`btn icon ${f.advice.open ? 'on' : ''}`} onClick={f.advice.onAsk} disabled={f.advice.busy} aria-label="Advice" data-tip="Advice: what the advisor would do here, and why. It sees only what you see." data-testid="advice-ask">💡</button>}
       <button class={undoClass} disabled={!f.canUndo} onClick={f.onUndo} aria-label={undoWords} data-tip="Take back the last decision, with the automatic passes after it." data-testid="undo">{undoLabel}</button>
       {passing && <button class="btn" onClick={f.onPassAhead} data-tip={aheadTip} data-testid="pass-ahead">»</button>}
       {passing && <button class="btn primary" onClick={() => f.onPass(false)} data-tip={`Pass priority: ${passMeaning(s)}.`} aria-label="Pass" data-testid="pass">›</button>}

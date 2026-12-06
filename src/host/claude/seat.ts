@@ -197,7 +197,7 @@ function opponentSeen(seat: Seat, s: GameState): string {
 }
 
 /** One message: the log, then the board (if any), the reminder (if any) and the question. */
-function messageFor(seat: Seat, s: GameState, board: string, question: string): Conversation {
+export function messageFor(seat: Seat, s: GameState, board: string, question: string): Conversation {
   const reminder = reminderOf(seat);
   const tail = [opponentSeen(seat, s), board, reminder ? `Your reminder (set on turn ${reminder.turn}): ${reminder.text}` : '', question, seat.personaLine ?? ''].filter(Boolean).join('\n\n');
   return { messages: [{ role: 'user', content: [...logBlocks(seat, s), { type: 'text', text: tail }] }] };
@@ -235,7 +235,7 @@ const answerOnly = (a: Answer & { reasoning?: string; say?: string }) => { const
 const onlyAnswer = (q: Question): Move | null => (q.kind === 'priority' && q.options.length === 1 ? q.options[0]!.choice : null);
 
 /** Claude's tool call in a reply: its id and input, or null if it didn't use `choose`. */
-function chooseCall(content: Block[]): { id: string; input: Answer & { reasoning?: string } } | null {
+export function chooseCall(content: Block[]): { id: string; input: Answer & { reasoning?: string } } | null {
   const t = content.find((b) => b.type === 'tool_use' && b.name === 'choose') as Extract<Block, { type: 'tool_use' }> | undefined;
   return t ? { id: t.id, input: t.input as Answer & { reasoning?: string } } : null;
 }
@@ -393,7 +393,7 @@ function stepwise(q: Question, why: string): ((a: Answer) => Iterable<Step>) | n
   };
 }
 
-const toolUses = (content: Block[]) => content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
+export const toolUses = (content: Block[]) => content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
 
 /** What Claude said with the `say` tool in a reply, if anything. */
-const sayText = (content: Block[]): string => toolUses(content).filter((t) => t.name === 'say').map((t) => (t.input as { text?: string }).text ?? '').join(' ').trim();
+export const sayText = (content: Block[]): string => toolUses(content).filter((t) => t.name === 'say').map((t) => (t.input as { text?: string }).text ?? '').join(' ').trim();

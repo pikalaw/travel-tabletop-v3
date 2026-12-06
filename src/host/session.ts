@@ -118,6 +118,16 @@ export function visibleLog(x: Session, s: GameState = current(x.game)): LogLine[
   });
 }
 
+/**
+ * Who may ask the advisor now (PRD, "The advisor"): in a game against Claude, the person, while the
+ * decision in front of the device is theirs and they hold it (their hand shows); in a game between
+ * two people, or once the game has ended, no one. Its answers are the person's private lines.
+ */
+export function advisorFor(x: Session, s: GameState = current(x.game)): PlayerId | null {
+  const p = alone(x);
+  return p && !s.result && s.decision?.player === p && x.holder === p ? p : null;
+}
+
 /** Whether what `by` alone saw may show (principle 2): to them while they hold the device, to both once the game has ended. Claude's reminders follow it too. */
 export const showsPrivate = (x: Session, s: GameState, by: PlayerId): boolean => !!s.result || x.holder === by;
 

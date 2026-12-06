@@ -10,6 +10,8 @@ import { newGame, restore, type Game, type LoggedChoice } from '../host/controll
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
 import type { Seat } from '../host/claude/seat';
+import { adviceCost, type AdvisorSave } from '../host/claude/advisor';
+import { spent } from '../host/claude/driver';
 import type { PastGame, PickNote } from '../host/claude/packets';
 import { persona } from '../host/claude/personas';
 import { BUILD_ID } from '../version';
@@ -172,7 +174,14 @@ export function setGameInUrl(id: string | null): void {
  * Claude's side of a game (D19, D25): its seats (conversation, decision records) and the dollars the
  * person allowed past the per-game limit. Kept beside the game, under its own key, and deleted with it.
  */
-export interface ClaudeSave { seats: Partial<Record<PlayerId, Seat>>; allowed: number }
+export interface ClaudeSave {
+  seats: Partial<Record<PlayerId, Seat>>; allowed: number;
+  /** The advisor's side (PRD, "The advisor"): its seat, and the advice, the person's private lines. */
+  advisor?: AdvisorSave;
+}
+
+/** What Claude has cost this game, in dollars: its seats, and the advisor. */
+export const sideSpent = (c: ClaudeSave): number => spent(c.seats) + adviceCost(c.advisor);
 
 export function saveClaude(id: string, c: ClaudeSave): void {
   try { localStorage.setItem(claudeKey(id), JSON.stringify(c)); } catch {
@@ -209,18 +218,20 @@ export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeS
  */
 export type RecordLine =
   | ({ type: 'event' } & GameEvent)
-  | { type: 'chat' | 'reminder' | 'system'; turn: number; from: PlayerId; text: string; time?: number };
+  | { type: 'chat' | 'reminder' | 'system' | 'advice'; turn: number; from: PlayerId; text: string; time?: number; ask?: string };
 
 /**
  * The game's log as a record carries it: every event, and Claude's chat, reminders and system
  * lines each where it happened (before the event the log had reached then).
  */
 export function recordLog(events: GameEvent[], claude: ClaudeSave | null): RecordLine[] {
-  const extra = Object.entries(claude?.seats ?? {}).flatMap(([p, seat]) => [
+  type Extra = { at: number; line: RecordLine };
+  const extra: Extra[] = Object.entries(claude?.seats ?? {}).flatMap(([p, seat]): Extra[] => [
     ...(seat.chat ?? []).map((l) => ({ at: l.at, line: { type: 'chat' as const, turn: l.turn, from: l.from, text: l.text } })),
     ...seat.records.flatMap((r) => (r.reminder === undefined || r.undone ? [] : [{ at: r.reminder?.at ?? 0, line: { type: 'reminder' as const, turn: r.turn, from: p as PlayerId, text: r.reminder?.text ?? '' } }])),
     ...(seat.systemLines ?? []).map((l) => ({ at: l.at, line: { type: 'system' as const, turn: l.turn, from: p as PlayerId, text: l.text, time: l.time } })),
-  ]).sort((a, b) => a.at - b.at);
+  ]).concat((claude?.advisor?.lines ?? []).map((l): Extra => ({ at: l.at, line: { type: 'advice' as const, turn: l.turn, from: claude!.advisor!.seat.me, text: l.text, ...(l.ask ? { ask: l.ask } : {}) } })))
+    .sort((a, b) => a.at - b.at);
   const out: RecordLine[] = [];
   let k = 0;
   events.forEach((e, i) => {

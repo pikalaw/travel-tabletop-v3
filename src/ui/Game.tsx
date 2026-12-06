@@ -8,9 +8,10 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
-import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
+import { acting, advisorFor, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
-import { driver, spent, type Driver } from '../host/claude/driver';
+import { driver, type Driver } from '../host/claude/driver';
+import { askAdvisor, newAdvisorSave, threadOn } from '../host/claude/advisor';
 import { canRewind, rewind } from '../host/claude/seat';
 import { deviceBrain, perGameLimit } from '../host/claude/brains';
 import { failureText } from '../host/claude/failures';
@@ -30,7 +31,8 @@ import { PileList, Sheet } from './Sheets';
 import { ReplayBar, stops } from './Replay';
 import { ChatBox } from './Chat';
 import { useLandscape } from './layout';
-import { downloadRecord, loadClaude, saveClaude, type GameSpec } from './saved';
+import { downloadRecord, loadClaude, saveClaude, sideSpent, type GameSpec } from './saved';
+import { AdviceBox } from './Advice';
 
 const EMPTY: Marks = { selectable: new Set(), selected: new Set(), glow: new Set(), paying: new Set(), blocks: new Map(), fresh: new Set(), pulse: new Map() };
 
@@ -182,7 +184,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     const at = session.game.states.length;
     if (askedAt.current === at) return;
     const side = claudeSide.current;
-    const cost = spent(side.seats);
+    const cost = sideSpent(side);
     if (cost >= limit + side.allowed) {
       setFailure({ text: `Claude has cost $${cost.toFixed(2)} in this game, past its $${(limit + side.allowed).toFixed(2)} limit.`, allow: limit });
       return;
@@ -225,6 +227,37 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const [, setChatTick] = useState(0);
   const chatLines = claudeSeat ? claudeSide.current.seats[claudeSeat]?.chat ?? [] : [];
   // Claude's reminders: private to Claude, so in the log only once the game has ended (showsPrivate).
+  // ----- the advisor (PRD, "The advisor"): on request, about the person's decision in front of them,
+  // in a box above the choices that goes once the decision is answered; each answer a private line.
+  const adviser = !replay && !beat ? advisorFor(session, s) : null;
+  const [adviceBusy, setAdviceBusy] = useState(false);
+  const [adviceFolded, setAdviceFolded] = useState(false);
+  const [adviceNote, setAdviceNote] = useState<string | null>(null);
+  const [adviceAt, setAdviceAt] = useState<number | null>(null); // the state (seq) a note or a pending ask is about
+  const advisorSide = claudeSide.current.advisor;
+  const adviceOn = !!adviser && (threadOn(advisorSide, s) || adviceAt === s.seq);
+  function askAdvice(question = '') {
+    if (!adviser || adviceBusy) return;
+    const side = claudeSide.current;
+    setAdviceAt(s.seq);
+    setAdviceFolded(false);
+    if (sideSpent(side) >= limit + side.allowed) { setAdviceNote(`This game's $${(limit + side.allowed).toFixed(2)} limit is reached.`); return; }
+    const brain = deviceBrain(localStorage);
+    if (!brain) { setAdviceNote('The advisor needs your API key: add it in Settings, on the home screen.'); return; }
+    setAdviceNote(null);
+    setAdviceBusy(true);
+    const advisor = (side.advisor ??= newAdvisorSave(s, adviser));
+    askAdvisor(advisor, s, brain, question)
+      .then((text) => { if (!text) setAdviceNote('The advisor said nothing: ask again.'); })
+      .catch((e: unknown) => setAdviceNote(failureText(e)))
+      .finally(() => { saveClaude(spec.id, side); setAdviceBusy(false); setChatTick((n) => n + 1); });
+  }
+  const adviceText = threadOn(advisorSide, s) ? advisorSide!.lines.at(-1)?.text ?? '' : '';
+  const adviceBox = adviceOn ? (
+    <AdviceBox text={adviceText} busy={adviceBusy} note={adviceNote} folded={adviceFolded} onToggle={() => setAdviceFolded((f) => !f)} onAsk={askAdvice} />
+  ) : null;
+  // Advice is the person's private line: it shows as their private lines do.
+  const advice = advisorSide && showsPrivate(session, s, advisorSide.seat.me) ? advisorSide.lines : [];
   const reminders = claudeSeat && showsPrivate(session, s, claudeSeat)
     ? (claudeSide.current.seats[claudeSeat]?.records ?? []).flatMap((r) => (r.reminder === undefined || r.undone ? [] : [{ at: r.reminder?.at ?? r.at ?? 0, turn: r.turn, text: r.reminder?.text ?? '' }]))
     : [];
@@ -253,7 +286,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     const line = text.trim();
     if (!line) return;
     const side = claudeSide.current;
-    if (spent(side.seats) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
+    if (sideSpent(side) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
     const drv = claudeAgent();
     if (!drv) { setChatNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
     setChatNote(null);
@@ -566,7 +599,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const footer = (
     <Footer s={s} handoffTo={handOffTo(session)} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={passAhead} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
-      onLook={takeLook} onRematch={onRematch} onExit={onExit} {...(s.result && !replay ? { onReplay: startReplay } : {})} />
+      onLook={takeLook} onRematch={onRematch} onExit={onExit} {...(s.result && !replay ? { onReplay: startReplay } : {})}
+      {...(adviser ? { advice: { onAsk: () => (threadOn(advisorSide, s) ? setAdviceFolded((f) => !f) : askAdvice()), open: adviceOn, busy: adviceBusy } } : {})} />
   );
   // The board's state: a replay's stop, a step being played back, or the game now.
   const shownState = stop ? states[stop.at]! : beat ? states[beat.at]! : s;
@@ -581,7 +615,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         handShown={replay ? replayHands(session).includes(replay.bottom) : shown} handFolded={!replay && folded}
         marks={replay ? EMPTY : marks} h={replay ? replayHandlers : handlers} {...(speech && !replay ? { speech } : {})}
         {...(replay ? {} : beat ? { band: <BeatBanner s={s} beat={beat} n={play!.k + 1} of={play!.beats.length} c={controls} /> } : orderBand ? { band: orderBand } : {})}
-        {...(landscape ? { sideTop: <LogPanel s={s} lines={visibleLog(session, s)} since={since} docked chat={chatLines} reminders={reminders} {...(chatBox ? { chatBox } : {})} />, side: <>{prompt}{footer}</> } : {})} />
+        {...(landscape ? { sideTop: <LogPanel s={s} lines={visibleLog(session, s)} since={since} docked chat={chatLines} reminders={reminders} advice={advice} {...(chatBox ? { chatBox } : {})} />, side: <>{adviceBox}{prompt}{footer}</> } : {})} />
       {showEnd && s.result && (
         <div class={`turn-flash end ${s.result.winner ?? 'draw'}`} data-testid="end-flash" aria-live="polite">
           <span>Game over</span><b>{s.result.winner ? `${playerName(s, s.result.winner)} wins` : 'A draw'}</b><i>{s.result.reason}</i>
@@ -592,6 +626,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
           <span>Turn {turnFlash}</span><b>{playerName(s, turnPlayer(s, turnFlash)!)}</b>
         </div>
       )}
+      {!landscape && adviceBox}
       {!landscape && prompt}
       {!landscape && footer}
       {toast && <div class="toast" data-testid="toast" onClick={() => setToast(null)}>{toast}</div>}
@@ -613,7 +648,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
             <button class="btn" onClick={() => setMenu('help')} data-testid="help-button">Help</button>
             {here && <button class="btn" onClick={() => { setFolded(true); setMenu(null); }}>Hide my hand</button>}
             {d && <button class="btn" onClick={() => setMenu('resign')} data-testid="resign">Resign</button>}
-            {againstClaude && <p class="dim menu-cost" data-testid="claude-cost">Claude so far: ${spent(claudeSide.current.seats).toFixed(2)} of this game's ${(limit + claudeSide.current.allowed).toFixed(2)} limit</p>}
+            {againstClaude && <p class="dim menu-cost" data-testid="claude-cost">Claude so far: ${sideSpent(claudeSide.current).toFixed(2)} of this game's ${(limit + claudeSide.current.allowed).toFixed(2)} limit</p>}
             <button class="btn" onClick={() => downloadRecord(spec, session, claudeSide.current)} data-testid="download-record">Download game record</button>
             <button class="btn" onClick={onExit} data-testid="quit">Leave game (it stays saved)</button>
           </div>
@@ -633,7 +668,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
           </div>
         </Sheet>
       )}
-      {logOpen && !landscape && <LogPanel s={s} lines={visibleLog(session, s)} since={since} chat={chatLines} reminders={reminders} onClose={() => setLogOpen(false)} />}
+      {logOpen && !landscape && <LogPanel s={s} lines={visibleLog(session, s)} since={since} chat={chatLines} reminders={reminders} advice={advice} onClose={() => setLogOpen(false)} />}
       {chatOpen && claudeSeat && (
         <Sheet title={`Chat with ${playerName(s, claudeSeat)}`} onClose={() => setChatOpen(false)}>
           <ol class="chat-sheet" data-testid="chat-sheet" ref={chatList}>

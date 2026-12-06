@@ -316,3 +316,58 @@ test.describe('on a phone held sideways', () => {
     expect(foot!.y + foot!.height, 'the footer stays on screen').toBeLessThanOrEqual(411 + 1);
   });
 });
+
+test("the advisor: 💡 on the person's decision opens advice above the choices; a tap folds it; Tell me more asks again; answering clears it; it's in the log", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.claude.standin', '1');
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: s, choices: [], facing: 'p1', revealed: true }));
+    localStorage.setItem('tt3.games', JSON.stringify([{ id: s.id, title: 'Lawrence vs Claude', names: s.names, updatedAt: Date.now(), turn: 0 }]));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  await expect(page.getByTestId('keep')).toBeVisible(); // Lawrence's mulligan
+  await expect(page.getByTestId('advice')).toHaveCount(0); // on request only
+  await page.getByTestId('advice-ask').click();
+  const box = page.getByTestId('advice');
+  await expect(page.getByTestId('advice-text')).toHaveText('stand-in');
+  await expect(page.getByTestId('advice-input')).toHaveAttribute('placeholder', 'Tell me more');
+  // A tap folds it to one line; another opens it.
+  await page.getByTestId('advice-toggle').click();
+  await expect(box).toHaveClass(/folded/);
+  await expect(page.getByTestId('advice-input')).toHaveCount(0);
+  await page.getByTestId('advice-toggle').click();
+  await expect(box).not.toHaveClass(/folded/);
+  // Tell me more: empty asks for more; typed asks that.
+  await page.getByTestId('advice-send').click();
+  await expect(page.getByTestId('advice-text')).toContainText('(stand-in) more: Tell me more');
+  await page.getByTestId('advice-input').fill('Is this hand slow?');
+  await page.getByTestId('advice-send').click();
+  await expect(page.getByTestId('advice-text')).toContainText('(stand-in) more: The player asks: "Is this hand slow?"');
+  await page.screenshot({ path: 'test-results/advice-box.png' });
+  // Answering the decision clears it; the advice stays in the log as the person's private lines.
+  await page.getByTestId('keep').click();
+  await expect(page.getByTestId('advice')).toHaveCount(0);
+  await page.getByTestId('menu').click();
+  await page.getByTestId('log-button').click();
+  await expect(page.getByTestId('log-advice')).toHaveCount(3);
+  await expect(page.getByTestId('log-advice').nth(2)).toContainText('You asked: “Is this hand slow?”');
+  // Saved with the game, and never in Claude's chat.
+  const side = await page.evaluate((id) => JSON.parse(localStorage.getItem(`tt3.game.${id}.claude`)!) as { advisor: { lines: unknown[] }; seats: { p2?: { chat?: unknown[] } } }, spec.id);
+  expect(side.advisor.lines).toHaveLength(3);
+  expect(side.seats.p2?.chat ?? []).toHaveLength(0);
+});
+
+test('a game between two people has no advisor', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((s) => {
+    localStorage.clear();
+    const { seats: _c, ...two } = s;
+    localStorage.setItem(`tt3.game.${s.id}`, JSON.stringify({ build: 'test', spec: two, choices: [], facing: 'p1', revealed: true }));
+  }, spec);
+  await page.goto(`./#game=${spec.id}`);
+  if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').click();
+  await expect(page.getByTestId('keep')).toBeVisible();
+  await expect(page.getByTestId('advice-ask')).toHaveCount(0);
+});

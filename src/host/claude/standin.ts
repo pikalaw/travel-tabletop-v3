@@ -22,7 +22,10 @@ export function standIn(opts: { seed?: number; wrongRate?: number; ms?: number }
     const lastText = [...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string } | undefined;
     const q = lastText?.text ?? '';
     // Chat with no question gets a short reply with "say", echoing the person's last line.
-    const content: Block[] = q.includes('No question for you now')
+    // The advisor's follow-ups (the person's "Tell me more" or question) get a line with "say".
+    const content: Block[] = q.includes('Answer the player with the say tool')
+      ? [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'say', input: { text: `(stand-in) more: ${q.slice(0, 40)}` } }]
+      : q.includes('No question for you now')
       ? [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'say', input: { text: `(stand-in) heard: ${lastChat(body.messages.at(-1)!.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n'))}` } }]
       : [{ type: 'tool_use', id: `toolu_standin_${n}`, name: 'choose', input: answerFor(q, rand, (opts.wrongRate ?? 0) > 0 && rand(1000) < (opts.wrongRate ?? 0) * 1000) }];
     const total = JSON.stringify(body.system).length + JSON.stringify(body.messages).length;
