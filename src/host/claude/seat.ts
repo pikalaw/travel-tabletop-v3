@@ -11,14 +11,14 @@
  * the timing mask on those (scratchpad D5), and the measurement script simulates it.
  */
 import { answer } from '../../engine/engine';
-import { other, type GameState, type PlayerId } from '../../engine/types';
+import type { GameState, PlayerId } from '../../engine/types';
 import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
 import { GAME_CACHE, noAnswer, PROMPT, request, system, withReply, withTurn, type Block, type Conversation, type DeckNames, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
-import { logLines, reviewLines, seatView } from './view';
+import { logLines, seatView } from './view';
 
 /** Whatever answers a request: the API client, or the stand-in. */
 export type Brain = (body: ReturnType<typeof request>) => Promise<Reply>;
@@ -81,8 +81,6 @@ export interface Seat {
   inbox?: string[];
   /** What the chat replies cost, in dollars: decisions keep theirs in their records. */
   chatCost?: number;
-  /** Its review of the finished game (prompt v12): written once, so the Review button is then off. */
-  review?: { text: string; at: number; cost: number };
   /** Claude's side just before its last decision, so an undo back through that one pass can put it back (D18, revised). */
   mark?: SeatMark;
   /** The persona's line at the end of every message (prompts v6 and v7), fixed with the system text; other seats have none. */
@@ -205,26 +203,6 @@ export async function reply(seat: Seat, s: GameState, brain: Brain): Promise<str
   const said = sayText(r.content) || ((chooseCall(r.content)?.input.say ?? '').trim());
   if (!said) return null;
   (seat.chat ??= []).push({ from: seat.me, text: said, at: s.events.length, turn: s.turn });
-  return said;
-}
-
-/**
- * Claude's review of the finished game for the person (prompt v12): one call with the whole game,
- * the hands in `open` shown (session.reviewSees), answered with "say". Once per game: a seat with a
- * review returns it without asking again. Kept only as the seat's `review`, not in the chat, where it
- * would read as something said during the game. Returns the review, or null if Claude wrote none.
- */
-export async function review(seat: Seat, states: readonly GameState[], open: readonly PlayerId[], brain: Brain, prompt: Prompt = PROMPT): Promise<string | null> {
-  if (seat.review) return seat.review.text;
-  const end = states[states.length - 1]!;
-  const question = prompt.REVIEW?.(end.setup.players[other(seat.me)].name, end.setup.players[seat.me].name);
-  if (!question || !end.result) return null;
-  const game = `The game, start to end:\n${reviewLines(states, seat.chat ?? [], open).join('\n')}`;
-  const r = await brain(request(seat.persona.model, seat.system, { messages: [{ role: 'user', content: [{ type: 'text', text: game }, { type: 'text', text: [question, seat.personaLine ?? ''].filter(Boolean).join('\n\n') }] }] }));
-  seat.chatCost = (seat.chatCost ?? 0) + r.cost;
-  const said = sayText(r.content);
-  if (!said) return null;
-  seat.review = { text: said, at: end.events.length, cost: r.cost }; // its one copy: not a chat line
   return said;
 }
 

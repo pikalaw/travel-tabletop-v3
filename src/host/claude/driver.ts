@@ -11,7 +11,7 @@ import type { Session } from '../session';
 import { packetName, type PickNote } from './packets';
 import type { DeckNames } from './prompt';
 import { persona as personaById } from './personas';
-import { decide, hear, markBefore, newSeat, note, reply, review, type Brain, type Seat } from './seat';
+import { decide, hear, markBefore, newSeat, note, reply, type Brain, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
 export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 3500];
@@ -31,8 +31,6 @@ export interface Driver {
    * asked before that call runs takes the line instead. Resolves with what Claude said, or null.
    */
   chat(p: PlayerId, from: PlayerId, text: string, now: () => GameState): Promise<string | null>;
-  /** Claude's review of the finished game (prompt v12), reading the hands in `open`; once per game. */
-  review(p: PlayerId, states: readonly GameState[], open: readonly PlayerId[]): Promise<string | null>;
   /** Claude's seats, with their conversations and decision records: saved with the game (D19). */
   seats: Partial<Record<PlayerId, Seat>>;
 }
@@ -70,10 +68,6 @@ export function driver(o: {
     chat(p, from, text, now) {
       hear(seatFor(now(), p), now(), from, text);
       return enqueue(() => reply(seats[p]!, now(), o.brain).catch((e: unknown) => { note(seats[p]!, now(), `Chat reply failed: ${e instanceof Error ? e.message : String(e)}`); throw e; }));
-    },
-    review(p, states, open) {
-      const seat = seatFor(states[states.length - 1]!, p);
-      return enqueue(() => review(seat, states, open, o.brain));
     },
     discard(p, s, by) {
       const seat = seats[p];

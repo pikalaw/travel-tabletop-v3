@@ -162,34 +162,3 @@ export function logLines(s: GameState, me: PlayerId, chat: ChatLine[], from: num
   while (c < chat.length) out.push(say(chat[c++]!));
   return out;
 }
-
-/**
- * A finished game as a review reads it: every log line, with the private lines of the players in
- * `open` (both, once it has ended: session.reviewSees), the chat, and each open player's hand at the
- * start of each of their turns and at the end, so a card held all game shows.
- */
-export function reviewLines(states: readonly GameState[], chat: ChatLine[], open: readonly PlayerId[]): string[] {
-  const end = states[states.length - 1]!;
-  const say = (l: ChatLine) => `Turn ${l.turn}, chat, ${name(end, l.from)}: "${l.text}"`;
-  const hand = (s: GameState, p: PlayerId) => s.zones[`${p}.hand`].map((id) => s.objects[id] ? characteristics(s, s.objects[id]).name : '?').join(', ') || 'no cards';
-  const hands = new Map<number, GameState>(); // the first state of each turn: its hands as the turn begins
-  for (const s of states) if (!hands.has(s.turn)) hands.set(s.turn, s);
-  const out: string[] = [];
-  let c = 0;
-  let turn = -1;
-  for (let i = 0; i < end.events.length; i++) {
-    const e = end.events[i]!;
-    if (e.turn !== turn) {
-      turn = e.turn;
-      const at = hands.get(turn);
-      const active = at && turn > 0 ? at.active : null;
-      if (at && active && open.includes(active)) out.push(`Turn ${turn} begins: ${name(end, active)}'s hand: ${hand(at, active)}.`);
-    }
-    while (c < chat.length && chat[c]!.at <= i) out.push(say(chat[c++]!));
-    if (e.seen && open.includes(e.seen.by)) out.push(`Turn ${e.turn}: (only ${name(end, e.seen.by)} saw) ${e.seen.text}`);
-    else if (e.text) out.push(`Turn ${e.turn}: ${e.text}`);
-  }
-  while (c < chat.length) out.push(say(chat[c++]!));
-  for (const p of open) out.push(`At the end, ${name(end, p)}'s hand: ${hand(end, p)}.`);
-  return out;
-}

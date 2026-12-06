@@ -103,12 +103,6 @@ export const visibleHand = (x: Session): PlayerId | null => (x.holder === 'both'
 /** The hands a replay of the game draws face up (principle 2): both, once the game has ended; none before. */
 export const replayHands = (x: Session): PlayerId[] => (current(x.game).result ? ['p1', 'p2'] : []);
 
-/**
- * Whose hidden cards a review of the game may read (principle 2): both players' hands and private
- * lines once the game has ended, like a replay; none before, so a review can't start mid-game.
- */
-export const reviewSees = (x: Session): PlayerId[] => replayHands(x);
-
 /** A line of the log as shown: `i` is its event's place in the log, `own` marks a private line shown to its owner. */
 export interface LogLine { i: number; turn: number; text: string; own?: PlayerId }
 

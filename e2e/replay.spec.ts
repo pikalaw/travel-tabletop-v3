@@ -44,18 +44,10 @@ test('a finished game replays stop by stop and turn by turn, with both hands ope
   await expect(page.getByTestId('replay-start')).toBeVisible();
 });
 
-test("a finished game against Claude gets one review, after a confirmation, and reads it again; a game between two people has no Review", async ({ page }) => {
-  const open = async (game: object) => {
-    await page.goto('./');
-    await page.evaluate((g) => {
-      localStorage.clear();
-      localStorage.setItem('tt3.claude.standin', '1');
-      localStorage.setItem('tt3.game.finished', JSON.stringify({ build: 'test', ...g }));
-    }, game);
-    await page.goto('./#game=finished');
-  };
-  await open(saved);
-  // The finished footer's buttons are icons: holding one says what it does.
+test("a finished game's footer buttons are icons: holding one says what it does, and doesn't press it", async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((g) => { localStorage.clear(); localStorage.setItem('tt3.game.finished', JSON.stringify({ build: 'test', ...g })); }, saved);
+  await page.goto('./#game=finished');
   const b = (await page.getByTestId('replay-start').boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
@@ -64,32 +56,6 @@ test("a finished game against Claude gets one review, after a confirmation, and 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
   await expect(page.getByTestId('replay')).toHaveCount(0); // holding didn't start the replay
-  await page.screenshot({ path: 'test-results/finished-footer.png' });
-  const button = page.getByTestId('review-start');
-  await expect(button).toHaveAccessibleName('Review');
-  // Are you sure? Cancel asks nothing.
-  await button.click();
-  await expect(page.getByTestId('confirm-review')).toBeVisible();
-  await page.getByTestId('review-close').click();
-  await expect(button).toHaveAccessibleName('Review');
-  // Confirmed: the review shows in its sheet, and the button then reads it again.
-  await button.click();
-  await page.getByTestId('confirm-review').click();
-  await expect(page.getByTestId('review-text')).toContainText(/\(stand-in\) review of \d+ lines/);
-  await expect(page.getByTestId('confirm-review')).toHaveCount(0);
-  await page.getByTestId('review-close').click();
-  await expect(button).toHaveAccessibleName('Read the review');
-  // Saved with the game: after opening it again, the button shows the same review and asks nothing.
-  await page.reload();
-  await page.getByTestId('review-start').click();
-  await expect(page.getByTestId('review-text')).toContainText(/\(stand-in\) review of \d+ lines/);
-  await expect(page.getByTestId('confirm-review')).toHaveCount(0);
-
-  const { spec } = saved as { spec: Record<string, unknown> };
-  const { seats: _claude, ...twoPeople } = spec;
-  await open({ ...saved, spec: twoPeople });
-  await expect(page.getByTestId('replay-start')).toBeVisible();
-  await expect(page.getByTestId('review-start')).toHaveCount(0);
 });
 
 test("a finished game's footer: the result whole, the buttons beside it while they fit and under it when they don't", async ({ page }) => {
