@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { packetPlayable } from '../cards/coverage';
+import { deckSummary } from '../cards/deck-summary';
 import { pool } from '../cards/pool';
 import type { Packet } from '../cards/types';
 import { nextInt, seedRng } from '../engine/engine';
@@ -71,6 +72,25 @@ function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => v
   );
 }
 
+const COLOR_WORD: Record<string, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+
+/** The deck summary (PRD, Decks): counted from the card data once three packets are picked. */
+function DeckFacts({ packets, who }: { packets: string[]; who: PlayerId }) {
+  const d = deckSummary(pool, packets);
+  const [one, two, three, four, more] = d.curve;
+  const colors = (x: string) => [...x].map((c) => COLOR_WORD[c]).join(' and ');
+  return (
+    <div class="deck-facts" data-testid={`deck-summary-${who}`}>
+      <p><b>{d.creatures} creatures</b>, by cost: {one} one-drop{one === 1 ? '' : 's'}, {two} at 2, {three} at 3, {four} at 4, {more} at 5 or more</p>
+      <p>Flyers {d.flyers} · Reach {d.reach} · Removal {d.removal} · Other spells {d.otherSpells} · Lands {d.lands}</p>
+      {d.offColor.map((o) => (
+        <p key={o.name} class="warn">⚠ {o.name} needs {colors(o.colors)}: {o.sources.length ? `your ${colors(o.colors)} comes only from ${o.sources.join(' and ')}` : `nothing in this deck makes ${colors(o.colors)}`}.</p>
+      ))}
+      {d.hybrid.length > 0 && <p class="dim">Hybrid, castable with your {colors(d.colors)} mana: {d.hybrid.join(', ')}.</p>}
+    </div>
+  );
+}
+
 function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColor }: {
   who: PlayerId; name: string; picked: string[]; colors: Record<PlayerId, string>; otherName: string;
   /** Absent for a seat that is Claude's: it takes its persona's name. */
@@ -100,6 +120,7 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
       </div>
       {hardToTell(colors.p1, colors.p2) && <p class="color-note" data-testid="color-note">Red and green look alike to some colour-blind players.</p>}
       <p class="deck-line">Deck: {picked.length} of 3 packets · {picked.length * 20} cards <Pips colors={COLOR_ORDER.filter((c) => deckColors.includes(c))} /></p>
+      {picked.length === 3 && <DeckFacts packets={picked} who={who} />}
       {/* The packet guide (PRD, "Choosing packets"): a page the app ships and keeps offline, built by scripts/packet-guide.ts. */}
       <p class="guide-link"><a href="./packets.html" target="_blank" rel="noopener" data-testid="packet-guide">Which packets? Read the guide ›</a></p>
       {groups.map(([title, packets]) => (

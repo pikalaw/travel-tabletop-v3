@@ -283,3 +283,20 @@ test('a line joins each blocker to its attacker, from the declaration until comb
   await page.getByTestId('block').click();
   await expect(page.getByTestId('block-lines').locator('line')).toHaveCount(1);
 });
+
+test('setup sums up a picked deck: creatures by cost, flyers, reach, removal, and a card its lands can\'t cast', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  await expect(page.getByTestId('deck-summary-p1')).toHaveCount(0); // until three are picked
+  for (const id of ['js-adaptive', 'js-katara']) await page.getByTestId(`packet-p1-${id}`).click();
+  await expect(page.getByTestId('deck-summary-p1')).toHaveCount(0);
+  await page.getByTestId('packet-p1-bb-waterbending').click();
+  const facts = page.getByTestId('deck-summary-p1');
+  await expect(facts).toContainText('22 creatures, by cost: 1 one-drop, 4 at 2, 8 at 3, 5 at 4, 4 at 5 or more');
+  await expect(facts).toContainText('Flyers 5 · Reach 0');
+  await expect(facts).toContainText("⚠ Glider Kids needs white: your white comes only from 3 Thriving Isle and Bender's Waterskin.");
+  await expect(facts).toContainText('Hybrid, castable with your blue mana: Sokka, Lateral Strategist, Cat-Owl.');
+  await facts.screenshot({ path: 'test-results/deck-summary.png' });
+});
