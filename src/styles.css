@@ -28,6 +28,7 @@ button { font: inherit; color: inherit; }
 .small { font-size: 12px; }
 
 .btn { border-radius: 10px; padding: 9px 13px; font-weight: 700; background: #1f3328; color: var(--ink); border: 1px solid var(--line); white-space: nowrap; cursor: pointer; }
+.btn.icon { min-width: 46px; padding: 9px 11px; font-size: 1.2em; line-height: 1.1; }
 .btn.primary { background: var(--gold); color: #17130a; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.tiny { padding: 1px 7px; font-size: 11px; border-radius: 6px; }

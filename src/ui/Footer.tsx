@@ -68,10 +68,11 @@ export function Footer(f: FooterProps) {
       <div class="foot">
         <span class="say"><b>{r?.winner ? `${playerName(s, r.winner)} wins` : 'A draw'}</b> · {r?.reason}</span>
         {menu}
-        {f.onReplay && <button class="btn" onClick={f.onReplay} data-tip="Watch the game again, one step at a time." data-testid="replay-start">Replay</button>}
-        {f.review && <button class="btn" onClick={f.review.onReview} data-tip={f.review.done ? 'Read the review again.' : 'Ask Claude to review the game, with both hands open: once per game.'} data-testid="review-start">{f.review.done ? '📝 Read' : '📝 Review'}</button>}
-        <button class="btn" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} data-tip="Play again with the same decks; the loser chooses to play or draw." data-testid="rematch">Rematch</button>
-        <button class="btn primary" onClick={f.onExit} data-testid="home">Home</button>
+        {/* Icons, to leave room for the result; holding one says what it does. */}
+        {f.onReplay && <button class="btn icon" onClick={f.onReplay} aria-label="Replay" data-tip="Replay: watch the game again, one step at a time." data-testid="replay-start">⏪</button>}
+        {f.review && <button class="btn icon" onClick={f.review.onReview} aria-label={f.review.done ? 'Read the review' : 'Review'} data-tip={f.review.done ? "Read the review: Claude's review of this game, again." : 'Review: ask Claude to review the game, with both hands open. Once per game.'} data-testid="review-start" data-done={f.review.done ? '1' : undefined}>{f.review.done ? '📖' : '📝'}</button>}
+        <button class="btn icon" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} aria-label="Rematch" data-tip="Rematch: play again with the same decks; the loser chooses to play or draw." data-testid="rematch">🔁</button>
+        <button class="btn primary icon" onClick={f.onExit} aria-label="Home" data-tip="Home: back to the home screen." data-testid="home">🏠</button>
       </div>
     );
   }

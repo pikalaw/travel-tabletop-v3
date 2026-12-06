@@ -55,20 +55,30 @@ test("a finished game against Claude gets one review, after a confirmation, and 
     await page.goto('./#game=finished');
   };
   await open(saved);
+  // The finished footer's buttons are icons: holding one says what it does.
+  const b = (await page.getByTestId('replay-start').boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+  await page.waitForTimeout(700);
+  await expect(page.getByTestId('tip')).toHaveText('Replay: watch the game again, one step at a time.');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(400);
+  await expect(page.getByTestId('replay')).toHaveCount(0); // holding didn't start the replay
+  await page.screenshot({ path: 'test-results/finished-footer.png' });
   const button = page.getByTestId('review-start');
-  await expect(button).toHaveText('📝 Review');
+  await expect(button).toHaveAccessibleName('Review');
   // Are you sure? Cancel asks nothing.
   await button.click();
   await expect(page.getByTestId('confirm-review')).toBeVisible();
   await page.getByTestId('review-close').click();
-  await expect(button).toHaveText('📝 Review');
+  await expect(button).toHaveAccessibleName('Review');
   // Confirmed: the review shows in its sheet, and the button then reads it again.
   await button.click();
   await page.getByTestId('confirm-review').click();
   await expect(page.getByTestId('review-text')).toContainText(/\(stand-in\) review of \d+ lines/);
   await expect(page.getByTestId('confirm-review')).toHaveCount(0);
   await page.getByTestId('review-close').click();
-  await expect(button).toHaveText('📝 Read');
+  await expect(button).toHaveAccessibleName('Read the review');
   // Saved with the game: after opening it again, the button shows the same review and asks nothing.
   await page.reload();
   await page.getByTestId('review-start').click();
