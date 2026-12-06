@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameState } from '../../src/engine/types';
 import { ask, questionText } from '../../src/host/claude/questions';
 import { persona } from '../../src/host/claude/personas';
-import { cardReference, request, system, turnText, withCache, withReply, withTurn, type Block, type Conversation } from '../../src/host/claude/prompt';
+import { cardReference, request, seenCards, system, turnText, withCache, withReply, withTurn, type Block, type Conversation } from '../../src/host/claude/prompt';
 import { CACHE_ITEM, cacheTtl } from '../../src/host/claude/brains';
 import { PROMPTS } from '../../src/host/claude/prompts';
 import { newSeat } from '../../src/host/claude/seat';
@@ -109,6 +109,29 @@ describe('where the persona goes', () => {
     // A seat keeps the line with its system text: one begun under v5 has none.
     expect(newSeat(s, 'p2', teacher, PROMPTS.v6!).personaLine).toBe(`As your <persona> says: ${teacher.short}`);
     expect(newSeat(s, 'p2', teacher, PROMPTS.v5!).personaLine).toBeUndefined();
+  });
+
+  it("knows only its own deck from v13: its cards and the tokens in the reference, the opponent's once public", () => {
+    const ref = (prompt: string) => (system(s.setup, 'p2', persona('toph'), PROMPTS[prompt]!)[0] as { text: string }).text;
+    const name = (p: 'p1' | 'p2') => new Set(s.setup.players[p].deck.map((id) => s.setup.cards[id]!.name));
+    const mine = name('p2');
+    const theirs = [...name('p1')].filter((n) => !mine.has(n) && !/^(Plains|Island|Swamp|Mountain|Forest)$/.test(n));
+    expect(theirs.length).toBeGreaterThan(0);
+    for (const n of theirs) {
+      expect(ref('v11')).toContain(`\n${n} ·`);
+      expect(ref('v13')).not.toContain(`\n${n} ·`);
+    }
+    expect(ref('v13')).toContain("Your opponent's deck is hidden from you");
+    // Seen once its name is public: in a log line, or on the board.
+    const one = theirs[0]!;
+    expect(seenCards(s.setup, 'p2', 'p1', 'Turn 3: Lawrence plays Island')).toEqual([]);
+    expect(seenCards(s.setup, 'p2', 'p1', `Turn 3: Lawrence casts ${one}`).join('\n')).toContain(`${one} ·`);
+  });
+
+  it("doesn't count a name seen inside a longer one", () => {
+    const setup = { ...s.setup, players: { p1: { name: 'A', deck: ['x'] }, p2: { name: 'B', deck: ['y'] } }, cards: { x: { ...Object.values(s.setup.cards)[0]!, name: 'Sokka' }, y: { ...Object.values(s.setup.cards)[0]!, name: 'Gran-Gran' } } };
+    expect(seenCards(setup, 'p2', 'p1', 'Turn 2: A casts Sokka, Lateral Strategist')).toEqual([]);
+    expect(seenCards(setup, 'p2', 'p1', 'Turn 2: A casts Sokka')).toHaveLength(1);
   });
 
   it('names the decks from v11: each player\'s packets, and how Claude\'s were picked', () => {

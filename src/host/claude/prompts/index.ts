@@ -12,16 +12,19 @@ import * as v9 from './v9';
 import * as v10 from './v10';
 import * as v11 from './v11';
 import * as v12 from './v12';
+import * as v13 from './v13';
 
 /**
  * `PERSONA`, from v6: where the persona goes, last in the system text and a line at the end of each
  * decision. Without it (v1 to v5) the play text opens the system text and nothing is restated.
  * `DECKS`, from v11: the packets of each player's deck, and how Claude's were picked, in the system text.
  * v12 also carried the question for a finished game's review, a feature since removed; its play is v11's.
+ * `HIDDEN_DECK`, from v13: Claude's own deck in the system text, its opponent's cards in each message once public.
  */
 export interface Prompt {
   VERSION: string; RULES: string; APP: string; ANSWERING: string; NOTATION: string;
   PERSONA?: { system: (play: string, who: string) => string; reminder: (short: string) => string };
   DECKS?: (d: DeckNames) => string;
+  HIDDEN_DECK?: { reference: string; seen: string };
 }
-export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12 };
+export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13 };

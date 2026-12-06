@@ -23,13 +23,13 @@ describe("Claude's driver", () => {
     expect(slept).toEqual([MASK_MS.at(-1)]); // the answer took no time: the whole mask is waited
   });
 
-  it("names the game's packets in Claude's system text (prompt v11)", async () => {
+  it("names Claude's own packets in its system text, never its opponent's (prompt v13)", async () => {
     const brain: Brain = async (body) => standIn({ seed: 1, ms: 0 })(body);
     const d = driver({ brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined, decks: { packets: { p1: ['js-toph', 'js-earthbending-2', 'js-earth-rumble-1'], p2: ['js-gliding-1', 'js-gliding-2', 'js-aang'] }, pick: { by: 'random' } } });
     await d.answer(vsClaude(), 'p1');
     const text = JSON.stringify(d.seats.p1!.system);
     expect(text).toContain('yours is three packets of 20 cards, Toph, Earthbending (2) and Earth Rumble (1). They were picked at random.');
-    expect(text).toContain("Your opponent's is Gliding (1), Gliding (2) and Aang.");
+    expect(text).not.toContain('Gliding');
   });
 
   it('asks one question at a time: a second waits for the first', async () => {

@@ -34,6 +34,16 @@ describe("Claude's seat, with the stand-in", () => {
   beforeAll(() => { vi.stubGlobal('fetch', spy); });
   afterAll(() => { vi.unstubAllGlobals(); });
 
+  it("learns its opponent's cards as they become public (prompt v13): none at first, more as the game goes", async () => {
+    const { bodies } = await claudeGame(42);
+    const seen = bodies.map((b) => JSON.stringify(b.messages.at(-1)!.content));
+    const head = "Your opponent's cards seen so far:";
+    expect(seen[0]).not.toContain(head);
+    expect(seen.some((t) => t.includes(head))).toBe(true);
+    const counts = seen.map((t) => (t.includes(head) ? t.split(head)[1]!.split('\\n\\n')[0]!.split('\\n').length : 0));
+    expect(Math.max(...counts)).toBeGreaterThan(counts[0]!);
+  });
+
   it('plays whole games: it asks every decision, and passes ahead through the controller', async () => {
     let finished = 0, ahead = 0;
     for (const seed of [41, 42, 43]) {

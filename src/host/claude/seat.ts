@@ -11,12 +11,12 @@
  * the timing mask on those (scratchpad D5), and the measurement script simulates it.
  */
 import { answer } from '../../engine/engine';
-import type { GameState, PlayerId } from '../../engine/types';
+import { other, type GameState, type PlayerId } from '../../engine/types';
 import { combatAhead, type Move } from '../controller';
 import type { Reply } from './client';
 import type { Persona } from './personas';
 import type { Prompt } from './prompts';
-import { GAME_CACHE, noAnswer, PROMPT, request, system, withReply, withTurn, type Block, type Conversation, type DeckNames, type ToolResult } from './prompt';
+import { GAME_CACHE, noAnswer, PROMPT, request, seenCards, system, withReply, withTurn, type Block, type Conversation, type DeckNames, type ToolResult } from './prompt';
 import { ask, questionText, safeDefault, toChoice, type Answer, type Question } from './questions';
 import { logLines, seatView } from './view';
 
@@ -85,6 +85,8 @@ export interface Seat {
   mark?: SeatMark;
   /** The persona's line at the end of every message (prompts v6 and v7), fixed with the system text; other seats have none. */
   personaLine?: string;
+  /** The heading for the opponent's cards seen so far, in each message (prompt v13); seats on earlier prompts know both decks. */
+  seenHead?: string;
   /**
    * Where the log stood at each earlier call (events and chat lines): the log goes as one block per
    * stretch between calls, the same blocks every time, so the cache holds all but the newest.
@@ -134,7 +136,10 @@ export function rewind(seat: Seat, s: GameState): boolean {
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT, decks?: DeckNames): Seat {
   const personaLine = prompt.PERSONA?.reminder(persona.short);
-  return { me, persona, system: system(s.setup, me, persona, prompt, decks), records: [], chat: [], inbox: [], chatCost: 0, cuts: [], ...(personaLine ? { personaLine } : {}) };
+  return {
+    me, persona, system: system(s.setup, me, persona, prompt, decks, ownedCards(s)[me]), records: [], chat: [], inbox: [], chatCost: 0, cuts: [],
+    ...(personaLine ? { personaLine } : {}), ...(prompt.HIDDEN_DECK ? { seenHead: prompt.HIDDEN_DECK.seen } : {}),
+  };
 }
 
 /** The person's line to Claude: in the chat at once, and owed a reply. */
@@ -174,10 +179,27 @@ function logBlocks(seat: Seat, s: GameState): Block[] {
   return blocks;
 }
 
+/** The cards each player owns in this state, by card id: a game's are its decks, a test position's may be more. */
+const ownedCards = (s: GameState): Record<PlayerId, string[]> => {
+  const out: Record<PlayerId, string[]> = { p1: [], p2: [] };
+  for (const o of Object.values(s.objects)) out[o.owner].push(o.card);
+  return out;
+};
+
+/**
+ * The opponent's cards seen so far, with their rules text (prompt v13): those named in a public log
+ * line or on the board as this seat sees it. '' for a seat that knows both decks, or before any is seen.
+ */
+function opponentSeen(seat: Seat, s: GameState): string {
+  if (!seat.seenHead) return '';
+  const lines = seenCards(s.setup, seat.me, other(seat.me), [...s.events.map((e) => e.text), seatView(s, seat.me)].join('\n'), ownedCards(s));
+  return lines.length ? `${seat.seenHead}\n${lines.join('\n')}` : '';
+}
+
 /** One message: the log, then the board (if any), the reminder (if any) and the question. */
 function messageFor(seat: Seat, s: GameState, board: string, question: string): Conversation {
   const reminder = reminderOf(seat);
-  const tail = [board, reminder ? `Your reminder (set on turn ${reminder.turn}): ${reminder.text}` : '', question, seat.personaLine ?? ''].filter(Boolean).join('\n\n');
+  const tail = [opponentSeen(seat, s), board, reminder ? `Your reminder (set on turn ${reminder.turn}): ${reminder.text}` : '', question, seat.personaLine ?? ''].filter(Boolean).join('\n\n');
   return { messages: [{ role: 'user', content: [...logBlocks(seat, s), { type: 'text', text: tail }] }] };
 }
 

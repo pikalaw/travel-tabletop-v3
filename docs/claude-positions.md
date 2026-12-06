@@ -16,3 +16,5 @@ Runs of `scripts/measure-claude.ts --positions` (v3.5 M1 task 7 onwards): small 
 | 2026-12-03T04-47-15-v6-sonnet-5-5-positions | claude-sonnet-5-5 | azula | 45/45 | none |
 | 2026-12-03T04-49-16-v6-sonnet-5-5-positions | claude-sonnet-5-5 | zuko | 39/45 | bad attack 0/3, crack-back 0/3 |
 | 2026-12-03T15-57-16-v8-sonnet-5-5-positions | claude-sonnet-5-5 | expert | 45/45 | none |
+| 2026-12-06T19-51-06-v13-sonnet-5-5-positions | claude-sonnet-5-5 | expert | 14/15 | removal target 0/1: not a fair score. A test position's cards aren't in its deck lists, and v13's first draft built Claude's card reference from the deck list alone, so Explosive Shot, in Claude's hand, had no rules text; it guessed an instant. Fixed (the cards a player owns on the table count too) and run again below |
+| 2026-12-06T19-53-19-v13-sonnet-5-5-positions | claude-sonnet-5-5 | expert | 44/45 | menace 2/3 |

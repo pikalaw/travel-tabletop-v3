@@ -292,6 +292,20 @@ matters in play; most picks should leave none, and a note it doesn't need is noi
 decision's context. Play is otherwise v10's. Not measured: whether the pick writes notes, and
 whether they help, is for game records to show.
 
+## Prompt v13: Claude knows only its own deck
+
+Lawrence's point: in paper Jumpstart nobody shows a decklist, and under a random pick he wouldn't know
+Claude's packets either; yet from v1 Claude's system text held every card of both decks. v13 keeps
+only Claude's own cards (and the tokens) in the reference, drops the opponent's packet names from
+the deck line, and adds to each decision's message the opponent's cards seen so far, each with its
+rules text, once its name has been public (a public log line or the board). On the test positions,
+expert, three repeats: **44/45**, the one miss the menace position at 2/3, as under v5 and v6 (and
+for the same reason, holding the menace attacker back as a blocker), so hiding the deck cost nothing
+measurable there. A first run scored 14/15 for a measurement fault, not the prompt: a position's
+cards aren't in its deck lists, so Claude's own Explosive Shot had no rules text; the reference now
+counts the cards a player owns on the table too. What the positions can't show is the cost in real
+games of not knowing what might come (a trick, a flash blocker); game records will.
+
 ## Lessons (2026-12-03)
 
 What the prompt changes from v4 to v9 taught, each tied to the evidence above. The working story
