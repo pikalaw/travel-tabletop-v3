@@ -211,7 +211,8 @@ export async function reply(seat: Seat, s: GameState, brain: Brain): Promise<str
 /**
  * Claude's review of the finished game for the person (prompt v12): one call with the whole game,
  * the hands in `open` shown (session.reviewSees), answered with "say". Once per game: a seat with a
- * review returns it without asking again. Returns the review, or null if Claude wrote none.
+ * review returns it without asking again. Kept only as the seat's `review`, not in the chat, where it
+ * would read as something said during the game. Returns the review, or null if Claude wrote none.
  */
 export async function review(seat: Seat, states: readonly GameState[], open: readonly PlayerId[], brain: Brain, prompt: Prompt = PROMPT): Promise<string | null> {
   if (seat.review) return seat.review.text;
@@ -223,8 +224,7 @@ export async function review(seat: Seat, states: readonly GameState[], open: rea
   seat.chatCost = (seat.chatCost ?? 0) + r.cost;
   const said = sayText(r.content);
   if (!said) return null;
-  seat.review = { text: said, at: end.events.length, cost: r.cost };
-  (seat.chat ??= []).push({ from: seat.me, text: said, at: end.events.length, turn: end.turn });
+  seat.review = { text: said, at: end.events.length, cost: r.cost }; // its one copy: not a chat line
   return said;
 }
 

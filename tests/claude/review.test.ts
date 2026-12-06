@@ -18,7 +18,7 @@ function game(seed: number, limit = 5000): { g: Game; bodies: Parameters<Brain>[
 const sent = (body: Parameters<Brain>[0]) => body.messages.at(-1)!.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n');
 
 describe("Claude's review of a finished game", () => {
-  it('reads the whole game with both hands open, writes once, and joins the chat', async () => {
+  it('reads the whole game with both hands open, writes once, and keeps it out of the chat', async () => {
     const { g, bodies, brain } = game(3);
     expect(current(g).result).toBeTruthy();
     const seat = newSeat(g.states[0]!, 'p2', persona('teacher'));
@@ -29,7 +29,7 @@ describe("Claude's review of a finished game", () => {
     expect(asked).toMatch(/Turn 1 begins: \w+'s hand: /);
     expect(asked).toMatch(/At the end, \w+'s hand: /);
     expect(seat.review?.text).toBe(text);
-    expect(seat.chat?.at(-1)).toMatchObject({ from: 'p2', text });
+    expect(seat.chat ?? []).not.toContainEqual(expect.objectContaining({ text })); // one copy: the seat's review, not a chat line
     // Once per game: asking again gives the same review without calling Claude.
     expect(await review(seat, g.states, ['p1', 'p2'], brain)).toBe(text);
     expect(bodies).toHaveLength(1);

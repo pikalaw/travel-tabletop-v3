@@ -279,7 +279,6 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     setReviewNote(null);
     setReviewing(true);
     const x = latest.current.session;
-    bubbled.current = (side.seats[claudeSeat]?.chat ?? []).length + 1; // read in the review sheet: no bubble
     drv.review(claudeSeat, x.game.states, reviewSees(x))
       .then((text) => { saveClaude(spec.id, side); if (!text) setReviewNote('Claude wrote no review: try again.'); })
       .catch((e: unknown) => { saveClaude(spec.id, side); setReviewNote(failureText(e)); })
