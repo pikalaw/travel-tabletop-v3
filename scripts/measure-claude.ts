@@ -7,6 +7,7 @@
  *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
  *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
  *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7; --only <name> for one)
+ *   npx vite-node scripts/measure-claude.ts --advisor                     (the advisor on the positions and Lawrence's opening hands)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
  *   npx vite-node scripts/measure-claude.ts --styles --personas trash-talker,expert --prompts v5,v6 --repeats 3
@@ -38,7 +39,9 @@ import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/cl
 import { standIn } from '../src/host/claude/standin';
 import { pickPackets, type PacketPick } from '../src/host/claude/packets';
 import { randomPlayer, simplePlayer } from './opponents';
-import { POSITIONS, STYLES } from './positions';
+import { MULLIGANS, POSITIONS, STYLES, type Position } from './positions';
+import { advisorPersona } from '../src/host/claude/advisor';
+import { VERSION as ADVISOR_VERSION } from '../src/host/claude/prompts/advisor-v1';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -104,6 +107,8 @@ async function main() {
     const list = (k: string, all: string[]) => (typeof a[k] === 'string' ? String(a[k]).split(',') : all);
     return styles(brain, list('personas', [persona.id]).map((id) => ({ ...personaById(id), model })), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget, typeof a.only === 'string' ? String(a.only).split(',') : undefined);
   }
+  // The advisor (PRD, "The advisor"): the positions and Lawrence's opening hands, advised from the deciding seat.
+  if (a.advisor) return positions(brain, { ...advisorPersona(), model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined, [...POSITIONS, ...MULLIGANS]);
   if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
   if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
@@ -240,13 +245,13 @@ async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Pro
 }
 
 /** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
-async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string, list: Position[] = POSITIONS) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}${persona.id === 'advisor' ? `-${ADVISOR_VERSION}` : ''}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   const missed: string[] = [];
   let right = 0, total = 0;
-  console.log(`Run ${run}: ${POSITIONS.length} positions × ${repeats}, ${dry ? 'stand-in' : persona.model}, persona ${persona.id}, budget $${budget}`);
-  for (const p of POSITIONS.filter((x) => !only || x.name.includes(only))) {
+  console.log(`Run ${run}: ${list.length} positions × ${repeats}, ${dry ? 'stand-in' : persona.model}, persona ${persona.id}, budget $${budget}`);
+  for (const p of list.filter((x) => !only || x.name.includes(only))) {
     let n = 0;
     for (let k = 0; k < repeats; k++) {
       const { s, ids } = p.build();
@@ -259,6 +264,7 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
       }
       const good = p.good(choice, ids, s);
       n += good ? 1 : 0;
+      if (persona.id === 'advisor') console.log(`    ${good ? '✓' : '✗'} ${seat.records.at(-1)?.say ?? '(said nothing)'}`);
       for (const rec of seat.records) lines.push(JSON.stringify({ position: p.name, expect: p.expect, good, ...rec }));
     }
     right += n; total += repeats;

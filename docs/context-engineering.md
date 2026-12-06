@@ -353,3 +353,24 @@ for attention. Half of that held up.
   top of its library (after a scry or a "put on top"); that knowledge lives only in the
   conversation. Showing it needs the engine to track what each player has seen of a library.
 - **Rebuild the two style positions** that don't measure their choice.
+
+## Experiment 5: the advisor, before it has a screen (advisor-v1)
+
+The advisor (PRD, "The advisor") is a seat on the person's side: prompt v13 (its own deck, the
+opponent's cards once public), with the advisor's prompt in the persona's place. It answers with
+`choose` (the option it would take, never played) and `say` (what the person reads), so it can be
+scored like Claude's play. The set: the 15 test positions, and 12 of Lawrence's opening hands from
+his game records (`scripts/mulligan-hands.json`), 5 to mulligan and 7 to keep, each with the answer
+I'd defend. `measure-claude.ts --advisor --repeats 3`, Sonnet 5.5: **76/81, $0.59** ($0.007 an answer).
+
+- **Hands: 33/36.** Every land count and curve it named was right. The 3 misses are one hand, the
+  keep from the Zuko game (three Islands, Bender's Waterskin, Glider Kids, Octopus Form, The Terror
+  of Serpent's Pass): it said keep each time, noting the white Glider Kids can't be cast yet and the
+  7-drop is far off. My label was mulligan, on the reasoning that nothing is castable before turn 4
+  against red; but at the mulligan the advisor can't know the opponent is red (v13 hides decks), and
+  in a vacuum three lands and a mana rock is a common keep. The label was the contestable one.
+- **Positions: 43/45.** The miss is menace (1/3), the position Claude's play also splits on: it kept
+  the 1/3 menace home to block the 2/3, rather than deal 1 for free.
+- **The advice reads as asked:** recommendation first, then the deciding facts, cards and numbers
+  named, two or three sentences ("Don't attack. You're at 5 life and they have 6 power across
+  Aardvark Sloth and Dragon Moose. If your creatures tap to attack, they swing back for lethal.").

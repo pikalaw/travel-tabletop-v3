@@ -1,0 +1,436 @@
+[
+ {
+  "name": "mulligan vs the Trash-Talker",
+  "expect": "mulligan: one land, against a deck going second",
+  "want": "mulligan",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "The Trash-Talker"
+   },
+   "packets": {
+    "p1": [
+     "js-toph",
+     "js-earthbending-2",
+     "js-bumi"
+    ],
+    "p2": [
+     "bb-zuko-tutorial",
+     "js-rebelling-2",
+     "js-firebending-2"
+    ]
+   },
+   "first": "p1",
+   "seed": 486097735
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs the Quiet Expert",
+  "expect": "mulligan: no lands",
+  "want": "mulligan",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "The Quiet Expert"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "js-gliding-1",
+     "js-gliding-2",
+     "js-aang"
+    ]
+   },
+   "first": "p1",
+   "seed": 389773292
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Claude (turn 49 game)",
+  "expect": "mulligan: one land",
+  "want": "mulligan",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "js-azula",
+     "js-relentless-1",
+     "js-siege-engines"
+    ]
+   },
+   "first": "p2",
+   "seed": 1927941880
+  },
+  "choices": [
+   {
+    "choice": {
+     "kind": "mulligan"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326449301
+   },
+   {
+    "choice": {
+     "kind": "keep"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326451903
+   },
+   {
+    "choice": {
+     "kind": "bottom",
+     "cards": [
+      "o147"
+     ]
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326454142
+   }
+  ]
+ },
+ {
+  "name": "mulligan vs Claude (turn 49 game), after a mulligan",
+  "expect": "mulligan: no lands, after a mulligan",
+  "want": "mulligan",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "js-azula",
+     "js-relentless-1",
+     "js-siege-engines"
+    ]
+   },
+   "first": "p2",
+   "seed": 1927941880
+  },
+  "choices": [
+   {
+    "choice": {
+     "kind": "mulligan"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326449301
+   },
+   {
+    "choice": {
+     "kind": "keep"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326451903
+   },
+   {
+    "choice": {
+     "kind": "bottom",
+     "cards": [
+      "o147"
+     ]
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796326454142
+   },
+   {
+    "choice": {
+     "kind": "mulligan"
+    },
+    "player": "p1",
+    "auto": false,
+    "at": 1796326467793
+   }
+  ]
+ },
+ {
+  "name": "mulligan vs Zuko",
+  "expect": "mulligan: nothing castable before turn 4 (Glider Kids needs white this hand can't make, Terror costs 7), on the draw against red",
+  "want": "mulligan",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Zuko"
+   },
+   "packets": {
+    "p1": [
+     "js-adaptive",
+     "js-katara",
+     "bb-waterbending"
+    ],
+    "p2": [
+     "bb-zuko-tutorial",
+     "bb-firebending",
+     "js-rebelling-1"
+    ]
+   },
+   "first": "p2",
+   "seed": 1963177702
+  },
+  "choices": [
+   {
+    "choice": {
+     "kind": "keep"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796583217080
+   }
+  ]
+ },
+ {
+  "name": "mulligan vs Claude (turn 12 game)",
+  "expect": "keep: three lands, a two-drop and plays at 3 and 4",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "bb-zuko-tutorial",
+     "js-firebending-1",
+     "js-firebending-2"
+    ]
+   },
+   "first": "p1",
+   "seed": 1638034815
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Claude (turn 19 game)",
+  "expect": "keep: four lands and two creatures",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "js-gliding-1",
+     "js-aang",
+     "js-airbending"
+    ]
+   },
+   "first": "p1",
+   "seed": 2050459521
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Toph",
+  "expect": "keep: four lands and three creatures",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Toph"
+   },
+   "packets": {
+    "p1": [
+     "js-gliding-1",
+     "js-gliding-2",
+     "js-aang"
+    ],
+    "p2": [
+     "js-toph",
+     "js-earthbending-2",
+     "js-earth-rumble-1"
+    ]
+   },
+   "first": "p1",
+   "seed": 1853386116
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Katara",
+  "expect": "keep: three lands, two two-drops and a big finisher",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Katara"
+   },
+   "packets": {
+    "p1": [
+     "js-toph",
+     "js-earthbending-2",
+     "js-earth-rumble-2"
+    ],
+    "p2": [
+     "js-katara",
+     "js-soaring-1",
+     "js-soaring-2"
+    ]
+   },
+   "first": "p1",
+   "seed": 1567982225
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Katara (turn 16 game)",
+  "expect": "keep: three lands and three creatures with removal",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "bb-waterbending",
+     "js-adaptive",
+     "js-katara"
+    ]
+   },
+   "first": "p2",
+   "seed": 1460973615
+  },
+  "choices": [
+   {
+    "choice": {
+     "kind": "mulligan"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796337974438
+   },
+   {
+    "choice": {
+     "kind": "keep"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796337978294
+   },
+   {
+    "choice": {
+     "kind": "bottom",
+     "cards": [
+      "o146"
+     ]
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796337981163
+   }
+  ]
+ },
+ {
+  "name": "mulligan vs Claude (turn 21 game)",
+  "expect": "keep: three lands and creatures at 3 to 5 with removal",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "bb-zuko-tutorial",
+     "js-firebending-1",
+     "js-firebending-2"
+    ]
+   },
+   "first": "p1",
+   "seed": 926506958
+  },
+  "choices": []
+ },
+ {
+  "name": "mulligan vs Claude (turn 15 game)",
+  "expect": "keep: four lands, a creature and two spells",
+  "want": "keep",
+  "seat": "p1",
+  "spec": {
+   "names": {
+    "p1": "Lawrence",
+    "p2": "Claude"
+   },
+   "packets": {
+    "p1": [
+     "js-kyoshi",
+     "js-earthbending-2",
+     "js-powerful-1"
+    ],
+    "p2": [
+     "js-gliding-1",
+     "js-gliding-2",
+     "js-airbending"
+    ]
+   },
+   "first": "p2",
+   "seed": 1298199289
+  },
+  "choices": [
+   {
+    "choice": {
+     "kind": "keep"
+    },
+    "player": "p2",
+    "auto": false,
+    "at": 1796317694332
+   }
+  ]
+ }
+]

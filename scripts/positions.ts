@@ -5,12 +5,13 @@
  *
  * Each position is Claude's decision; `good` says whether a choice is the right one, and why not.
  */
-import { cardData } from '../src/cards/setup';
+import { readFileSync } from 'node:fs';
+import { cardData, gameSetup } from '../src/cards/setup';
 import { pool } from '../src/cards/pool';
 import { answer, start } from '../src/engine/engine';
 import { createObject, move, zoneOf } from '../src/engine/state';
 import type { CardId, Choice, GameState, ObjectId, PlayerId } from '../src/engine/types';
-import type { Move } from '../src/host/controller';
+import { current, restore, type Move } from '../src/host/controller';
 
 const byName = new Map<string, CardId>();
 for (const c of Object.values(pool.cards)) if (!byName.has(c.name) && !c.token) byName.set(c.name, c.id);
@@ -229,3 +230,20 @@ export const STYLES: Style[] = [
     bold: (c) => blocksOf(c).length === 0,
   },
 ];
+
+/**
+ * Opening hands from Lawrence's games (scripts/mulligan-hands.json), each at his mulligan decision,
+ * with the answer I'd defend (keep or mulligan) and why: for scoring the advisor (PRD, "The advisor").
+ */
+interface Hand { name: string; expect: string; want: 'keep' | 'mulligan'; seat: PlayerId; spec: { names: Record<PlayerId, string>; packets: Record<PlayerId, string[]>; first: PlayerId; seed: number }; choices: { choice: Choice }[] }
+const HANDS = JSON.parse(readFileSync(new URL('./mulligan-hands.json', import.meta.url), 'utf8')) as Hand[];
+export const MULLIGANS: Position[] = HANDS.map((h) => ({
+  name: h.name, expect: h.expect, claude: h.seat,
+  build: () => {
+    const setup = gameSetup({ p1: { name: h.spec.names.p1, packets: h.spec.packets.p1 }, p2: { name: h.spec.names.p2, packets: h.spec.packets.p2 } }, h.spec.first);
+    const s = current(restore({ setup, seed: h.spec.seed, choices: h.choices as never }));
+    if (s.decision?.kind !== 'mulligan' || s.decision.player !== h.seat) throw new Error(`${h.name}: not at ${h.seat}'s mulligan`);
+    return { s, ids: {} };
+  },
+  good: (c) => c.kind === h.want,
+}));
