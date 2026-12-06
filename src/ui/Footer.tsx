@@ -53,7 +53,7 @@ export interface FooterProps {
   /** A finished game: watch it again from the start (PRD, "Watching a finished game again"). */
   onReplay?: () => void;
   /** A finished game against Claude: ask Claude for its review, once (PRD, "Claude's review"). */
-  review?: { onReview: () => void; done: boolean; busy: boolean };
+  review?: { onReview: () => void; done: boolean };
 }
 
 export function Footer(f: FooterProps) {
@@ -69,7 +69,7 @@ export function Footer(f: FooterProps) {
         <span class="say"><b>{r?.winner ? `${playerName(s, r.winner)} wins` : 'A draw'}</b> · {r?.reason}</span>
         {menu}
         {f.onReplay && <button class="btn" onClick={f.onReplay} data-tip="Watch the game again, one step at a time." data-testid="replay-start">Replay</button>}
-        {f.review && <button class="btn" onClick={f.review.onReview} disabled={f.review.done || f.review.busy} data-tip={f.review.done ? 'Reviewed: the review is in the chat.' : 'Claude reviews the game for you, with both hands open: once per game.'} data-testid="review-start">{f.review.done ? 'Reviewed' : 'Review'}</button>}
+        {f.review && <button class="btn" onClick={f.review.onReview} data-tip={f.review.done ? 'Read the review again.' : 'Ask Claude to review the game, with both hands open: once per game.'} data-testid="review-start">{f.review.done ? '📝 Read' : '📝 Review'}</button>}
         <button class="btn" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} data-tip="Play again with the same decks; the loser chooses to play or draw." data-testid="rematch">Rematch</button>
         <button class="btn primary" onClick={f.onExit} data-testid="home">Home</button>
       </div>

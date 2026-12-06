@@ -71,7 +71,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const playedAt = useRef<number | null>(null);
   const view = (id: ObjectId, at: number | null = null) => { setToast(null); setViewAt(at ?? playedAt.current); setViewing(id); };
   const [pile, setPile] = useState<{ p: PlayerId; pile: 'graveyard' | 'exile' | 'hand' } | null>(null);
-  const [menu, setMenu] = useState<'menu' | 'undo' | 'resign' | 'help' | null>(null);
+  const [menu, setMenu] = useState<'menu' | 'undo' | 'resign' | 'help' | 'review' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [folded, setFolded] = useState(false);
   // Answers being built for the engine's decision; reset whenever the decision changes.
@@ -265,22 +265,25 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
       .finally(() => setComposing(false));
   }
-  // Claude's review of a finished game: once per game, so the button is off once there is one.
-  const reviewed = !!(claudeSeat && claudeSide.current.seats[claudeSeat]?.review);
+  // Claude's review of a finished game: asked for after a confirmation, once per game; then the
+  // button reads it again. The review sheet shows the question, the writing, then the review.
+  const reviewText = claudeSeat ? claudeSide.current.seats[claudeSeat]?.review?.text ?? null : null;
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewNote, setReviewNote] = useState<string | null>(null);
   function startReview() {
-    if (!claudeSeat || reviewed || composing) return;
+    if (!claudeSeat || reviewText || reviewing) return;
     const side = claudeSide.current;
-    openChat();
-    if (spent(side.seats) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
+    if (spent(side.seats) >= limit + side.allowed) { setReviewNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit.`); return; }
     const drv = claudeAgent();
-    if (!drv) { setChatNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
-    setChatNote(null);
-    setComposing(true);
+    if (!drv) { setReviewNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    setReviewNote(null);
+    setReviewing(true);
     const x = latest.current.session;
+    bubbled.current = (side.seats[claudeSeat]?.chat ?? []).length + 1; // read in the review sheet: no bubble
     drv.review(claudeSeat, x.game.states, reviewSees(x))
-      .then((text) => { saveClaude(spec.id, side); if (!text) setChatNote('Claude wrote no review: try again.'); heard(); })
-      .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
-      .finally(() => setComposing(false));
+      .then((text) => { saveClaude(spec.id, side); if (!text) setReviewNote('Claude wrote no review: try again.'); })
+      .catch((e: unknown) => { saveClaude(spec.id, side); setReviewNote(failureText(e)); })
+      .finally(() => { setReviewing(false); setChatTick((n) => n + 1); });
   }
   const chatBox = claudeSeat ? <ChatBox onSend={sendChat} note={chatNote} busy={composing} name={playerName(s, claudeSeat)} /> : null;
   const speech = claudeSeat ? { p: claudeSeat, text: bubble, composing, unread, onChat: openChat, onDismiss: () => setBubble(null) } : undefined;
@@ -584,7 +587,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     <Footer s={s} handoffTo={handOffTo(session)} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={passAhead} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
       onLook={takeLook} onRematch={onRematch} onExit={onExit} {...(s.result && !replay ? { onReplay: startReplay } : {})}
-      {...(s.result && !replay && claudeSeat ? { review: { onReview: startReview, done: reviewed, busy: composing } } : {})} />
+      {...(s.result && !replay && claudeSeat ? { review: { onReview: () => setMenu('review'), done: !!reviewText } } : {})} />
   );
   // The board's state: a replay's stop, a step being played back, or the game now.
   const shownState = stop ? states[stop.at]! : beat ? states[beat.at]! : s;
@@ -638,6 +641,18 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
         </Sheet>
       )}
       {menu === 'help' && <HelpSheet onClose={() => setMenu(null)} />}
+      {menu === 'review' && claudeSeat && (
+        <Sheet title={`${playerName(s, claudeSeat)}'s review`} onClose={() => setMenu(null)} tall={!!reviewText}>
+          {reviewText ? <p class="review" data-testid="review-text">{reviewText}</p>
+            : reviewing ? <p class="dim" data-testid="review-writing">{playerName(s, claudeSeat)} is going over the game…</p>
+            : <p>Ask {playerName(s, claudeSeat)} to review this game? It reads the whole game with both hands open and points out the moments that decided it. One review per game; it counts toward this game's spending limit.</p>}
+          {reviewNote && <p class="dim" data-testid="review-note">{reviewNote}</p>}
+          <div class="row">
+            <button class="btn" onClick={() => setMenu(null)} data-testid="review-close">{reviewText || reviewing ? 'Close' : 'Cancel'}</button>
+            {!reviewText && !reviewing && <button class="btn primary" onClick={startReview} data-testid="confirm-review">Review</button>}
+          </div>
+        </Sheet>
+      )}
       {menu === 'resign' && (
         <Sheet title="Resign" onClose={() => setMenu(null)}>
           <p>Resign as <b>{playerName(s, me)}</b>? {playerName(s, other(me))} wins the game.</p>

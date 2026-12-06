@@ -532,3 +532,4 @@ button { font: inherit; color: inherit; }
 /* Setup: the link to the packet guide (public/packets.html). */
 .guide-link { margin: 4px 0 8px; }
 .guide-link a { color: var(--gold); text-decoration: none; }
+.sheet .review { white-space: pre-wrap; line-height: 1.5; }
