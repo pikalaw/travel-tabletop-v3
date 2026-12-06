@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, blockPairs, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -101,6 +101,19 @@ describe('tapMark', () => {
     t = settle(act(t, { kind: 'targets', targets: [[ids.p1[3]!]] }));
     expect(tapMark(t, ids.p1[3]!)?.kind).not.toBe('pip');
     expect(tapMark(t, ids.p1[0]!)?.kind).toBe('pip');
+  });
+});
+
+describe('blockPairs', () => {
+  it('draws a line for each blocker still on the battlefield, so one killed by first strike hides none of the others', () => {
+    const { s, ids } = board({ p1: ['Komodo Rhino'], p2: ['Forest', 'Mountain'] });
+    const [attacker] = ids.p1 as [string];
+    const [kept, gone] = ids.p2 as [string, string];
+    const fought: GameState = { ...s, objects: { ...s.objects, [attacker]: { ...s.objects[attacker]!, attacking: 'p2', blockedBy: [kept, gone, 'token-gone'] } } };
+    const objects = { ...fought.objects, [gone]: { ...fought.objects[gone]!, zone: 'p2.graveyard' as const } };
+    const t: GameState = { ...fought, objects };
+    expect(blockPairs(t, new Map())).toEqual([[kept, attacker]]);
+    expect(blockPairs(t, new Map([[gone, attacker], [kept, attacker]]))).toEqual([[kept, attacker]]);
   });
 });
 

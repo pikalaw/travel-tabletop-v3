@@ -478,3 +478,14 @@ export function beats(states: readonly GameState[], from: number, to: number): B
   }
   return out;
 }
+
+/**
+ * The block lines to draw (PRD, "Showing blocks"): the blocks being declared, else each attacker's
+ * declared blockers. Only blockers still on the battlefield: one that died in first-strike damage, a
+ * token gone for good among them, stays in its attacker's list but has no card to draw a line to.
+ */
+export function blockPairs(s: GameState, declaring: ReadonlyMap<ObjectId, ObjectId>): (readonly [ObjectId, ObjectId])[] {
+  const here = (id: ObjectId) => s.objects[id]?.zone === 'battlefield';
+  if (declaring.size) return [...declaring].filter(([b, a]) => here(b) && here(a));
+  return s.zones.battlefield.flatMap((id) => (s.objects[id]!.attacking !== undefined ? (s.objects[id]!.blockedBy ?? []).filter(here).map((b) => [b, id] as const) : []));
+}

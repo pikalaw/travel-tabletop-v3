@@ -10,7 +10,7 @@ import type { GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { stillPassing, type PassAhead } from '../host/controller';
 import { pressIsLong } from './longpress';
-import { battlefieldRow, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Heap, type Permanent, type Pulse } from './model';
+import { battlefieldRow, blockPairs, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Heap, type Permanent, type Pulse } from './model';
 
 /** What the board highlights, and where taps go. */
 export interface Marks {
@@ -426,8 +426,7 @@ function Arrows({ s, from, root }: { s: GameState; from: ObjectId | null; root: 
  * player's colour, while blocks are being declared and from then until combat damage is played back.
  */
 function BlockLines({ s, marks, root }: { s: GameState; marks: Marks; root: { current: HTMLDivElement | null } }) {
-  const declared = s.zones.battlefield.flatMap((id) => (s.objects[id]!.attacking !== undefined ? (s.objects[id]!.blockedBy ?? []).map((b) => [b, id] as const) : []));
-  const pairs = marks.blocks.size ? [...marks.blocks] : declared;
+  const pairs = blockPairs(s, marks.blocks);
   const blocker = pairs[0] && s.objects[pairs[0][0]];
   return blocker ? <Lines pairs={pairs} root={root} cls={`block-lines ${blocker.controller}`} testid="block-lines" /> : null;
 }
