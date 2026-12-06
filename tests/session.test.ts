@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { attackCandidates, legalActions } from '../src/engine/engine';
 import type { Choice } from '../src/engine/types';
 import { current, newGame } from '../src/host/controller';
-import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, replayHands, resignGame, showsPrivate, startSession, undoCrosses, visibleHand, visibleLog, type LogLine, type Session } from '../src/host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, replayHands, resignGame, reviewSees, showsPrivate, startSession, undoCrosses, visibleHand, visibleLog, type LogLine, type Session } from '../src/host/session';
 import { sharedMoment } from '../src/host/moments';
 import { randomAnswer } from './random-player';
 import { safeDefault } from '../src/host/claude/questions';
@@ -153,6 +153,14 @@ describe('the device session', () => {
     const r = resignGame(x, 'p1');
     if ('refused' in r) throw new Error(r.refused);
     expect(replayHands(r)).toEqual(['p1', 'p2']);
+  });
+
+  it("a review reads both hands, and only once the game has ended (principle 2)", () => {
+    const x = look(atMain());
+    expect(reviewSees(x)).toEqual([]);
+    const r = resignGame(x, 'p1');
+    if ('refused' in r) throw new Error(r.refused);
+    expect(reviewSees(r)).toEqual(['p1', 'p2']);
   });
 
   it('with one person against Claude, nothing blinds: the board faces the person, their hand shows, Claude answers its own questions', () => {

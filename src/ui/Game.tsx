@@ -8,7 +8,7 @@ import { attackCandidates, blockCandidates, characteristics, legalActions, payme
 import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
-import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
+import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, reviewSees, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
 import { driver, spent, type Driver } from '../host/claude/driver';
 import { canRewind, rewind } from '../host/claude/seat';
@@ -262,6 +262,23 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     bubbled.current = (side.seats[claudeSeat]?.chat ?? []).length; // the person's own line needs no bubble
     setChatTick((n) => n + 1);
     reply.then(() => { saveClaude(spec.id, side); heard(); })
+      .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
+      .finally(() => setComposing(false));
+  }
+  // Claude's review of a finished game: once per game, so the button is off once there is one.
+  const reviewed = !!(claudeSeat && claudeSide.current.seats[claudeSeat]?.review);
+  function startReview() {
+    if (!claudeSeat || reviewed || composing) return;
+    const side = claudeSide.current;
+    openChat();
+    if (spent(side.seats) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
+    const drv = claudeAgent();
+    if (!drv) { setChatNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    setChatNote(null);
+    setComposing(true);
+    const x = latest.current.session;
+    drv.review(claudeSeat, x.game.states, reviewSees(x))
+      .then((text) => { saveClaude(spec.id, side); if (!text) setChatNote('Claude wrote no review: try again.'); heard(); })
       .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
       .finally(() => setComposing(false));
   }
@@ -566,7 +583,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const footer = (
     <Footer s={s} handoffTo={handOffTo(session)} thinking={claude && !beat ? claude : null} claudeFailure={claude ? failure?.text ?? null : null} onRetry={retryClaude} {...(failure?.allow ? { retryLabel: `Allow $${failure.allow.toFixed(2)} more` } : {})} {...(beat ? { watching: beat.title } : {})} casting={!!intent} canUndo={undoable} lastManual={lastManual}
       onMenu={() => setMenu('menu')} onUndo={askUndo} onPassAhead={passAhead} onPass={(fromBar) => send({ kind: 'pass' }, fromBar ? { fromBar } : {})}
-      onLook={takeLook} onRematch={onRematch} onExit={onExit} {...(s.result && !replay ? { onReplay: startReplay } : {})} />
+      onLook={takeLook} onRematch={onRematch} onExit={onExit} {...(s.result && !replay ? { onReplay: startReplay } : {})}
+      {...(s.result && !replay && claudeSeat ? { review: { onReview: startReview, done: reviewed, busy: composing } } : {})} />
   );
   // The board's state: a replay's stop, a step being played back, or the game now.
   const shownState = stop ? states[stop.at]! : beat ? states[beat.at]! : s;

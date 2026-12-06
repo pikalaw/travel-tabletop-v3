@@ -43,3 +43,32 @@ test('a finished game replays stop by stop and turn by turn, with both hands ope
   await expect(bar).toHaveCount(0);
   await expect(page.getByTestId('replay-start')).toBeVisible();
 });
+
+test("a finished game against Claude gets one review, in the chat; a game between two people has no Review", async ({ page }) => {
+  const open = async (game: object) => {
+    await page.goto('./');
+    await page.evaluate((g) => {
+      localStorage.clear();
+      localStorage.setItem('tt3.claude.standin', '1');
+      localStorage.setItem('tt3.game.finished', JSON.stringify({ build: 'test', ...g }));
+    }, game);
+    await page.goto('./#game=finished');
+  };
+  await open(saved);
+  const button = page.getByTestId('review-start');
+  await expect(button).toHaveText('Review');
+  await button.click();
+  await expect(page.getByTestId('chat-sheet')).toContainText(/\(stand-in\) review of \d+ lines/);
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveText('Reviewed');
+  await expect(button).toBeDisabled();
+  // Saved with the game: still once after the game is opened again.
+  await page.reload();
+  await expect(page.getByTestId('review-start')).toBeDisabled();
+
+  const { spec } = saved as { spec: Record<string, unknown> };
+  const { seats: _claude, ...twoPeople } = spec;
+  await open({ ...saved, spec: twoPeople });
+  await expect(page.getByTestId('replay-start')).toBeVisible();
+  await expect(page.getByTestId('review-start')).toHaveCount(0);
+});
