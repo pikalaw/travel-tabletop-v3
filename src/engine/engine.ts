@@ -833,7 +833,7 @@ export { insteadCost, usableFromExile } from './permissions';
 export { cardLinks, type CardLink } from './links';
 export { activatedOf, spellOf } from './state';
 export { knownBottom, knownTop } from './known';
-export { proposedSplit, whyCantAttack, whyCantBlock } from './combat';
+export { lethal, proposedSplit, whyCantAttack, whyCantBlock } from './combat';
 export { characteristics, summoningSick } from './characteristics';
 export { nextInt, seedRng } from './rng';
 export type { Restriction, TargetSpec } from './abilities';

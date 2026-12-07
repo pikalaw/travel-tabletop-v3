@@ -4,7 +4,7 @@
  * hands and libraries appear as counts, except the one hand the session says may show.
  */
 import { pool } from '../cards/pool';
-import { attackCandidates, blockCandidates, cardLinks, characteristics, summoningSick, tapForMana, type Restriction } from '../engine/engine';
+import { attackCandidates, blockCandidates, cardLinks, characteristics, lethal, summoningSick, tapForMana, type Restriction } from '../engine/engine';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId, PlayerId, Step, Target } from '../engine/types';
 import { COLORS, other } from '../engine/types';
 import { watched } from '../host/moments';
@@ -481,11 +481,22 @@ export function beats(states: readonly GameState[], from: number, to: number): B
 
 /**
  * The block lines to draw (PRD, "Showing blocks"): the blocks being declared, else each attacker's
- * declared blockers. Only blockers still on the battlefield: one that died in first-strike damage, a
- * token gone for good among them, stays in its attacker's list but has no card to draw a line to.
+ * declared blockers, and only the attacker's whose damage is being divided. Only blockers still on
+ * the battlefield: one removed before damage (a spell, first strike) stays in its attacker's list but
+ * has no card to draw a line to.
  */
 export function blockPairs(s: GameState, declaring: ReadonlyMap<ObjectId, ObjectId>): (readonly [ObjectId, ObjectId])[] {
   const here = (id: ObjectId) => s.objects[id]?.zone === 'battlefield';
   if (declaring.size) return [...declaring].filter(([b, a]) => here(b) && here(a));
-  return s.zones.battlefield.flatMap((id) => (s.objects[id]!.attacking !== undefined ? (s.objects[id]!.blockedBy ?? []).filter(here).map((b) => [b, id] as const) : []));
+  const dividing = s.decision?.kind === 'damage' ? s.decision.attacker : undefined;
+  const attackers = dividing ? [dividing] : s.zones.battlefield.filter((id) => s.objects[id]!.attacking !== undefined);
+  return attackers.flatMap((id) => (s.objects[id]?.blockedBy ?? []).filter(here).map((b) => [b, id] as const));
+}
+
+/** The damage that is lethal to each blocker of the attacker dividing its damage (CR 510.1c), for the prompt's "needs N". */
+export function damageNeeds(s: GameState): Record<ObjectId, number> {
+  const d = s.decision;
+  if (d?.kind !== 'damage') return {};
+  const a = s.objects[d.attacker]!;
+  return Object.fromEntries(d.blockers.map((b) => [b, lethal(s, a, s.objects[b]!)]));
 }

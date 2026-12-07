@@ -7,6 +7,7 @@
  *   npx vite-node scripts/measure-claude.ts --games 3 --opponent simple --model claude-sonnet-5-5 --budget 5
  *   npx vite-node scripts/measure-claude.ts --standin --games 2          (a dry run: no API, no key)
  *   npx vite-node scripts/measure-claude.ts --positions --repeats 3      (the test positions, scored; M1 task 7; --only <name> for one)
+ *   npx vite-node scripts/measure-claude.ts --stalls --persona iroh       (stalls from real games: does Claude break one that favours its opponent?)
  *   npx vite-node scripts/measure-claude.ts --advisor                     (the advisor on the positions and Lawrence's opening hands)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
@@ -39,7 +40,7 @@ import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/cl
 import { standIn } from '../src/host/claude/standin';
 import { pickPackets, type PacketPick } from '../src/host/claude/packets';
 import { randomPlayer, simplePlayer } from './opponents';
-import { MULLIGANS, POSITIONS, STYLES, type Position } from './positions';
+import { MULLIGANS, POSITIONS, STALLS, STYLES, type Position } from './positions';
 import { advisorPersona } from '../src/host/claude/advisor';
 import { VERSION as ADVISOR_VERSION } from '../src/host/claude/prompts/advisor-v1';
 
@@ -109,6 +110,7 @@ async function main() {
   }
   // The advisor (PRD, "The advisor"): the positions and Lawrence's opening hands, advised from the deciding seat.
   if (a.advisor) return positions(brain, { ...advisorPersona(), model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined, [...POSITIONS, ...MULLIGANS]);
+  if (a.stalls) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, undefined, STALLS);
   if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
   if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;

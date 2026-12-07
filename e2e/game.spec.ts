@@ -3,6 +3,7 @@
  * drawn for the wrong person. A scripted player taps through real Beginner Box decks at random:
  * casting, attacking, blocking, answering every prompt, passing from the hand-off bar or looking.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { hold, newGame, playRandomly, tapPoint } from './play';
 
@@ -282,6 +283,29 @@ test('a line joins each blocker to its attacker, from the declaration until comb
   // Declared: the line stays through the windows after blocks.
   await page.getByTestId('block').click();
   await expect(page.getByTestId('block-lines').locator('line')).toHaveCount(1);
+});
+
+test("dividing an attacker's damage: its lines only, each blocker's need, and the cards in view", async ({ page }) => {
+  // A random game (scripts/damage-split-game.ts) stopped where Lawrence divides damage among two blockers.
+  const game = JSON.parse(readFileSync(new URL('./damage-split-game.json', import.meta.url), 'utf8')) as { choices: unknown[] };
+  await page.goto('./');
+  await page.evaluate((g) => { localStorage.clear(); localStorage.setItem('tt3.game.damage-split', JSON.stringify({ build: 'test', ...g })); }, game);
+  await page.goto('./#game=damage-split');
+  if (await page.getByTestId('look').isVisible()) await page.getByTestId('look').click();
+  await expect(page.locator('.prompt')).toContainText('Divide');
+  await expect(page.getByTestId('block-lines').locator('line')).toHaveCount(2);
+  await expect(page.getByTestId('needs')).toHaveCount(2);
+  await expect(page.getByTestId('needs').first()).toHaveText(/needs \d+/);
+  // Each card a line joins sits inside its row's visible part.
+  const joined = await page.locator('.field .card:has(.atk)').all();
+  expect(joined.length).toBeGreaterThanOrEqual(3);
+  for (const card of joined) {
+    const box = (await card.boundingBox())!;
+    const row = (await card.locator('xpath=ancestor::*[contains(@class,"field")][1]').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(row.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  }
+  await page.screenshot({ path: 'test-results/damage-split.png' });
 });
 
 test('setup sums up a picked deck: creatures by cost, flyers, reach, removal, and a card its lands can\'t cast', async ({ page }) => {

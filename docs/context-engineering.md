@@ -374,3 +374,28 @@ I'd defend. `measure-claude.ts --advisor --repeats 3`, Sonnet 5.5: **76/81, $0.5
 - **The advice reads as asked:** recommendation first, then the deciding facts, cards and numbers
   named, two or three sentences ("Don't attack. You're at 5 life and they have 6 power across
   Aardvark Sloth and Dragon Moose. If your creatures tap to attack, they swing back for lethal.").
+
+## Experiment 6: a stalled board (prompt v14, not adopted)
+
+In a 53-turn game (Lawrence against Iroh, 2026-12-06) neither side attacked from turn 11 to turn
+53. Iroh, at 11 life against 20, declined 24 attacks ("patience costs nothing") while Zuko, Exiled
+Prince ran his library down to 16 cards against Lawrence's 28, and lost to an attack with everything
+and Overwhelming Victory. v14 adds a paragraph to the rules: a stall isn't a draw; count the
+libraries; break a stall that favours the opponent, wait in one that favours you.
+
+Two positions, Sonnet 5.5, persona Iroh, 5 repeats each (`measure-claude.ts --positions --only
+"empty library"`, and `--stalls`, Iroh's own turn-52 attack restored from the game's choices):
+
+| Position | v13 | v14 |
+|---|---|---|
+| empty library: you lose at your next draw; attack with all three | 5/5 | 5/5 |
+| Iroh's turn 52: 16 cards against 28, 11 life against 20 | 0/5 attacked | 0/5 attacked |
+
+- **v14 makes Claude count the clock, but not change its answer.** On turn 52, 3 of 5 v14 answers
+  weigh the library ("I still have many turns", "time on my library"); no v13 answer does. All 10
+  wait, against nine untapped blockers.
+- **The "right" answer on turn 52 is contestable.** Sixteen draws is sixteen turns; attacking into
+  nine blockers loses creatures; and Iroh lost to a trick he couldn't see, not to the clock. Waiting
+  to build an attack was defensible. The empty-library case, where the clock decides, v13 already
+  gets right.
+- **Not adopted:** `PROMPT` stays v13. v14 is kept (runs used it), unused, like v12. $0.26 in all.

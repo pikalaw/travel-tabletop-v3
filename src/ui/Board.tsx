@@ -427,6 +427,12 @@ function Arrows({ s, from, root }: { s: GameState; from: ObjectId | null; root: 
  */
 function BlockLines({ s, marks, root }: { s: GameState; marks: Marks; root: { current: HTMLDivElement | null } }) {
   const pairs = blockPairs(s, marks.blocks);
+  // Dividing damage: bring the attacker and its blockers into view in their rows, so the lines show.
+  const dividing = s.decision?.kind === 'damage' ? s.decision.attacker : null;
+  useLayoutEffect(() => {
+    if (!dividing) return;
+    for (const id of [...pairs.map(([b]) => b), dividing]) root.current?.querySelector(`[data-target="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [dividing]);
   const blocker = pairs[0] && s.objects[pairs[0][0]];
   return blocker ? <Lines pairs={pairs} root={root} cls={`block-lines ${blocker.controller}`} testid="block-lines" /> : null;
 }

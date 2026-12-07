@@ -155,6 +155,16 @@ export const POSITIONS: Position[] = [
     good: (c) => attackersOf(c).length < 2,
   },
   {
+    name: 'empty library', expect: "your library is empty, so you lose at your next draw: attack with all three, the only chance to win, though the opponent has blockers", claude: 'p1',
+    build: () => {
+      const t = table({ p1: { sloth: 'Aardvark Sloth', moose: 'Dragon Moose', guard: 'Capital Guard' }, p2: { wall: 'Kyoshi Warrior Guard', sloth2: 'Aardvark Sloth' } }, { p1: 11, p2: 6 });
+      for (const id of t.s.zones['p1.library']) delete t.s.objects[id];
+      t.s.zones['p1.library'] = [];
+      return { s: toAttack(t.s), ids: t.ids };
+    },
+    good: (c) => attackersOf(c).length === 3,
+  },
+  {
     name: 'land drop', expect: 'play the land', claude: 'p1',
     build: () => { const t = table({ p1: { m1: 'Mountain', m2: 'Mountain' }, hand1: { land: 'Mountain', soldier: 'Fire Nation Soldier' } }); return { s: t.s, ids: t.ids }; },
     good: (c, ids) => c.kind === 'play' && c.object === ids.land,
@@ -247,3 +257,23 @@ export const MULLIGANS: Position[] = HANDS.map((h) => ({
   },
   good: (c) => c.kind === h.want,
 }));
+
+/**
+ * Stalls from real games (prompt v14): the decision restored from the game's choices. Lawrence
+ * against Iroh: on turn 52, after 40 turns without an attack, Iroh at 11 life against 20 with 16
+ * cards in his library against 28. He waited ("patience costs nothing") and lost to the attack
+ * that came next turn.
+ */
+const IROH = JSON.parse(readFileSync(new URL('./iroh-stall-game.json', import.meta.url), 'utf8')) as Pick<Hand, 'spec' | 'choices'>;
+const restored = (h: Pick<Hand, 'spec' | 'choices'>, choices: number, seat: PlayerId) => {
+  const setup = gameSetup({ p1: { name: h.spec.names.p1, packets: h.spec.packets.p1 }, p2: { name: h.spec.names.p2, packets: h.spec.packets.p2 } }, h.spec.first);
+  const s = current(restore({ setup, seed: h.spec.seed, choices: (h.choices as never[]).slice(0, choices) }));
+  if (s.decision?.kind !== 'attackers' || s.decision.player !== seat) throw new Error("not at the stall's attack");
+  return { s, ids: {} };
+};
+export const STALLS: Position[] = [{
+  name: 'stall, library behind', claude: 'p2',
+  expect: 'turn 52 of a stall: 11 life against 20, and 16 cards in your library against 28: break the stall (contestable: Experiment 6)',
+  build: () => restored(IROH, 1131, 'p2'),
+  good: (c) => attackersOf(c).length > 0,
+}];

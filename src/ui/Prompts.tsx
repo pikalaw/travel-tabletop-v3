@@ -9,7 +9,7 @@ import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, m
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
-import { formatCost, nameOf, permanentWords, playerName, sourceRow, tapMark } from './model';
+import { damageNeeds, formatCost, nameOf, permanentWords, playerName, sourceRow, tapMark } from './model';
 import { CardList } from './Sheets';
 import { Dot, Generic, ManaText, Symbol, TapSymbol } from './Mana';
 
@@ -142,12 +142,13 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
     case 'damage': {
       const keys = [...d.blockers, ...(d.trample ? ['player'] : [])];
       const total = keys.reduce((n, k) => n + (a.split[k] ?? 0), 0);
+      const needs = damageNeeds(s);
       return (
         <div class="prompt">
           <p>Divide {nameOf(s, d.attacker)}'s {d.power} damage ({total}/{d.power})</p>
           {keys.map((k) => (
             <div key={k} class="row stepper">
-              <span>{k === 'player' ? playerName(s, other(d.player)) : nameOf(s, k)}</span>
+              <span>{k === 'player' ? playerName(s, other(d.player)) : nameOf(s, k)}{k in needs && <span class="dim" data-testid="needs"> needs {needs[k]}</span>}</span>
               <button class="btn" onClick={() => a.setSplit((v) => ({ ...v, [k]: Math.max(0, (v[k] ?? 0) - 1) }))}>−</button>
               <b>{a.split[k] ?? 0}</b>
               <button class="btn" onClick={() => a.setSplit((v) => ({ ...v, [k]: (v[k] ?? 0) + 1 }))}>+</button>

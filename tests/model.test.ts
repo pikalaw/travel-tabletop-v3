@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, blockPairs, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, blockPairs, damageNeeds, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -114,6 +114,18 @@ describe('blockPairs', () => {
     const t: GameState = { ...fought, objects };
     expect(blockPairs(t, new Map())).toEqual([[kept, attacker]]);
     expect(blockPairs(t, new Map([[gone, attacker], [kept, attacker]]))).toEqual([[kept, attacker]]);
+  });
+
+  it("while an attacker's damage is divided, draws only its lines, and says what each blocker needs", () => {
+    const { s, ids } = board({ p1: ['Komodo Rhino', 'Komodo Rhino'], p2: ['Earth Rumble Wrestlers', 'Deer-Dog', 'Purple Pentapus'] });
+    const [one, two] = ids.p1 as [string, string];
+    const [wrestlers, dog, pentapus] = ids.p2 as [string, string, string];
+    const fight = (o: GameState['objects'][string], by: string[]) => ({ ...o, attacking: 'p2' as const, blockedBy: by });
+    const objects = { ...s.objects, [one]: fight(s.objects[one]!, [wrestlers, dog]), [two]: fight(s.objects[two]!, [pentapus]), [wrestlers]: { ...s.objects[wrestlers]!, damage: 1 } };
+    const t: GameState = { ...s, objects, decision: { kind: 'damage', player: 'p1', attacker: one, blockers: [wrestlers, dog], power: 5, trample: false } };
+    expect(blockPairs(t, new Map())).toEqual([[wrestlers, one], [dog, one]]);
+    expect(damageNeeds(t)).toEqual({ [wrestlers]: 3, [dog]: 3 });
+    expect(blockPairs({ ...t, decision: null }, new Map())).toHaveLength(3);
   });
 });
 

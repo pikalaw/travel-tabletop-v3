@@ -128,7 +128,7 @@ function dealsDamageNow(s: GameState, o: GameObject): boolean {
 }
 
 /** Lethal damage for a blocker (CR 702.2c, 510.1c-d): toughness less damage, or 1 from deathtouch. */
-function lethal(s: GameState, source: GameObject, target: GameObject): number {
+export function lethal(s: GameState, source: GameObject, target: GameObject): number {
   if (hasKeyword(s, source, 'deathtouch')) return target.damage > 0 && target.deathtouchedBy !== null ? 0 : 1;
   return Math.max(0, characteristics(s, target).toughness - target.damage);
 }

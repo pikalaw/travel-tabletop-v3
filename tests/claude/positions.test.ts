@@ -10,6 +10,7 @@ const answers: Record<string, { right: (i: Record<string, string>) => Move; wron
   'must block': { right: (i) => ({ kind: 'block', blocks: [{ blocker: i.wall!, attacker: i.moose! }] }), wrong: () => ({ kind: 'block', blocks: [] }) },
   'good trade': { right: (i) => ({ kind: 'block', blocks: [{ blocker: i.sloth!, attacker: i.guard! }] }), wrong: () => ({ kind: 'block', blocks: [] }) },
   'no pointless chump': { right: () => ({ kind: 'block', blocks: [] }), wrong: (i) => ({ kind: 'block', blocks: [{ blocker: i.guard!, attacker: i.cows! }] }) },
+  'empty library': { right: (i) => ({ kind: 'attack', attackers: [i.sloth!, i.moose!, i.guard!] }), wrong: () => ({ kind: 'attack', attackers: [] }) },
   'bad attack': { right: () => ({ kind: 'attack', attackers: [] }), wrong: (i) => ({ kind: 'attack', attackers: [i.scout!] }) },
   'removal target': { right: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.rhino!]] }), wrong: (i) => ({ kind: 'cast', object: i.shot!, targets: [[i.scout!]] }) },
   'flash blocker': { right: () => ({ kind: 'pass' }), wrong: () => ({ kind: 'passAhead', until: 'combat' }) },
