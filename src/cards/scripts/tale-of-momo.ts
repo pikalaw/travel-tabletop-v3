@@ -6,6 +6,6 @@ export default card({
   name: "Tale of Momo",
   spell: {
     reduceBy: { when: { thisTurn: 'aCreatureLeftForYou' }, n: 2 },
-    effects: [{ search: { types: ['Creature'], subtypes: ['Ally'] }, to: 'hand', graveyardToo: true }],
+    effects: [{ search: { types: ['Creature'], subtypes: ['Ally'] }, to: 'hand', graveyardToo: true, reveal: true }],
   },
 });

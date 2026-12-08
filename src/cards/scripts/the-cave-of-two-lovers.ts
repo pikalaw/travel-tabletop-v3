@@ -8,7 +8,7 @@ export default card({
   name: "The Cave of Two Lovers",
   triggered: [
     { when: { lore: true }, chapter: 1, effects: [{ createToken: TOKENS.ally, n: 2 }], text: 'I — Create two 1/1 white Ally creature tokens.' },
-    { when: { lore: true }, chapter: 2, effects: [{ search: { subtypes: ['Mountain', 'Cave'] }, to: 'hand' }], text: 'II — Search your library for a Mountain or Cave card, reveal it, put it into your hand, then shuffle.' },
+    { when: { lore: true }, chapter: 2, effects: [{ search: { subtypes: ['Mountain', 'Cave'] }, to: 'hand', reveal: true }], text: 'II — Search your library for a Mountain or Cave card, reveal it, put it into your hand, then shuffle.' },
     { when: { lore: true }, chapter: 3, targets: [LAND_YOU_CONTROL], effects: [earthbend(3, 0)], text: 'III — Earthbend 3.' },
   ],
 });

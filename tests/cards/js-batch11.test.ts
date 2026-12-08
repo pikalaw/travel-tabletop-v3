@@ -51,9 +51,10 @@ describe('Jumpstart, batch 11', () => {
   cardTest('Tale of Momo', () => {
     const { s, ids } = board({ p1: lands(3, 'Plains'), graveyard1: ['Invasion Reinforcements'], hand1: ['Tale of Momo'] });
     let t = passUntil(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]! })), decisionIs('pick'));
-    expect(t.decision).toMatchObject({ options: [ids.graveyard1[0]] }); // from the graveyard too
+    expect(t.decision).toMatchObject({ options: [ids.graveyard1[0]], text: 'Search your library and graveyard: take up to one' }); // from the graveyard too
     t = settle(act(t, { kind: 'pick', cards: [ids.graveyard1[0]!] }));
     expect(handNames(t)).toContain('Invasion Reinforcements');
+    expect(t.events.map((e) => e.text)).toContain('Lawrence reveals Invasion Reinforcements in their graveyard'); // "reveal it": public
     const cheap = board({ p1: ['Capital Guard', ...lands(6, 'Swamp'), 'Plains'], hand1: ['Tale of Momo', 'Deadly Precision'] });
     expect(whyNot(cheap.s, 'p1', { kind: 'cast', object: cheap.ids.hand1[0]! })).toBeNull();
   });

@@ -5,5 +5,5 @@ import { card } from '../script';
 export default card({
   oracleId: '92ea750e-62b7-4422-a527-ddf435759d08',
   name: "Many Partings",
-  spell: { effects: [{ search: { types: ['Land'], supertypes: ['Basic'] }, to: 'hand' }, { createToken: TOKENS.food, n: 1 }] },
+  spell: { effects: [{ search: { types: ['Land'], supertypes: ['Basic'] }, to: 'hand', reveal: true }, { createToken: TOKENS.food, n: 1 }] },
 });

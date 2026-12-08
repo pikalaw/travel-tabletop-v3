@@ -3,7 +3,7 @@
  * activation in progress needs (an intent). Effects ask through a few general decisions (pick,
  * arrange, may, pay or else, choose a colour), so a new mechanic needs no new prompt here.
  */
-import type { ComponentChildren } from 'preact';
+import { Fragment, type ComponentChildren } from 'preact';
 import { useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, manaSources, spellCost, spellPayment, triggerTargetOptions, type ManaSource } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
@@ -223,7 +223,12 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
       return (
         <div class={`prompt ${d.from.length > 4 && !inHand ? 'tall' : ''}`}>
           <p><ManaText text={d.text} />{d.maxPower !== undefined ? ` (power ${power}/${d.maxPower})` : d.max > 1 ? ` (${n}/${d.max})` : ''}</p>
-          {!inHand && <CardList s={s} ids={d.from} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} onWhy={why} />}
+          {!inHand && byZone(s, d.from).map(([zone, ids]) => (
+            <Fragment key={zone}>
+              {zone && <p class="dim" data-testid="pick-zone">From your {zone}</p>}
+              <CardList s={s} ids={ids} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} onWhy={why} />
+            </Fragment>
+          ))}
           <div class="row">
             {d.orNone && <button class="btn" onClick={() => send({ kind: 'pick', cards: [] })} data-testid="no">{d.none ?? 'None'}</button>}
             <button class="btn primary" disabled={!fits || (d.orNone && n === 0)} onClick={() => send({ kind: 'pick', cards: a.chosen })} data-testid="done">{n || d.orNone ? d.done ?? 'Done' : d.none ?? 'None'}</button>
@@ -435,4 +440,15 @@ function PaymentPanel({ s, actor, intent, suggested, cancel, send }: { s: GameSt
       </div>
     </div>
   );
+}
+
+/**
+ * A pick's cards by the zone they're in, when they come from more than one (a search of library and
+ * graveyard), each under its zone's name; else one list, unnamed. Kept apart so a graveyard copy
+ * doesn't hide in the library's heap of the same card.
+ */
+function byZone(s: GameState, ids: ObjectId[]): [string, ObjectId[]][] {
+  const zones = new Map<string, ObjectId[]>();
+  for (const id of ids) { const z = (s.objects[id]?.zone ?? '').split('.').pop()!; zones.set(z, [...(zones.get(z) ?? []), id]); }
+  return zones.size > 1 ? [...zones] : [['', ids]];
 }
