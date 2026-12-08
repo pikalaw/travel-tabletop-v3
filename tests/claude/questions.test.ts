@@ -83,6 +83,16 @@ describe('questions for Claude', () => {
     expect(toChoice(q, { option: withTargets })).toMatchObject({ error: expect.stringContaining('targets') });
   }, 120_000);
 
+  it('an "up to X" target left out is sent back when X lets it take some, and none needs []', () => {
+    // Azula cast Crashing Wave with X = 7 to tap the blockers, and named none: it tapped nothing.
+    const { s } = board({ p1: lands(4, 'Island'), p2: ['Komodo Rhino', 'Komodo Rhino'], hand1: ['Crashing Wave'] });
+    const q = ask(s)! as Extract<Question, { kind: 'priority' }>;
+    const wave = q.options.findIndex((o) => o.label.startsWith('Cast Crashing Wave')) + 1;
+    expect(toChoice(q, { option: wave, x: 2 })).toMatchObject({ error: expect.stringContaining('targets') });
+    expect(toChoice(q, { option: wave, x: 2, targets: [[]] })).toMatchObject({ kind: 'cast', x: 2, targets: [[]] });
+    expect(toChoice(q, { option: wave, x: 0 })).toMatchObject({ kind: 'cast', x: 0, targets: [[]] });
+  });
+
   it('an option to cast says what it costs now: an airbended card for {2}, not its mana cost', () => {
     // Lawrence's game, turn 14: an airbended Koala-Sheep was offered "for {2}{W}", so Claude never recast it.
     const { s, ids } = board({ p1: ['Koala-Sheep', ...lands(4, 'Plains')], hand1: ["Airbender's Reversal"] });

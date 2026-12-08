@@ -306,9 +306,12 @@ export function toChoice(q: Question, a: Answer): Move | { error: string } {
         c.x = x;
       }
       if (o.slots) {
-        // An "up to" slot may be left out: it takes no targets (Crashing Wave with X = 0).
-        const targets = o.slots.map((sl, k) => a.targets?.[k] ?? (sl.upTo ? [] : undefined));
-        if (targets.some((t) => !t) || (a.targets?.length ?? 0) > o.slots.length) return { error: `This option needs ${o.slots.length} list${o.slots.length > 1 ? 's' : ''} of targets` };
+        // An "up to" slot may be left out only where it can take none anyway (Crashing Wave with
+        // X = 0). Left out where it could take some, it's more likely forgotten than meant: Azula
+        // cast Crashing Wave with X = 7 "to tap their blockers" and named none. So ask; [] is none.
+        const none = (sl: TargetSlot) => sl.upTo && (sl.count === 'x' ? (c.x ?? 0) === 0 : sl.count === 0);
+        const targets = o.slots.map((sl, k) => a.targets?.[k] ?? (none(sl) ? [] : undefined));
+        if (targets.some((t) => !t) || (a.targets?.length ?? 0) > o.slots.length) return { error: `This option needs ${o.slots.length} list${o.slots.length > 1 ? 's' : ''} of targets in "targets" (an empty list for none of an "up to" target)` };
         c.targets = targets as string[][];
       }
       for (const cs of o.costs ?? []) {
