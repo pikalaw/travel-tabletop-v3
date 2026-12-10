@@ -134,7 +134,8 @@ export function lethal(s: GameState, source: GameObject, target: GameObject): nu
 }
 
 /** Live blockers of an attacker, in the order they were declared. */
-const blockersOf = (s: GameState, a: GameObject) => (a.blockedBy ?? []).map((id) => s.objects[id]).filter((b): b is GameObject => !!b && b.zone === 'battlefield');
+/** An attacker's blockers still on the battlefield: one removed after blocks stays in `blockedBy` (CR 509.1h, 506.4). */
+export const blockersOf = (s: GameState, a: GameObject) => (a.blockedBy ?? []).map((id) => s.objects[id]).filter((b): b is GameObject => !!b && b.zone === 'battlefield');
 
 /** The split the engine proposes, lethal to the blockers needing least first, the rest to the last (or the player, with trample). */
 export function proposedSplit(s: GameState, a: GameObject): Record<ObjectId | 'player', number> {

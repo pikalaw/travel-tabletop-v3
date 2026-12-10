@@ -6,7 +6,7 @@
  */
 import type { ActivatedAbility, TargetSpec } from './abilities';
 import { characteristics, isType, summoningSick, view } from './characteristics';
-import { attackers, canAttack, canBlock, checkAttack, checkBlocks, checkSplit, dealCombatDamage, declareAttackers, declareBlockers, endCombat, hasFirstStrikeStep, splitsToAsk } from './combat';
+import { attackers, canAttack, canBlock, checkAttack, checkBlocks, blockersOf, checkSplit, dealCombatDamage, declareAttackers, declareBlockers, endCombat, hasFirstStrikeStep, splitsToAsk } from './combat';
 import { runEffects } from './effects';
 import { holds, matches, type Context } from './evaluate';
 import { parseCost } from './mana';
@@ -801,7 +801,7 @@ function turnBased(s: GameState): void {
       const ask = splitsToAsk(s)[0];
       if (ask) {
         const c = characteristics(s, ask);
-        s.decision = { kind: 'damage', player: ask.controller, attacker: ask.id, blockers: [...(ask.blockedBy ?? [])], power: c.power, trample: c.keywords.includes('trample') };
+        s.decision = { kind: 'damage', player: ask.controller, attacker: ask.id, blockers: blockersOf(s, ask).map((b) => b.id), power: c.power, trample: c.keywords.includes('trample') };
         return; // the UI pre-fills combat.proposedSplit
       }
       dealCombatDamage(s);

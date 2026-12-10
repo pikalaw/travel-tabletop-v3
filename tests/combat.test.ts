@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { damageNeeds } from '../src/ui/model';
 import { proposedSplit } from '../src/engine/combat';
 import { attackCandidates, start } from '../src/engine/engine';
 import { stateBasedActions } from '../src/engine/sba';
@@ -109,6 +110,18 @@ describe('combat damage', () => {
     s = toMain2(act(s, { kind: 'damage', assign: { [wall!]: 3 } }));
     expect(onBattlefield(s, 'Wall of Wood')).toBe(0);
     expect(onBattlefield(s, 'Grizzly Bears')).toBe(1);
+  });
+
+  it('a blocker removed after blocks is left out of the split', () => {
+    // Lawrence's game froze (3.17.0): a spell removed one of three blockers, the split still listed
+    // it, and the prompt's "needs N" looked up a creature that no longer existed.
+    let [s, [giant], [bear, wall, bear2]] = board(['giant'], ['bear', 'wall', 'bear']);
+    s = block(attack(s, [giant!]), [[bear!, giant!], [wall!, giant!], [bear2!, giant!]]);
+    delete s.objects[bear2!]; // destroyed: the card in the graveyard is a new object (CR 400.7)
+    s.zones.battlefield = s.zones.battlefield.filter((id) => id !== bear2);
+    s = passUntil(s, decisionIs('damage'));
+    expect(s.decision).toMatchObject({ kind: 'damage', attacker: giant, blockers: [bear, wall] });
+    expect(damageNeeds(s)).toEqual({ [bear!]: 2, [wall!]: 3 });
   });
 
   it('doesn\'t ask when power covers every blocker', () => {
