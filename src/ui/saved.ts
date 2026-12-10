@@ -252,6 +252,19 @@ export function refusals(): object[] {
   });
 }
 
+/**
+ * A saved game as it's stored, for when the game can't be opened (PRD, "Home screen": a long press on
+ * its row): its setup and every choice, and Claude's side, with nothing replayed or drawn, so a game
+ * that breaks on loading can still reach Claude Code. It replays into the full record.
+ */
+export async function downloadSaved(g: GameEntry): Promise<void> {
+  const raw = localStorage.getItem(gameKey(g.id));
+  if (!raw) return;
+  const claude = loadClaude(g.id);
+  const record = { ...(JSON.parse(raw) as Saved), savedAt: new Date().toISOString(), turn: g.turn, ...(g.result ? { result: g.result } : {}), ...(claude ? { claude } : {}) };
+  await shareFile(`${g.title.replace(/[^\w-]+/g, '-')}-turn-${g.turn}-saved.json`, JSON.stringify(record));
+}
+
 /** Shares a JSON file where the device can (iOS: Save to Files, AirDrop), else downloads it. */
 export async function shareFile(name: string, json: string): Promise<void> {
   const file = new File([json], name, { type: 'application/json' });

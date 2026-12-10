@@ -42,6 +42,30 @@ test('a land is played; a reload returns to the game, blinded; Back goes home', 
   await expect(page.getByTestId('missing-game')).toBeVisible();
 });
 
+test("a long press on a game's row downloads it as saved, without opening it", async ({ page }) => {
+  // A saved game, as one that breaks on opening would be: the home screen lists it without replaying it.
+  const game = JSON.parse(readFileSync(new URL('./damage-split-game.json', import.meta.url), 'utf8')) as { spec: object; choices: unknown[] };
+  await page.goto('./');
+  await page.evaluate((g) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.game.damage-split', JSON.stringify({ build: 'test', ...g }));
+    localStorage.setItem('tt3.games', JSON.stringify([{ id: 'damage-split', title: 'Lawrence vs Claire', names: { p1: 'Lawrence', p2: 'Claire' }, updatedAt: Date.now(), turn: 11 }]));
+  }, game);
+  await page.reload();
+  const row = page.getByTestId('open-damage-split');
+  const download = page.waitForEvent('download');
+  await hold(page, row);
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Lawrence-vs-Claire-turn-11-saved.json');
+  const saved = JSON.parse(readFileSync((await file.path())!, 'utf8')) as { spec: object; choices: unknown[]; turn: number };
+  expect(saved.choices).toHaveLength(game.choices.length);
+  expect(saved.spec).toEqual(game.spec);
+  expect(saved.turn).toBe(11);
+  // The hold didn't open it; a tap does.
+  await expect(page.getByTestId('ongoing')).toBeVisible();
+  expect(page.url()).not.toContain('#game=');
+});
+
 test('a player resigns from the menu, and the other wins; a banner announces it, once', async ({ page }) => {
   await newGame(page, 7, ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial'], ['bb-waterbending', 'bb-allies', 'bb-spells']);
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
