@@ -15,10 +15,11 @@ import { other } from '../engine/types';
 import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';
 import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
-import { checkKey, failureText } from '../host/ai/failures';
+import { checkKey, failureText, PROVIDER_NAMES } from '../host/ai/failures';
+import type { ProviderId } from '../host/ai/brain';
 import { pickPackets, randomPick, type PickNote } from '../host/ai/packets';
 import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
-import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/ai/device';
+import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM } from '../host/ai/device';
 import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
@@ -31,9 +32,9 @@ export function packetColors(p: Packet): string[] {
 const Pips = ({ colors }: { colors: string[] }) => <span class="pips">{colors.map((c) => <span key={c} class={`pip ${c}`} />)}</span>;
 
 type PacketWay = 'claude' | 'random' | 'you';
-interface Opponent { claude: boolean; persona: string; packets: PacketWay }
+interface Opponent { claude: boolean; persona: string; packets: PacketWay; provider: ProviderId }
 
-/** Player 2: a person, or Claude with its persona and how its packets are chosen. */
+/** Player 2: a person, or an AI with its persona, who plays it, and how its packets are chosen. */
 function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => void }) {
   // Claude needs a connection: offline, it's shown but can't be picked, with the reason (D24).
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -43,15 +44,28 @@ function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => v
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   });
   const personas = allPersonas(localStorage);
+  // Who plays the persona: offered only among the providers this device has a key for.
+  const providers = (() => { try { return providersWithKey(localStorage); } catch { return [] as ProviderId[]; } })();
+  const ai = PROVIDER_NAMES[o.provider];
   return (
     <section class="seat-choice" data-testid="seat-choice">
       <div class="segmented" role="radiogroup" aria-label="Player 2">
         <button role="radio" aria-checked={!o.claude} class={`btn ${!o.claude ? 'on' : ''}`} onClick={() => onChange({ ...o, claude: false })} data-testid="seat-person">A person</button>
-        <button role="radio" aria-checked={o.claude} class={`btn ${o.claude ? 'on' : ''}`} disabled={!online} onClick={() => onChange({ ...o, claude: true })} data-testid="seat-claude">Claude</button>
+        <button role="radio" aria-checked={o.claude} class={`btn ${o.claude ? 'on' : ''}`} disabled={!online} onClick={() => onChange({ ...o, claude: true })} data-testid="seat-claude">{ai}</button>
       </div>
-      {!online && <p class="dim small" data-testid="claude-offline">Claude needs an internet connection, and this device is offline.</p>}
+      {!online && <p class="dim small" data-testid="claude-offline">{ai} needs an internet connection, and this device is offline.</p>}
       {o.claude && (
         <>
+          {providers.length > 1 && (
+            <>
+              <h3>Played by</h3>
+              <div class="segmented" role="radiogroup" aria-label="Played by">
+                {providers.map((p) => (
+                  <button key={p} role="radio" aria-checked={o.provider === p} class={`btn ${o.provider === p ? 'on' : ''}`} onClick={() => onChange({ ...o, provider: p })} data-testid={`provider-${p}`}>{PROVIDER_NAMES[p]}</button>
+                ))}
+              </div>
+            </>
+          )}
           <h3>Persona</h3>
           <div class="choice-list" role="radiogroup" aria-label="Persona">
             {personas.map((p) => (
@@ -59,13 +73,13 @@ function SeatChoice({ o, onChange }: { o: Opponent; onChange: (o: Opponent) => v
             ))}
           </div>
           <p class="dim small">Long-press a persona to read about it.</p>
-          <h3>Claude's packets</h3>
-          <div class="choice-list" role="radiogroup" aria-label="Claude's packets">
-            {([['claude', 'Claude picks'], ['random', 'Random'], ['you', 'You pick']] as const).map(([way, label]) => (
+          <h3>{ai}'s packets</h3>
+          <div class="choice-list" role="radiogroup" aria-label={`${ai}'s packets`}>
+            {([['claude', `${ai} picks`], ['random', 'Random'], ['you', 'You pick']] as const).map(([way, label]) => (
               <button key={way} role="radio" aria-checked={o.packets === way} class={`btn ${o.packets === way ? 'on' : ''}`} onClick={() => onChange({ ...o, packets: way })} data-testid={`packets-${way}`}>{label}</button>
             ))}
           </div>
-          <p class="dim small">{o.packets === 'claude' ? "Claude picks three packets without seeing yours, when the game starts." : o.packets === 'random' ? 'Three packets at random, when the game starts.' : 'Tick three packets for Claude below.'}</p>
+          <p class="dim small">{o.packets === 'claude' ? `${ai} picks three packets without seeing yours, when the game starts.` : o.packets === 'random' ? 'Three packets at random, when the game starts.' : `Tick three packets for ${ai} below.`}</p>
         </>
       )}
     </section>
@@ -169,7 +183,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [who, setWho] = useState<PlayerId>('p1');
   const [title, setTitle] = useState('');
   const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; pick?: PickNote } | null>(null);
-  const [opponent, setOpponent] = useState<Opponent>({ claude: false, persona: PERSONAS[0]!.id, packets: 'claude' });
+  const [opponent, setOpponent] = useState<Opponent>(() => ({ claude: false, persona: PERSONAS[0]!.id, packets: 'claude', provider: (() => { try { return providersWithKey(localStorage)[0] ?? 'claude'; } catch { return 'claude'; } })() }));
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -194,31 +208,32 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   /** Before a game against Claude: the key works (D24), and Claude's packets are chosen. */
   const againstClaude = async (seed: number, winner: PlayerId) => {
     setProblem(null);
-    const brain = deviceBrain(localStorage);
-    const key = (() => { try { return localStorage.getItem(KEY_ITEM); } catch { return null; } })();
-    if (!brain) { setProblem('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    const ai = PROVIDER_NAMES[opponent.provider];
+    const brain = deviceBrain(localStorage, opponent.provider);
+    const key = (() => { try { return localStorage.getItem(KEY_ITEMS[opponent.provider]); } catch { return null; } })();
+    if (!brain) { setProblem(`${ai} needs your API key: add it in Settings, on the home screen.`); return; }
     const testing = (() => { try { return !!localStorage.getItem(STANDIN_ITEM); } catch { return false; } })();
     let note: PickNote;
     try {
       if (opponent.packets === 'claude') {
-        setBusy('Claude is choosing its packets…');
+        setBusy(`${ai} is choosing its packets…`);
         const { packets: picked, ...pick } = await pickPackets(personaById(opponent.persona, localStorage), brain, seed, pastGamesAgainstClaude());
         setPackets((x) => ({ ...x, p2: picked }));
         note = { by: 'claude', ...pick };
       } else {
-        if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key); if (bad) { setProblem(bad); setBusy(null); return; } }
+        if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key, opponent.provider); if (bad) { setProblem(bad); setBusy(null); return; } }
         if (opponent.packets === 'random') setPackets((x) => ({ ...x, p2: randomPick(seed) }));
         note = { by: opponent.packets === 'random' ? 'random' : 'person' };
       }
     } catch (e) {
-      setProblem(failureText(e)); setBusy(null); return;
+      setProblem(failureText(e, opponent.provider)); setBusy(null); return;
     }
     setBusy(null);
     setFlip({ seed, winner, pick: note });
   };
 
   if (flip) {
-    const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona } }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
+    const seats = opponent.claude ? { seats: { p2: { kind: 'claude' as const, persona: opponent.persona, ...(opponent.provider !== 'claude' ? { provider: opponent.provider } : {}) } }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
     const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
     if (opponent.claude && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).

@@ -9,12 +9,12 @@ import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
 import { acting, advisorFor, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
-import { isClaude, seatsOf } from '../host/seats';
+import { isClaude, providerOf, seatsOf } from '../host/seats';
 import { driver, type Driver } from '../host/ai/driver';
 import { askAdvisor, newAdvisorSave, threadOn } from '../host/ai/advisor';
 import { canRewind, rewind } from '../host/ai/seat';
 import { deviceBrain, perGameLimit } from '../host/ai/device';
-import { failureText } from '../host/ai/failures';
+import { failureText, PROVIDER_NAMES } from '../host/ai/failures';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction, type Picked } from './CardView';
 import { colorVars } from './colors';
@@ -48,6 +48,9 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const d = s.decision;
   // A decision for Claude's seat is Claude's to answer (principle 1): the person isn't asked.
   const seats = seatsOf(session.seats);
+  // Who plays the AI seat (Claude unless the game says otherwise): its brain, its advisor and its error messages.
+  const provider = providerOf(seats.p1.kind === 'claude' ? seats.p1 : seats.p2);
+  const who = PROVIDER_NAMES[provider];
   const claude = alone(session) && d && isClaude(seats, d.player) ? d.player : null;
   const againstClaude = (['p1', 'p2'] as const).some((p) => isClaude(seats, p));
   // The person who acts at the device now: the holder when asked, or the person the device goes to.
@@ -186,12 +189,12 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     const side = claudeSide.current;
     const cost = sideSpent(side);
     if (cost >= limit + side.allowed) {
-      setFailure({ text: `Claude has cost $${cost.toFixed(2)} in this game, past its $${(limit + side.allowed).toFixed(2)} limit.`, allow: limit });
+      setFailure({ text: `${who} has cost $${cost.toFixed(2)} in this game, past its $${(limit + side.allowed).toFixed(2)} limit.`, allow: limit });
       return;
     }
     askedAt.current = at;
     const drv = claudeAgent();
-    if (!drv) { setFailure({ text: 'Claude needs your API key: add it in Settings, on the home screen.' }); return; }
+    if (!drv) { setFailure({ text: `${who} needs your API key: add it in Settings, on the home screen.` }); return; }
     drv.answer(session, claude).then((m) => {
       const now = latest.current.session;
       if (now.game.states.length !== at) {
@@ -204,13 +207,13 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       saveClaude(spec.id, side);
       heard();
       const next = chooseFor(now, claude, m);
-      if ('refused' in next) setFailure({ text: `Claude's move was refused: ${next.refused}` }); else latest.current.onChange(next);
-    }).catch((e: unknown) => { saveClaude(spec.id, side); setFailure({ text: failureText(e) }); });
+      if ('refused' in next) setFailure({ text: `${who}'s move was refused: ${next.refused}` }); else latest.current.onChange(next);
+    }).catch((e: unknown) => { saveClaude(spec.id, side); setFailure({ text: failureText(e, provider) }); });
   });
   /** Claude's driver, made on first use; null without a key. */
   function claudeAgent(): Driver | null {
     if (claudeDriver.current) return claudeDriver.current;
-    const brain = deviceBrain(localStorage);
+    const brain = deviceBrain(localStorage, provider);
     if (!brain) return null;
     return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, decks: { packets: spec.packets, pick: spec.pick }, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
   }
@@ -242,14 +245,14 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     setAdviceAt(s.seq);
     setAdviceFolded(false);
     if (sideSpent(side) >= limit + side.allowed) { setAdviceNote(`This game's $${(limit + side.allowed).toFixed(2)} limit is reached.`); return; }
-    const brain = deviceBrain(localStorage);
+    const brain = deviceBrain(localStorage, provider);
     if (!brain) { setAdviceNote('The advisor needs your API key: add it in Settings, on the home screen.'); return; }
     setAdviceNote(null);
     setAdviceBusy(true);
     const advisor = (side.advisor ??= newAdvisorSave(s, adviser, brain));
     askAdvisor(advisor, s, brain, question)
       .then((text) => { if (!text) setAdviceNote('The advisor said nothing: ask again.'); })
-      .catch((e: unknown) => setAdviceNote(failureText(e)))
+      .catch((e: unknown) => setAdviceNote(failureText(e, provider)))
       .finally(() => { saveClaude(spec.id, side); setAdviceBusy(false); setChatTick((n) => n + 1); });
   }
   const adviceText = threadOn(advisorSide, s) ? advisorSide!.lines.at(-1)?.text ?? '' : '';
@@ -286,16 +289,16 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     const line = text.trim();
     if (!line) return;
     const side = claudeSide.current;
-    if (sideSpent(side) >= limit + side.allowed) { setChatNote(`Claude has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from Claude's turn first.`); return; }
+    if (sideSpent(side) >= limit + side.allowed) { setChatNote(`${who} has reached this game's $${(limit + side.allowed).toFixed(2)} limit: allow more from ${who}'s turn first.`); return; }
     const drv = claudeAgent();
-    if (!drv) { setChatNote('Claude needs your API key: add it in Settings, on the home screen.'); return; }
+    if (!drv) { setChatNote(`${who} needs your API key: add it in Settings, on the home screen.`); return; }
     setChatNote(null);
     setComposing(true);
     const reply = drv.chat(claudeSeat, talker, line, () => current(latest.current.session.game));
     bubbled.current = (side.seats[claudeSeat]?.chat ?? []).length; // the person's own line needs no bubble
     setChatTick((n) => n + 1);
     reply.then(() => { saveClaude(spec.id, side); heard(); })
-      .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e)); setChatTick((n) => n + 1); })
+      .catch((e: unknown) => { saveClaude(spec.id, side); setChatNote(failureText(e, provider)); setChatTick((n) => n + 1); })
       .finally(() => setComposing(false));
   }
   const chatBox = claudeSeat ? <ChatBox onSend={sendChat} note={chatNote} busy={composing} name={playerName(s, claudeSeat)} /> : null;

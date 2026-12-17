@@ -7,3 +7,4 @@ docs/mockup/build/
 
 # The temporary API key for scripts/measure-claude.ts: never committed.
 .claude-key
+.gemini-key

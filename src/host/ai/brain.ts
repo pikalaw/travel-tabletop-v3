@@ -13,7 +13,7 @@ import type { Answer, Question } from './questions';
 import type { ChatLine } from './seat';
 import type { Seen } from './seen';
 
-export type ProviderId = 'claude';
+export type ProviderId = 'claude' | 'gemini';
 
 /**
  * A provider's state for one seat in one game: its prompt version and whatever it keeps between calls
@@ -82,4 +82,13 @@ export class BrainError extends Error {
   /** Seconds the server asked us to wait before retrying. */
   retryAfter: number | undefined;
   constructor(readonly kind: 'network' | 'auth' | 'rate' | 'overloaded' | 'server' | 'request' | 'budget', message: string, readonly status?: number) { super(message); }
+}
+
+/** A running total against a dollar limit (scratchpad D25). */
+export class Meter {
+  spent = 0;
+  calls = 0;
+  constructor(readonly budget = Infinity) {}
+  add(dollars: number) { this.spent += dollars; this.calls++; }
+  get left() { return this.budget - this.spent; }
 }

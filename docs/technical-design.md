@@ -263,7 +263,7 @@ From v3.5 a seat is a person or Claude (`src/host/seats.ts`: `SeatKind`, saved i
 
 ## AI seats and providers
 
-An AI seat is played by a provider: Claude now, Gemini next, beside it rather than in its place. Each provider is tuned on its own, so its prompts and tool schemas are its own, tuned against one model instead of a compromise between two. Claude moved behind the interface with no change in what it sends: a scripted run (two games with forced refusals and the step-by-step fallback, chat, the advisor and a follow-up, a deck pick) sends the same 219 requests, byte for byte, before and after. "Claude's seat (v3.5)" above describes how Claude is asked; this section, how any provider fits.
+An AI seat is played by a provider: Claude or Gemini, the second beside the first rather than in its place. Each provider is tuned on its own, so its prompts and tool schemas are its own, tuned against one model instead of a compromise between two. Claude moved behind the interface with no change in what it sends: a scripted run (two games with forced refusals and the step-by-step fallback, chat, the advisor and a follow-up, a deck pick) sends the same 219 requests, byte for byte, before and after. "Claude's seat (v3.5)" above describes how Claude is asked; this section, how any provider fits.
 
 **The line.** What a seat may know, what counts as an answer, and the seat's life are the same whichever model plays, so they're shared; how a model is asked is the provider's.
 
@@ -277,7 +277,7 @@ An AI seat is played by a provider: Claude now, Gemini next, beside it rather th
 **The interface** (`src/host/ai/brain.ts`). `Brain`, the name the seat already used for what plays it, is now this:
 
 ```ts
-export type ProviderId = 'claude';
+export type ProviderId = 'claude' | 'gemini';
 
 /** A provider's state for one seat in one game, saved with the game, read only by the provider that wrote it. */
 export interface BrainState { provider: ProviderId; version: string; data: unknown }
@@ -319,15 +319,18 @@ A provider is made with its key and budget (`claudeBrain({ call, prompt })`, `ca
 
 **The stand-in** stays a request-level fake under Claude's provider (`claudeBrain({ call: standIn() })`), so the browser tests exercise the interface and Claude's requests together.
 
-**Gemini, next** (its API as checked in December 2026; to check again when built):
+**Gemini** (`src/host/ai/gemini/`; its API as checked in December 2026) is built on the same interface:
 
-- The app calls Gemini's own endpoint from the browser with the key in `x-goog-api-key`, so there's still no server; the OpenAI-compatible endpoint refuses browser calls.
-- Thought signatures: Gemini 3 and later return one with each function call, and a request that omits it in the current turn is refused. Gemini's provider keeps them in its state and sends them back; this is why a game can't change provider midway.
-- Caching is implicit, with no breakpoints and no guaranteed discount; Gemini 4 models have no explicit cache. The cache-lifetime setting stays Claude's, and a Gemini game's cost is less predictable.
-- Tool schemas: whether Gemini takes JSON Schema as written (`additionalProperties: false`) is unchecked; its provider writes its own schemas either way.
-- Settings keeps a key per provider; Setup offers a persona only when its provider has a key; on screen, the persona's name, the provider only in Setup and Settings. `ProviderId` gains `'gemini'`.
+- `geminiBrain({ call, prompt })` on Gemini 3.8 Flash (`GEMINI_MODEL`), the model Google recommends for agentic tasks; a persona plays on it whoever it was written for.
+- The client calls Gemini's own endpoint from the browser, `models/{model}:generateContent`, with the key in the `x-goog-api-key` header, never the URL, so there's still no server. 401, 403 or a key message is `auth`, 429 `rate`, 503 `overloaded`, 400/404/413 `request`, the rest `server`; the retries are Claude's. The key check reads the model's description: free.
+- Its prompt v1 (`prompts/v1.ts`) began as Claude's v13 as literal text, in v13's order, so it can be tuned from here without touching Claude's. Its tools are three function declarations, `choose`, `say` and `remind`, in `parametersJsonSchema` without `additionalProperties`, which one report says makes Gemini return `MALFORMED_FUNCTION_CALL`.
+- Thought signatures: Gemini returns one with a function call, and a request that leaves it out is refused. A retry or a step sends the model's reply back exactly as it came, signatures and thoughts included, then one `functionResponse` per call (`said`, `noted`, or `refused: …`) and the new text. Like Claude's, the exchange lasts one decision and is kept in memory only; the advisor's thread is kept in its state. A reply cut off (`MAX_TOKENS`, at 16,000) or malformed comes back as `noAnswer`, retried with the reason.
+- Cost: prompt tokens less the cached part at the input price, the cached part at the cached price, and output plus thinking tokens at the output price, from a table dated by when each price starts (Flash's rises on 1 January 2027). The prices are from copies of Google's page, which this workspace can't reach: to check against a bill. Caching is implicit, so the cache-lifetime setting stays Claude's.
+- The stand-in (`gemini/standin.ts`) is a request-level fake like Claude's, answering with a function call and a signature of its own; the stand-ins share their answers (`ai/standin.ts`).
 
-**Order of work.** 1, done: Claude behind `Brain`, the requests unchanged. 2: Gemini's provider: client, prices, contents and thought signatures, tools, prompt v1 (from Claude's v13 as a start), a key in Settings, a fake for tests. 3: measure Gemini on the test positions (`measure-claude.ts`, to take a provider), with a budget, and tune its prompts on its own.
+**Who plays.** An AI seat in the game spec is `{ kind: 'claude', persona, provider? }` (`kind` from when Claude was the only provider; a missing `provider` is Claude). Settings has a key section per provider (`tt3.claude.key`, `tt3.gemini.key`). Setup offers "Played by: Claude / Gemini" beside the persona when the device has both keys, and with one key the seat is that provider's. A game stays with the provider it began with: its advisor, its messages about cost, limits and refusals, and its key are that provider's. On the board, the persona's name, as before.
+
+**Order of work.** 1, done: Claude behind `Brain`, the requests unchanged. 2, done: Gemini's provider, its key, the Played-by choice, unit tests (the client against a fake fetch, prices, games and retries against the stand-in) and a browser test. 3: measure Gemini on the test positions (`measure-claude.ts`, to take a provider), with a budget, and tune its prompts on its own.
 
 ## Undo, randomness, persistence and replay
 

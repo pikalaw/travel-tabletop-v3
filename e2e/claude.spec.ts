@@ -371,3 +371,53 @@ test('a game between two people has no advisor', async ({ page }) => {
   await expect(page.getByTestId('keep')).toBeVisible();
   await expect(page.getByTestId('advice-ask')).toHaveCount(0);
 });
+
+test('Gemini plays a persona: Settings keeps its key beside Claude\'s, and with both, setup asks who plays', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./?seed=6');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('tt3.gemini.key', 'AIzaTest00000000000000000000000000wxyz'); });
+  await page.goto('./?seed=6');
+  // Settings: each provider's key on its own, Gemini's masked, Claude's still to enter.
+  await page.getByTestId('settings-button').click();
+  await expect(page.getByTestId('gemini-key-masked')).toHaveText('AIzaTest00…wxyz');
+  await expect(page.getByTestId('key-input')).toBeVisible();
+  await page.getByTestId('settings-back').click();
+  // With only Gemini's key, setup offers no choice: the seat is Gemini's.
+  await page.getByTestId('new-game').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
+  await page.getByTestId('tab-p2').click();
+  await expect(page.getByTestId('seat-claude')).toHaveText('Gemini');
+  await page.getByTestId('seat-claude').click();
+  await expect(page.getByTestId('provider-gemini')).toHaveCount(0);
+  // With both (the stand-in stands in for both), setup asks who plays the persona.
+  await page.evaluate(() => localStorage.setItem('tt3.claude.standin', '1'));
+  await page.goto('./?seed=6');
+  await page.getByTestId('new-game').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
+  await page.getByTestId('tab-p2').click();
+  await page.getByTestId('seat-claude').click();
+  await expect(page.getByTestId('provider-claude')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('provider-gemini').click();
+  await expect(page.getByTestId('seat-claude')).toHaveText('Gemini');
+  await page.getByTestId('persona-bumi').click();
+  await page.getByTestId('packets-claude').click();
+  await expect(page.getByTestId('packets-claude')).toHaveText('Gemini picks');
+  await page.getByTestId('start').click();
+  const aiWon = await page.getByTestId('start-game').isVisible({ timeout: 15_000 }).catch(() => false);
+  if (aiWon) await page.getByTestId('start-game').click(); else await page.getByTestId('play-first').click();
+  await playRandomly(page, 6, 60, false, true);
+  await expect(page.getByTestId('handoff')).toHaveCount(0);
+  const saved = await page.evaluate(() => {
+    const ids = JSON.parse(localStorage.getItem('tt3.games')!) as { id: string }[];
+    const g = JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}`)!) as { spec: { seats: unknown; packets: { p2: string[] } }; choices: { player: string; auto: boolean }[] };
+    const side = JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}.claude`) ?? 'null') as { seats: Record<string, { brain: { provider: string } }> } | null;
+    return { spec: g.spec, moves: g.choices.filter((c) => c.player === 'p2' && !c.auto).length, provider: side?.seats.p2?.brain.provider };
+  });
+  expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'bumi', provider: 'gemini' } });
+  expect(saved.spec.packets.p2).toHaveLength(3);
+  expect(saved.moves).toBeGreaterThan(0);
+  expect(saved.provider).toBe('gemini');
+  expect(errors).toEqual([]);
+});

@@ -1,39 +1,76 @@
 /**
- * Settings (v3.5 M4 task 5, M5): the API key Claude plays with. Entered once, kept on this device,
- * shown masked, with Replace and Remove, and the note to use a dedicated, capped key (D2). The
+ * Settings (v3.5 M4 task 5, M5): the API key of each provider that plays AI seats, Claude and
+ * Gemini. Entered once, kept on this device, shown masked, with Replace and Remove, and the note to
+ * use a dedicated, capped key (D2). The
  * per-game dollar limit (D25): past it, Claude's turn pauses and asks. Personas of your own (D29),
  * the price table's date, and the export of Claude's refused answers.
  */
 import { useState } from 'preact/hooks';
-import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/ai/device';
+import type { ProviderId } from '../host/ai/brain';
+import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEMS, LIMIT_ITEM, perGameLimit } from '../host/ai/device';
 import type { CacheTtl } from '../host/ai/claude/prompt';
-import { checkKey } from '../host/ai/failures';
+import { checkKey, PROVIDER_NAMES } from '../host/ai/failures';
 import { MODEL } from '../host/ai/personas';
 import { PRICES, PRICES_AS_OF } from '../host/ai/claude/prices';
+import { GEMINI_MODEL } from '../host/ai/gemini/brain';
+import { PRICES_AS_OF as GEMINI_PRICES_AS_OF, priceOn } from '../host/ai/gemini/prices';
 import { Personas } from './Personas';
 import { refusals, shareFile } from './saved';
 
-const read = () => { try { return localStorage.getItem(KEY_ITEM); } catch { return null; } };
+const read = (item: string) => { try { return localStorage.getItem(item); } catch { return null; } };
 const masked = (k: string) => `${k.slice(0, 10)}…${k.slice(-4)}`;
 
-export function Settings({ onBack }: { onBack: () => void }) {
-  const [key, setKey] = useState(read);
-  const [editing, setEditing] = useState(!read());
+/** What each provider's key section says: where the key comes from, and what it looks like. */
+const KEY_TEXT: Record<ProviderId, { about: string; placeholder: string }> = {
+  claude: { about: 'Claude plays through the Anthropic API, with your key. Use a key made just for this app, in a Claude Console workspace with a low monthly spending limit: the key is kept on this device, where anyone with the phone could read it.', placeholder: 'sk-ant-…' },
+  gemini: { about: 'Gemini plays through the Gemini API, with your key from Google AI Studio. Use a key made just for this app, in a project with a low spending cap: the key is kept on this device, where anyone with the phone could read it. With both keys, Setup asks who plays.', placeholder: 'AIza…' },
+};
+
+/** A provider's API key: entered once, checked, kept on this device, shown masked, with Replace and Remove. */
+function KeySection({ provider }: { provider: ProviderId }) {
+  const item = KEY_ITEMS[provider], who = PROVIDER_NAMES[provider];
+  const [key, setKey] = useState(() => read(item));
+  const [editing, setEditing] = useState(() => !read(item));
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  const [page, setPage] = useState<'settings' | 'personas'>('settings');
-
   const saveKey = async () => {
     const k = draft.trim();
     if (!k) return;
     setChecking(true); setStatus(null);
-    const problem = await checkKey(k);
+    const problem = await checkKey(k, provider);
     setChecking(false);
     if (problem) { setStatus({ ok: false, text: problem }); return; }
-    try { localStorage.setItem(KEY_ITEM, k); } catch { setStatus({ ok: false, text: "This device wouldn't save the key." }); return; }
-    setKey(k); setDraft(''); setEditing(false); setStatus({ ok: true, text: 'The key works. Claude is ready to play.' });
+    try { localStorage.setItem(item, k); } catch { setStatus({ ok: false, text: "This device wouldn't save the key." }); return; }
+    setKey(k); setDraft(''); setEditing(false); setStatus({ ok: true, text: `The key works. ${who} is ready to play.` });
   };
+  const remove = () => { try { localStorage.removeItem(item); } catch { /* nothing saved */ } setKey(null); setEditing(true); setStatus(null); };
+  const id = provider === 'claude' ? 'key' : `${provider}-key`;
+  return (
+    <section>
+      <h3>{who}'s API key</h3>
+      <p class="dim">{KEY_TEXT[provider].about}</p>
+      {key && !editing && (
+        <div class="row">
+          <code data-testid={`${id}-masked`}>{masked(key)}</code>
+          <button class="btn" onClick={() => { setEditing(true); setStatus(null); }} data-testid={`${id}-replace`}>Replace</button>
+          <button class="btn" onClick={remove} data-testid={`${id}-remove`}>Remove</button>
+        </div>
+      )}
+      {editing && (
+        <div class="row">
+          <input type="password" autocomplete="off" placeholder={KEY_TEXT[provider].placeholder} value={draft} onInput={(e) => setDraft((e.target as HTMLInputElement).value)} data-testid={`${id}-input`} />
+          <button class="btn primary" disabled={!draft.trim() || checking} onClick={saveKey} data-testid={`${id}-save`}>{checking ? 'Checking…' : 'Save'}</button>
+          {key && <button class="btn" onClick={() => { setEditing(false); setDraft(''); }}>Cancel</button>}
+        </div>
+      )}
+      {status && <p class={status.ok ? 'ok' : 'warn'} data-testid={`${id}-status`}>{status.text}</p>}
+    </section>
+  );
+}
+
+export function Settings({ onBack }: { onBack: () => void }) {
+  const [page, setPage] = useState<'settings' | 'personas'>('settings');
   const [limit, setLimit] = useState(() => { try { return perGameLimit(localStorage); } catch { return DEFAULT_LIMIT; } });
   const changeLimit = (text: string) => {
     const n = Number(text);
@@ -43,31 +80,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
   };
   const [ttl, setTtl] = useState<CacheTtl>(() => { try { return cacheTtl(localStorage); } catch { return '5m'; } });
   const changeTtl = (t: CacheTtl) => { setTtl(t); try { localStorage.setItem(CACHE_ITEM, t); } catch { /* kept for this visit only */ } };
-  const remove = () => { try { localStorage.removeItem(KEY_ITEM); } catch { /* nothing saved */ } setKey(null); setEditing(true); setStatus(null); };
 
   if (page === 'personas') return <Personas onBack={() => setPage('settings')} />;
   return (
     <main class="settings">
       <header class="setup-head"><button class="btn" onClick={onBack} data-testid="settings-back">Back</button><h2>Settings</h2></header>
-      <section>
-        <h3>Claude's API key</h3>
-        <p class="dim">Claude plays through the Anthropic API, with your key. Use a key made just for this app, in a Claude Console workspace with a low monthly spending limit: the key is kept on this device, where anyone with the phone could read it.</p>
-        {key && !editing && (
-          <div class="row">
-            <code data-testid="key-masked">{masked(key)}</code>
-            <button class="btn" onClick={() => { setEditing(true); setStatus(null); }} data-testid="key-replace">Replace</button>
-            <button class="btn" onClick={remove} data-testid="key-remove">Remove</button>
-          </div>
-        )}
-        {editing && (
-          <div class="row">
-            <input type="password" autocomplete="off" placeholder="sk-ant-…" value={draft} onInput={(e) => setDraft((e.target as HTMLInputElement).value)} data-testid="key-input" />
-            <button class="btn primary" disabled={!draft.trim() || checking} onClick={saveKey} data-testid="key-save">{checking ? 'Checking…' : 'Save'}</button>
-            {key && <button class="btn" onClick={() => { setEditing(false); setDraft(''); }}>Cancel</button>}
-          </div>
-        )}
-        {status && <p class={status.ok ? 'ok' : 'warn'} data-testid="key-status">{status.text}</p>}
-      </section>
+      <KeySection provider="claude" />
+      <KeySection provider="gemini" />
       <section>
         <h3>Personas</h3>
         <p class="dim">Claude's voice in a game. Add your own, or import and export them.</p>
@@ -87,7 +106,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
             <button key={t} role="radio" aria-checked={ttl === t} class={`btn ${ttl === t ? 'on' : ''}`} onClick={() => changeTtl(t)} data-testid={`cache-${t}`}>{label}</button>
           ))}
         </div>
-        <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input.</p>
+        <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input. Gemini's, from the prices of {GEMINI_PRICES_AS_OF}: ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).input} in, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).output} out, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).cached} cached.</p>
       </section>
       <section>
         <h3>Claude's refused answers</h3>

@@ -62,6 +62,10 @@ far has cost under a dollar ([measurements](docs/claude-measurements.md)).
 Each game stops at a dollar limit, $3 unless you change it, and asks you before spending past it.
 Claude needs a connection; everything else works offline.
 
+Gemini can play the personas too, on Gemini 3.8 Flash, with a key from Google AI Studio added in
+Settings beside Claude's. With both keys, Setup asks who plays the persona. Gemini plays from its
+own first prompts, not yet tuned or measured against the test positions.
+
 ## How Claude's play was tuned
 
 Claude's seat wasn't prompted once and shipped. Each change to what Claude is sent was measured
@@ -118,13 +122,15 @@ And from a game against the Quiet Expert:
 
 ### How an AI plays a seat
 
-Claude plays through an interface any model can implement, so another provider, such as Gemini, can
-be added beside it, not in its place. What a seat may know, what counts as a legal answer, the
+Claude plays through an interface any model can implement, and Gemini is the second provider,
+beside Claude, not in its place. What a seat may know, what counts as a legal answer, the
 retries, the spending limit and the records are shared, and enforced the same whichever model plays:
 a provider sees the game only through what its seat may know, never the game itself. How a model is
 asked is the provider's own: its prompts, tools and caching, so each is tuned against its own model
 rather than a compromise between two. Moving Claude behind the interface changed nothing it sends:
-a scripted game sends the same 219 requests, byte for byte, before and after.
+a scripted game sends the same 219 requests, byte for byte, before and after. Gemini's prompts
+started as a copy of Claude's, rewritten for its API (function declarations, thought signatures
+sent back as they came), and from here are tuned on their own.
 
 ## Docs
 

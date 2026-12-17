@@ -25,10 +25,12 @@ shows and when the phone changes hands. Every behaviour there follows from them,
 - A provider is a `Brain` (`src/host/ai/brain.ts`): it sees the game only through `Seen`, never the
   state, and never decides what counts as an answer; the shared seat (`seat.ts`) does. Its prompts,
   tools, thread, caching, client and prices are its own.
-- No test calls a provider's API: the stand-in (`claude/standin.ts`) plays Claude in unit and
-  browser tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
-- An API key lives in the git-ignored `.claude-key`, never in a commit, a log or a message:
-  pipe run output through `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g'`.
+- No test calls a provider's API: each provider's stand-in (`claude/standin.ts`, `gemini/standin.ts`)
+  plays it in unit and browser tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
+- An API key lives in the git-ignored `.claude-key` (Gemini's in `.gemini-key`), never in a commit,
+  a log or a message: pipe run output through
+  `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g; s/AIza[0-9A-Za-z_-]{35}/[key]/g'`. Gemini's key goes in
+  the `x-goog-api-key` header, never a URL.
 - Prompts are versioned (`src/host/ai/claude/prompts/vN.ts`): never edit a version a run has used;
   copy it as the next and point `PROMPT` at it.
 

@@ -5,7 +5,7 @@
  * stops before a call once a budget is spent. `fetch` and the clock can be swapped for tests: no test
  * calls the API.
  */
-import { BrainError } from '../brain';
+import { BrainError, Meter } from '../brain';
 import { cost, type Usage } from './prices';
 import type { Block } from './prompt';
 
@@ -14,14 +14,7 @@ export const API_URL = 'https://api.anthropic.com/v1/messages';
 export interface Reply { content: Block[]; usage: Usage; stopReason: string; ms: number; cost: number; attempts: number }
 
 
-/** A running total against a dollar limit (scratchpad D25). */
-export class Meter {
-  spent = 0;
-  calls = 0;
-  constructor(readonly budget = Infinity) {}
-  add(dollars: number) { this.spent += dollars; this.calls++; }
-  get left() { return this.budget - this.spent; }
-}
+export { Meter } from '../brain';
 
 export interface ClientOptions {
   key: string;
