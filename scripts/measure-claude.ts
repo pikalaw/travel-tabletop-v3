@@ -11,10 +11,13 @@
  *   npx vite-node scripts/measure-claude.ts --advisor                     (the advisor on the positions and Lawrence's opening hands)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
+ *   npx vite-node scripts/measure-claude.ts --positions --provider gemini --thinking low --repeats 3
+ *                                                                        (Gemini on the positions, at a thinking level, timed)
  *   npx vite-node scripts/measure-claude.ts --styles --personas trash-talker,expert --prompts v5,v6 --repeats 3
  *                                                                        (the style positions: how bold each persona plays)
  *
- * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored). Never printed.
+ * The key comes from ANTHROPIC_API_KEY, or the file .claude-key (git-ignored); Gemini's from
+ * GEMINI_API_KEY or .gemini-key, sent in a header. Never printed.
  *
  * Waiting time, as a person would feel it in the app (scratchpad D5, D21): a real call waits its own
  * duration; a window Claude answers without a call (one possible answer, or a kind M1 doesn't ask)
@@ -41,6 +44,9 @@ import { PROMPT } from '../src/host/ai/claude/prompt';
 import { PROMPTS, type Prompt } from '../src/host/ai/claude/prompts';
 import { decide, newSeat, type DecisionRecord } from '../src/host/ai/seat';
 import { standIn } from '../src/host/ai/claude/standin';
+import { geminiBrain, GEMINI_MODEL, type GeminiCall } from '../src/host/ai/gemini/brain';
+import { call as geminiCall } from '../src/host/ai/gemini/client';
+import { geminiStandIn } from '../src/host/ai/gemini/standin';
 import { pickPackets, type PacketPick } from '../src/host/ai/packets';
 import { randomPlayer, simplePlayer } from './opponents';
 import { MULLIGANS, POSITIONS, STALLS, STYLES, type Position } from './positions';
@@ -69,6 +75,68 @@ function decksFor(seed: number): Record<PlayerId, string[]> {
   let r = seed >>> 0 || 1;
   const order = [...PLAYABLE].sort(() => { r = (r * 1103515245 + 12345) % 2147483648; return (r % 3) - 1; });
   return { p1: order.slice(0, 3).map((p) => p.id), p2: order.slice(3, 6).map((p) => p.id) };
+}
+
+function geminiKey(): string {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  const f = join(root, '.gemini-key');
+  if (existsSync(f)) return readFileSync(f, 'utf8').trim();
+  throw new Error('No key: set GEMINI_API_KEY or write it to .gemini-key (git-ignored)');
+}
+
+/**
+ * Gemini on the positions (step 3 of its provider): its prompt as the app sends it, with the thinking
+ * level set here only (Gemini 3's `thinkingLevel`; none = the model's default), each decision timed.
+ */
+async function geminiPositions(a: Record<string, string | true>, persona: Persona, budget: number) {
+  const thinking = typeof a.thinking === 'string' ? a.thinking : undefined;
+  const model = typeof a.model === 'string' ? a.model : GEMINI_MODEL;
+  const meter = new Meter(budget);
+  const dry = a.standin === true;
+  const send: GeminiCall = dry ? geminiStandIn({ seed: 1, ms: 0 }) : (m, body) => geminiCall(m, thinking ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: thinking } } } as typeof body : body, { key: geminiKey(), meter });
+  const brain = () => geminiBrain({ call: send });
+  const gp: Persona = { ...persona, brain: { provider: 'gemini', model } };
+  const label = `${model}${thinking ? ` thinking ${thinking}` : ' default thinking'}`;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-gemini-v1-${model.replace('gemini-', '')}-${thinking ?? 'default'}-positions${dry ? '-standin' : ''}`;
+  const repeats = Number(a.repeats ?? 1);
+  const only = typeof a.only === 'string' ? a.only : undefined;
+  const lines: string[] = [];
+  const missed: string[] = [];
+  const ms: number[] = [], thought: number[] = [];
+  let right = 0, total = 0, stopped = '';
+  console.log(`Run ${run}: ${POSITIONS.length} positions × ${repeats}, ${dry ? 'stand-in' : label}, persona ${persona.id}, budget $${budget}`);
+  outer: for (const p of POSITIONS.filter((x) => !only || x.name.includes(only))) {
+    let n = 0;
+    for (let k = 0; k < repeats; k++) {
+      const { s, ids } = p.build();
+      const seat = newSeat(s, p.claude, gp, brain());
+      let choice;
+      try { choice = await decide(seat, s, brain()); } catch (e) {
+        if (!(e instanceof BrainError)) throw e;
+        stopped = `${e.kind}: ${e.message}`;
+        console.log(`  stopped: ${stopped}`);
+        break outer;
+      }
+      const good = p.good(choice, ids, s);
+      n += good ? 1 : 0;
+      for (const rec of seat.records) {
+        if (rec.calls) { ms.push(rec.ms / rec.calls); for (const u of (rec.usage ?? []) as { thoughtsTokenCount?: number }[]) thought.push(u.thoughtsTokenCount ?? 0); }
+        lines.push(JSON.stringify({ position: p.name, expect: p.expect, good, ...rec }));
+      }
+    }
+    right += n; total += repeats;
+    if (n < repeats) missed.push(`${p.name} ${n}/${repeats}`);
+    console.log(`  ${p.name}: ${n}/${repeats} (${p.expect})`);
+  }
+  const med = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)]! : 0);
+  const doc = join(root, 'docs', 'gemini-positions.md');
+  if (!existsSync(doc)) writeFileSync(doc, '# Gemini on the test positions\n\nOne row per run of `measure-claude.ts --positions --provider gemini` (step 3 of the Gemini provider): right answers, the median time per call and its slowest, median thinking tokens, and the cost. Compare with docs/claude-positions.md.\n\n| Run | Model | Thinking | Persona | Right | Median s/call | Slowest s | Median thinking tokens | Cost | Missed |\n|---|---|---|---|---|---|---|---|---|---|\n');
+  const row = `| ${run} | ${dry ? `${model} (stand-in)` : model} | ${thinking ?? 'default'} | ${persona.id} | ${right}/${total} | ${(med(ms) / 1000).toFixed(1)} | ${(Math.max(0, ...ms) / 1000).toFixed(1)} | ${med(thought)} | $${meter.spent.toFixed(3)} | ${[...missed, ...(stopped ? [`stopped: ${stopped}`] : [])].join(', ') || 'none'} |`;
+  appendFileSync(doc, `${row}\n`);
+  const dir = join(root, 'docs', 'claude-runs');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');
+  console.log(`\n${row}\nSpent $${meter.spent.toFixed(3)} of $${budget}. Row added to docs/gemini-positions.md; decisions in docs/claude-runs/${run}.jsonl`);
 }
 
 function key(): string {
@@ -106,6 +174,10 @@ async function main() {
   const model = String(a.model ?? brainOf(persona).model);
   const budget = Number(a.budget ?? 5);
   const dry = a.standin === true;
+  if (a.provider === 'gemini') {
+    if (!a.positions) throw new Error('Gemini is measured on the positions only: add --positions');
+    return geminiPositions(a, persona, budget);
+  }
   const meter = new Meter(budget);
   const brain: Call = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
   const prompt = promptNamed(a.prompt);
