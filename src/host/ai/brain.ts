@@ -20,7 +20,21 @@ export type ProviderId = 'claude' | 'gemini';
  * (Claude's system text, log cuts and the exchange on the decision in hand). Saved with the game,
  * read only by the provider that wrote it.
  */
-export interface BrainState { provider: ProviderId; version: string; data: unknown }
+export interface BrainState {
+  provider: ProviderId;
+  /** The model it plays on (a state saved before this keeps it in `data`: see `playedBy`). */
+  model?: string;
+  /** The provider's prompt version. */
+  version: string;
+  data: unknown;
+}
+
+/** Who played a seat, for the screen and the game record: the provider, its model and its prompt version. */
+export interface PlayedBy { provider: ProviderId; model: string; prompt: string }
+
+export function playedBy(b: BrainState): PlayedBy {
+  return { provider: b.provider, model: b.model ?? (b.data as { model?: string } | null)?.model ?? 'unrecorded', prompt: b.version };
+}
 
 /** One call's input: what the seat may know now, and what it's asked. Nothing else reaches a provider. */
 export interface Turn {

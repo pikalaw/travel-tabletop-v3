@@ -102,6 +102,27 @@ describe('the controller', () => {
     expect(stopsHere(current(g), 'p1')).toBe(false);
   });
 
+  it('after attackers are declared, the attacker gets the window first, then the defender, before blocks', () => {
+    // The moment for "can't be blocked this turn" (Giant Koi's waterbend), as at a table.
+    let g = newGame(setup(), 7);
+    for (let i = 0; i < 400; i++) {
+      const s = current(g);
+      if (s.result) break;
+      const d = s.decision!;
+      const c = simplePlayer(s);
+      g = ok(submit(g, c));
+      if (d.kind !== 'attackers' || c.kind !== 'attack' || !c.attackers.length) continue;
+      const t = current(g);
+      expect(t.step).toBe('attackers');
+      expect(t.decision).toEqual({ kind: 'priority', player: s.active });
+      g = ok(submit(g, { kind: 'pass' }));
+      const u = current(g);
+      expect(u.step === 'attackers' ? u.decision : null).toEqual({ kind: 'priority', player: s.active === 'p1' ? 'p2' : 'p1' });
+      return;
+    }
+    throw new Error('no attack in the game');
+  });
+
   it('undo takes back the last decision with the automatic passes after it; redo replays it', () => {
     let g = ok(submit(ok(submit(newGame(setup(), 3), { kind: 'keep' })), { kind: 'keep' }));
     const before = current(g);

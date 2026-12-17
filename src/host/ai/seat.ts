@@ -13,7 +13,7 @@
 import { answer } from '../../engine/engine';
 import type { GameState, PlayerId } from '../../engine/types';
 import { combatAhead, type Move } from '../controller';
-import type { Brain, BrainState, Decided, Turn } from './brain';
+import { playedBy, type Brain, type BrainState, type Decided, type Turn } from './brain';
 import type { DeckNames } from './decks';
 import type { Persona } from './personas';
 import { ask, safeDefault, toChoice, type Answer, type Question } from './questions';
@@ -97,7 +97,7 @@ export function stateOf(seat: Seat): BrainState {
   const old = seat as unknown as Record<string, unknown>;
   const data: Record<string, unknown> = { model: (seat.persona as { model?: string }).model ?? 'claude-sonnet-5-5' };
   for (const k of SAVED_CLAUDE) if (old[k] !== undefined) { data[k] = old[k]; delete old[k]; }
-  return (seat.brain = { provider: 'claude', version: 'unrecorded', data });
+  return (seat.brain = { provider: 'claude', model: data.model as string, version: 'unrecorded', data });
 }
 
 /** Notes a line for debugging. */
@@ -137,7 +137,10 @@ export function rewind(seat: Seat, s: GameState): boolean {
 }
 
 export function newSeat(s: GameState, me: PlayerId, persona: Persona, brain: Brain, decks?: DeckNames): Seat {
-  return { me, persona, brain: brain.start({ me, persona, seen: seen(s, me), decks }), records: [], chat: [], inbox: [], chatCost: 0 };
+  const state = brain.start({ me, persona, seen: seen(s, me), decks });
+  // The seat's copy of the persona says who plays it here, whoever the persona was written for.
+  const { provider, model } = playedBy(state);
+  return { me, persona: { ...persona, brain: { provider, model } }, brain: state, records: [], chat: [], inbox: [], chatCost: 0 };
 }
 
 /** The person's line to the seat: in the chat at once, and owed a reply. */

@@ -100,7 +100,11 @@ describe('the device session', () => {
     x = { ...x, game: withShock(x.game, 'p1')[0] }; // p1 too can respond, so p1's combat windows open
     x = look(x);
     x = ok(choose(x, { kind: 'attack', attackers: attackCandidates(current(x.game)) }));
-    // p2's window after attackers: a hand-off; p2 looks and passes (p2 has nothing to block with)
+    // p1's own window after attacking comes first, with no hand-off: p1 still holds the phone
+    expect(acting(x)).toBe('p1');
+    expect(visibleHand(x)).not.toBeNull();
+    x = ok(choose(x, { kind: 'pass' }));
+    // then p2's window after attackers: a hand-off; p2 looks and passes (p2 has nothing to block with)
     x = look(x);
     expect(facing(x)).toBe('p2');
     x = ok(choose(x, { kind: 'pass' }));

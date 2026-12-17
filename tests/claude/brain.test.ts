@@ -1,4 +1,5 @@
 /** AI seats and providers (technical design): the seat sees only `Seen`, and seats saved before providers go on as Claude's. */
+import { playedByOf } from '../../src/ui/saved';
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '../../src/engine/types';
 import { persona } from '../../src/host/ai/personas';
@@ -36,6 +37,7 @@ describe('AI seats and providers', () => {
     expect(b.bodies.length).toBeGreaterThan(0);
     expect(JSON.stringify(b.bodies)).toBe(JSON.stringify(a.bodies));
     expect(old.brain).toMatchObject({ provider: 'claude', version: 'unrecorded' });
+    expect(playedByOf({ seats: { p2: old }, allowed: 0 } as never).p2).toMatchObject({ provider: 'claude', model: 'claude-sonnet-5-5', prompt: 'unrecorded' });
     expect(Object.keys(old)).not.toContain('system');
   });
 });

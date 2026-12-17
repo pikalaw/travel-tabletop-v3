@@ -70,12 +70,12 @@ The windows (a step with neither player's window passes by itself):
 | Window                               | Who gets the one-tap choice                        |
 |--------------------------------------|----------------------------------------------------|
 | Something goes on the stack          | The player who didn't put it there                 |
-| Attackers declared                   | The defending player                               |
+| Attackers declared                   | The active player first, then the defending player |
 | Blockers declared                    | The active player first, then the defending player |
 | The active player's end step         | The other player                                   |
 | Each main phase, with an empty stack | The active player (to cast at sorcery speed)       |
 
-A typical turn then has the blocking decision and about three one-tap windows, plus one per spell. The phone moves only when someone responds.
+A typical turn then has the blocking decision and about four one-tap windows, plus one per spell. The attacker's window after attacking is where "can't be blocked this turn" goes, as at a table. The phone moves only when someone responds.
 
 **Passing ahead, out loud.** At any window a player may tap » to pass until end of turn. Since that is a statement about one's own hand, the app shows it to both players ("Claire passes until end of turn"), as saying "no responses" would at a table. It's chosen, not inferred, and it takes one tap with no question, since that is the common case: a player with nothing to do for the rest of the turn. A player who wants a window later in the turn (a trick after combat, an instant at the end step) passes with › instead. The hand-off bar offers it too (»), beside Pass and Look, since it needs no hidden cards. It ends early when the other player puts a spell, ability or trigger on the stack, since what was said didn't cover it: the player gets the window to respond, and play goes on with the usual stops. Their own spells and triggers don't end it. Claude, which answers each window in a call anyway, may also announce "Pass this combat", which ends with the combat.
 

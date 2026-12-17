@@ -99,7 +99,11 @@ describe('a window with nothing to do before the same player\'s next question', 
     const { s, ids } = board({ p1: ['Capital Guard'], p2, hand2 });
     let g: Game = { record: { setup: s.setup, seed: 0, choices: [] }, states: [s], redo: [] };
     g = ok(submit(g, { kind: 'pass' }));
-    return ok(submit(g, { kind: 'attack', attackers: [ids.p1[0]!] }));
+    g = ok(submit(g, { kind: 'attack', attackers: [ids.p1[0]!] }));
+    // The attacker's own window comes first; with the defender's next, it isn't passed for them (principle 4).
+    expect(current(g).decision).toEqual({ kind: 'priority', player: 'p1' });
+    expect(passEmptyWindow(g)).toBe(g);
+    return ok(submit(g, { kind: 'pass' }));
   };
 
   it('still opens, so the hand-off looks the same whatever the defender holds; once they look, it passes to their blocks', () => {

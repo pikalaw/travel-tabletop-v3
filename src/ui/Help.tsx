@@ -27,7 +27,7 @@ const TURN: Phase[] = [
     name: 'Combat phase',
     steps: [
       { name: 'Beginning of combat', rules: 'The last moment before attackers are chosen.', app: 'Passes by itself.' },
-      { name: 'Declare attackers', rules: 'The active player chooses attackers; they tap unless they have vigilance. "Whenever … attacks" abilities trigger.', app: 'Asked only when something can attack. Then the defender gets a window; Pass says "go to blocks", or "nothing can block".' },
+      { name: 'Declare attackers', rules: 'The active player chooses attackers; they tap unless they have vigilance. "Whenever … attacks" abilities trigger.', app: 'Asked only when something can attack. Then a window for the active player (the moment for "can\'t be blocked" abilities), then the defender; Pass says "go to blocks", or "nothing can block".' },
       { name: 'Declare blockers', rules: 'The defending player chooses blockers.', app: 'Asked only when something can block. Either way, then a window for the active player, then the defender.' },
       { name: 'Combat damage', rules: 'Attackers and blockers deal damage. With first strike or double strike, there is a first-strike damage step before it.', app: 'Happens by itself, played back for both players. An attacker\'s split among several blockers is asked only when it matters.' },
       { name: 'End of combat', rules: '"At end of combat" effects happen.', app: 'Passes by itself.' },

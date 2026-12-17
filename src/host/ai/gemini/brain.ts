@@ -94,7 +94,7 @@ export function geminiBrain(o: { call: GeminiCall; prompt?: GeminiPrompt; pick?:
       // The advisor is a seat with Gemini's advisor texts in the persona's place.
       const persona = given.id === ADVISOR_PERSONA.id ? { ...given, play: prompt.ADVISOR.PLAY, short: prompt.ADVISOR.SHORT } : given;
       const data: GeminiSeat = { model: modelFor(given), system: system(seen, me, persona, prompt, decks), cuts: [] };
-      return { provider: 'gemini', version: prompt.VERSION, data };
+      return { provider: 'gemini', model: data.model, version: prompt.VERSION, data };
     },
 
     async decide(state, turn) {

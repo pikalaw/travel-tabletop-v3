@@ -10,6 +10,7 @@ import { newGame, restore, type Game, type LoggedChoice } from '../host/controll
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
 import type { Seat } from '../host/ai/seat';
+import { playedBy, type PlayedBy } from '../host/ai/brain';
 import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
 import { spent } from '../host/ai/driver';
 import type { PastGame, PickNote } from '../host/ai/packets';
@@ -208,8 +209,17 @@ export function loadClaude(id: string): ClaudeSave | null {
 export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
   const last = x.game.states[x.game.states.length - 1]!;
   // The log whole, private lines and Claude's side included: a record is for after the game (PRD, "Log").
-  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: recordLog(last.events, claude), ...(claude ? { claude } : {}) };
+  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, ...(claude ? { playedBy: playedByOf(claude) } : {}), choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: recordLog(last.events, claude), ...(claude ? { claude } : {}) };
   await shareFile(`${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`, JSON.stringify(record));
+}
+
+/** Who played each AI seat and the advisor: the persona, the provider, its model and its prompt version. */
+export function playedByOf(claude: ClaudeSave): Record<string, PlayedBy & { persona?: string }> {
+  // A seat saved before providers was Claude's, on its persona's model, its prompt version unrecorded.
+  const of = (seat: Seat): PlayedBy => (seat.brain ? playedBy(seat.brain) : { provider: 'claude', model: (seat.persona as { model?: string }).model ?? 'unrecorded', prompt: 'unrecorded' });
+  const seats = Object.entries(claude.seats).map(([p, seat]) => [p, { persona: seat.persona.name, ...of(seat) }] as const);
+  const advisor = claude.advisor ? [['advisor', of(claude.advisor.seat)] as const] : [];
+  return Object.fromEntries([...seats, ...advisor]);
 }
 
 /**

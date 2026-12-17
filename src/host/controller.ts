@@ -44,8 +44,7 @@ export function stopsHere(s: GameState, p: PlayerId): boolean {
   const attacking = s.zones.battlefield.some((id) => s.objects[id]!.attacking !== undefined);
   switch (s.step) {
     case 'main1': case 'main2': return p === s.active;
-    case 'attackers': return attacking && p === other(s.active);
-    case 'blockers': return attacking;
+    case 'attackers': case 'blockers': return attacking;
     case 'end': return p === other(s.active);
     default: return false;
   }

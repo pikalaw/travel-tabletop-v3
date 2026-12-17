@@ -132,7 +132,7 @@ export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; 
         model: brainOf(persona).model, system: system(seen, me, persona, prompt, decks), cuts: [],
         ...(personaLine ? { personaLine } : {}), ...(prompt.HIDDEN_DECK ? { seenHead: prompt.HIDDEN_DECK.seen } : {}),
       };
-      return { provider: 'claude', version: prompt.VERSION ?? 'unrecorded', data };
+      return { provider: 'claude', model: data.model, version: prompt.VERSION ?? 'unrecorded', data };
     },
 
     async decide(state, turn) {
