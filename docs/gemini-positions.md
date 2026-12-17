@@ -19,3 +19,15 @@ Gemini 3.8 Flash takes `thinkingLevel` low, medium or high (minimal is refused);
 | high | 45/48 | 4.9 / 7.0 / 12.5 / 40.0 | 9 of 48 | 515 |
 
 The time isn't the thinking: the default thought less than high and was slower, and one-line calls ("reply ok", 75 thinking tokens) took 2 s, 22 s and 55 s. Most of Gemini's wait is on Google's side and varies widely from call to call. Low thinking was the fastest and as right as the default, on one run each: a sample this small can't separate the levels' quality, only their spread of times.
+
+## Claude's effort, the same day
+
+The same 16 positions, Expert, 3 tries each, prompt v13 on claude-sonnet-5-5 (rows in docs/claude-positions.md):
+
+| Effort | Right | 25th / median / 90th percentile s per call | Median output tokens |
+|---|---|---|---|
+| low | 48/48 | 1.1 / 1.4 / 2.3 | 132 |
+| medium | 48/48 | 1.4 / 1.8 / 2.5 | 156 |
+| high (Sonnet 5.5's default) | 46/48 | 1.7 / 2.2 / 3.0 | 203 |
+
+So the app's defaults (Settings, "Thinking"): Claude at medium, as right as high here and a little faster, short of low for the long boards the positions don't test; Gemini at low. Even at low, Gemini's median wait is about three times Claude's, and its slow calls far slower.

@@ -6,8 +6,8 @@
  * the price table's date, and the export of Claude's refused answers.
  */
 import { useState } from 'preact/hooks';
-import type { ProviderId } from '../host/ai/brain';
-import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEMS, LIMIT_ITEM, perGameLimit } from '../host/ai/device';
+import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from '../host/ai/brain';
+import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEMS, LIMIT_ITEM, perGameLimit, THINKING_DEFAULTS, THINKING_ITEMS, thinkingSetting } from '../host/ai/device';
 import type { CacheTtl } from '../host/ai/claude/prompt';
 import { checkKey, PROVIDER_NAMES } from '../host/ai/failures';
 import { MODEL } from '../host/ai/personas';
@@ -65,7 +65,33 @@ function KeySection({ provider }: { provider: ProviderId }) {
         </div>
       )}
       {status && <p class={status.ok ? 'ok' : 'warn'} data-testid={`${id}-status`}>{status.text}</p>}
+      <ThinkingChoice provider={provider} />
     </section>
+  );
+}
+
+/** What each provider's thinking choice says. */
+const THINKING_TEXT: Record<ProviderId, string> = {
+  claude: "Claude's effort. On the test positions every level was right at least 46 times in 48, at a median of 1.4 seconds a move at low, 1.8 at medium and 2.2 at high. Medium, the default, keeps some thought for long, tangled boards the tests don't cover.",
+  gemini: "Gemini's thinking level. Low, the default, was the fastest on the test positions (a median of 4.4 seconds a move, 11.5 at its own default) and as right as the others. Gemini's wait varies a lot from move to move at every level.",
+};
+
+/** How hard a provider's bot thinks, for the next game: a game keeps the level it started with. */
+function ThinkingChoice({ provider }: { provider: ProviderId }) {
+  const [level, setLevel] = useState<ThinkingLevel>(() => thinkingSetting(localStorage, provider));
+  const change = (t: ThinkingLevel) => { setLevel(t); try { localStorage.setItem(THINKING_ITEMS[provider], t); } catch { /* kept for this visit only */ } };
+  return (
+    <>
+      <h4>Thinking</h4>
+      <p class="dim small">{THINKING_TEXT[provider]} A change applies from the next game.</p>
+      <div class="segmented" role="radiogroup" aria-label={`${PROVIDER_NAMES[provider]}'s thinking`}>
+        {THINKING_LEVELS.map((t) => (
+          <button key={t} role="radio" aria-checked={level === t} class={`btn ${level === t ? 'on' : ''}`} onClick={() => change(t)} data-testid={`${provider}-thinking-${t}`}>
+            {t[0]!.toUpperCase() + t.slice(1)}{t === THINKING_DEFAULTS[provider] ? ' (default)' : ''}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 

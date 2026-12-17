@@ -10,7 +10,7 @@ import { standIn } from './claude/standin';
 import { geminiBrain } from './gemini/brain';
 import { call as geminiCall } from './gemini/client';
 import { geminiStandIn } from './gemini/standin';
-import type { ProviderId } from './brain';
+import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from './brain';
 
 /** Where the device keeps Claude's key. */
 export const KEY_ITEM = 'tt3.claude.key';
@@ -44,15 +44,35 @@ export function cacheTtl(storage: Pick<Storage, 'getItem'>): CacheTtl {
 /** Set by the browser tests: Claude's seat plays the stand-in. */
 export const STANDIN_ITEM = 'tt3.claude.standin';
 
-/** The brain for a provider on this device, or null when there is no key for it yet. */
-export function deviceBrain(storage: Pick<Storage, 'getItem'>, provider: ProviderId = 'claude'): Brain | null {
+/** Where the device keeps each provider's thinking level. */
+export const THINKING_ITEMS: Record<ProviderId, string> = { claude: 'tt3.claude.thinking', gemini: 'tt3.gemini.thinking' };
+
+/**
+ * Each provider's level until Settings changes it (measured on the test positions, docs/gemini-positions.md
+ * and docs/claude-positions.md, 17 December 2026): Claude at medium, as right as high there and faster, short
+ * of low for the long boards the positions don't test; Gemini at low, the fastest and as right.
+ */
+export const THINKING_DEFAULTS: Record<ProviderId, ThinkingLevel> = { claude: 'medium', gemini: 'low' };
+
+/** The thinking level Settings holds for a provider, for the next game. */
+export function thinkingSetting(storage: Pick<Storage, 'getItem'>, provider: ProviderId): ThinkingLevel {
+  const v = (() => { try { return storage.getItem(THINKING_ITEMS[provider]); } catch { return null; } })();
+  return THINKING_LEVELS.includes(v as ThinkingLevel) ? (v as ThinkingLevel) : THINKING_DEFAULTS[provider];
+}
+
+/**
+ * The brain for a provider on this device, or null when there is no key for it yet. `thinking` is the
+ * game's level, from its seat; a seat saved before levels has none, and plays at the model's default.
+ */
+export function deviceBrain(storage: Pick<Storage, 'getItem'>, provider: ProviderId = 'claude', thinking?: ThinkingLevel): Brain | null {
+  const level = thinking ? (provider === 'gemini' ? { thinking } : { effort: thinking }) : {};
   if (provider === 'gemini') {
-    if (storage.getItem(STANDIN_ITEM)) return geminiBrain({ call: geminiStandIn({ seed: 1, ms: 0 }) });
+    if (storage.getItem(STANDIN_ITEM)) return geminiBrain({ call: geminiStandIn({ seed: 1, ms: 0 }), ...level });
     const key = storage.getItem(KEY_ITEMS.gemini);
-    return key ? geminiBrain({ call: (model, body) => geminiCall(model, body, { key }) }) : null;
+    return key ? geminiBrain({ call: (model, body) => geminiCall(model, body, { key }), ...level }) : null;
   }
-  if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }) });
+  if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }), ...level });
   const key = storage.getItem(KEY_ITEM);
   // The lifetime is read at each call, so a change in Settings takes effect at Claude's next call.
-  return key ? claudeBrain({ call: (body) => call(withCache(body, cacheTtl(storage)), { key }) }) : null;
+  return key ? claudeBrain({ call: (body) => call(withCache(body, cacheTtl(storage)), { key }), ...level }) : null;
 }

@@ -29,6 +29,13 @@ export interface BrainState {
   data: unknown;
 }
 
+/**
+ * How hard a bot thinks: Claude's effort (`output_config.effort`) or Gemini's thinking level
+ * (`thinkingLevel`). Set in Settings per provider, read when a game starts and kept in its seat.
+ */
+export type ThinkingLevel = 'low' | 'medium' | 'high';
+export const THINKING_LEVELS: ThinkingLevel[] = ['low', 'medium', 'high'];
+
 /** Who played a seat, for the screen and the game record: the provider, its model and its prompt version. */
 export interface PlayedBy { provider: ProviderId; model: string; prompt: string }
 
@@ -78,6 +85,8 @@ export interface Brain {
   readonly provider: ProviderId;
   /** The prompt version a seat started now plays on. */
   readonly version: string;
+  /** How hard it thinks, when set; else the model's default. */
+  readonly thinking?: ThinkingLevel;
   /** The model a persona plays on with this provider. */
   modelFor(persona: Persona): string;
   /** A seat's start: the provider writes its fixed text from the persona and what the seat may know. */

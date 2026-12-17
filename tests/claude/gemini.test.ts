@@ -16,6 +16,9 @@ import { persona } from '../../src/host/ai/personas';
 import { ask, safeDefault } from '../../src/host/ai/questions';
 import { decide, newSeat } from '../../src/host/ai/seat';
 import { POSITIONS } from '../../scripts/positions';
+import { claudeBrain } from '../../src/host/ai/claude/brain';
+import { standIn } from '../../src/host/ai/claude/standin';
+import { deviceBrain, thinkingSetting } from '../../src/host/ai/device';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 
@@ -130,5 +133,43 @@ describe("Gemini's client and prices", () => {
     const u = { promptTokenCount: 1_000_000, cachedContentTokenCount: 400_000, candidatesTokenCount: 100_000, thoughtsTokenCount: 100_000 };
     expect(cost('gemini-3.8-flash', u, '2026-12-17')).toBeCloseTo(0.6 * 0.75 + 0.4 * 0.075 + 0.2 * 3.75, 9);
     expect(() => cost('gemini-nothing', u)).toThrow(/No price/);
+  });
+});
+
+describe('thinking levels', () => {
+  const land = () => { const p = POSITIONS.find((x) => x.name === 'land drop')!; return { p, ...p.build() }; };
+
+  it("Gemini sends its level with every request; with none, the model's default", async () => {
+    const { p, s } = land();
+    for (const thinking of ['low', undefined] as const) {
+      const bodies: Body[] = [];
+      const brain = geminiBrain({ call: (m, b) => { bodies.push(b); return geminiStandIn({ seed: 1, ms: 0 })(m, b); }, ...(thinking ? { thinking } : {}) });
+      expect(brain.thinking).toBe(thinking);
+      await decide(newSeat(s, p.claude, persona('teacher'), brain), s, brain);
+      expect(bodies.length).toBeGreaterThan(0);
+      for (const b of bodies) expect(b.generationConfig.thinkingConfig).toEqual(thinking ? { thinkingLevel: 'low' } : undefined);
+    }
+  });
+
+  it("Claude sends its effort below high; at high, none, so its requests are as before", async () => {
+    const { p, s } = land();
+    for (const effort of ['medium', 'high', undefined] as const) {
+      const bodies: Record<string, unknown>[] = [];
+      const brain = claudeBrain({ call: (b) => { bodies.push(b as never); return standIn({ seed: 1, ms: 0 })(b); }, ...(effort ? { effort } : {}) });
+      await decide(newSeat(s, p.claude, persona('teacher'), brain), s, brain);
+      for (const b of bodies) expect(b.output_config).toEqual(effort === 'medium' ? { effort: 'medium' } : undefined);
+    }
+  });
+
+  it('a level comes from Settings, with each provider\'s default, and reaches the device\'s brain', () => {
+    const store = new Map<string, string>([['tt3.gemini.key', 'k'], ['tt3.claude.key', 'k']]);
+    const storage = { getItem: (k: string) => store.get(k) ?? null };
+    expect(thinkingSetting(storage, 'gemini')).toBe('low');
+    expect(thinkingSetting(storage, 'claude')).toBe('medium');
+    store.set('tt3.gemini.thinking', 'high'); store.set('tt3.claude.thinking', 'nonsense');
+    expect(thinkingSetting(storage, 'gemini')).toBe('high');
+    expect(thinkingSetting(storage, 'claude')).toBe('medium');
+    expect(deviceBrain(storage, 'gemini', 'medium')!.thinking).toBe('medium');
+    expect(deviceBrain(storage, 'claude')!.thinking).toBeUndefined(); // a seat saved before levels
   });
 });

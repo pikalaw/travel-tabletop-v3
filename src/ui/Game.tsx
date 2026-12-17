@@ -51,6 +51,8 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   const seats = seatsOf(session.seats);
   // Who plays the AI seat (Claude unless the game says otherwise): its brain, its advisor and its error messages.
   const provider = providerOf(seats.p1) ?? providerOf(seats.p2) ?? 'claude';
+  // The level the game started with (a seat saved before levels: the model's default); also its advisor's.
+  const thinking = [seats.p1, seats.p2].flatMap((x) => (x.kind === 'human' ? [] : [x]))[0]?.thinking;
   const who = PROVIDER_NAMES[provider];
   const claude = alone(session) && d && isBot(seats, d.player) ? d.player : null;
   const againstClaude = (['p1', 'p2'] as const).some((p) => isBot(seats, p));
@@ -235,7 +237,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   /** Claude's driver, made on first use; null without a key. */
   function claudeAgent(): Driver | null {
     if (claudeDriver.current) return claudeDriver.current;
-    const brain = deviceBrain(localStorage, provider);
+    const brain = deviceBrain(localStorage, provider, thinking);
     if (!brain) return null;
     return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, decks: { packets: spec.packets, pick: spec.pick }, personaOf: (p) => botPersona(seats[p], localStorage) }));
   }
@@ -267,7 +269,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     setAdviceAt(s.seq);
     setAdviceFolded(false);
     if (sideSpent(side) >= limit + side.allowed) { setAdviceNote(`This game's $${(limit + side.allowed).toFixed(2)} limit is reached.`); return; }
-    const brain = deviceBrain(localStorage, provider);
+    const brain = deviceBrain(localStorage, provider, thinking);
     if (!brain) { setAdviceNote('The advisor needs your API key: add it in Settings, on the home screen.'); return; }
     setAdviceNote(null);
     setAdviceBusy(true);

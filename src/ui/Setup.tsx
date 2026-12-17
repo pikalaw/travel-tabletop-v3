@@ -20,7 +20,7 @@ import type { ProviderId } from '../host/ai/brain';
 import type { BotSeat } from '../host/seats';
 import { pickPackets, randomPick, type PickNote } from '../host/ai/packets';
 import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
-import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM } from '../host/ai/device';
+import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM, thinkingSetting } from '../host/ai/device';
 import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
@@ -36,13 +36,14 @@ type PacketWay = 'claude' | 'random' | 'you';
 interface Opponent { bot: boolean; persona: string; packets: PacketWay; provider: ProviderId }
 
 /**
- * The bot's seat as the game saves it: its provider, persona, and the model and prompt version it
- * plays on (the game record's "who played").
+ * The bot's seat as the game saves it: its provider, persona, and the model, prompt version and
+ * thinking level it plays on (the game record's "who played"), the level from Settings.
  */
 function botSeat(o: Opponent): BotSeat {
-  const brain = deviceBrain(localStorage, o.provider);
+  const thinking = thinkingSetting(localStorage, o.provider);
+  const brain = deviceBrain(localStorage, o.provider, thinking);
   const persona = personaById(o.persona, localStorage);
-  return { kind: o.provider, persona: o.persona, ...(brain ? { model: brain.modelFor(persona), prompt: brain.version } : {}) };
+  return { kind: o.provider, persona: o.persona, ...(brain ? { model: brain.modelFor(persona), prompt: brain.version } : {}), thinking };
 }
 
 /** Player 2: a person, or a bot (Claude or Gemini) with its persona and how its packets are chosen. */
@@ -213,7 +214,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const againstClaude = async (seed: number, winner: PlayerId) => {
     setProblem(null);
     const ai = PROVIDER_NAMES[opponent.provider];
-    const brain = deviceBrain(localStorage, opponent.provider);
+    const brain = deviceBrain(localStorage, opponent.provider, thinkingSetting(localStorage, opponent.provider));
     const key = (() => { try { return localStorage.getItem(KEY_ITEMS[opponent.provider]); } catch { return null; } })();
     if (!brain) { setProblem(`${ai} needs your API key: add it in Settings, on the home screen.`); return; }
     const testing = (() => { try { return !!localStorage.getItem(STANDIN_ITEM); } catch { return false; } })();

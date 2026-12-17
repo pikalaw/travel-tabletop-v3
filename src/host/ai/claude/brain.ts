@@ -8,7 +8,7 @@
  *
  * `call` sends one request: the API client with the device's key, or the stand-in in tests.
  */
-import type { Brain, BrainState, Decided, SeatStart, Turn } from '../brain';
+import type { Brain, BrainState, Decided, SeatStart, ThinkingLevel, Turn } from '../brain';
 import { checkPick, NOTE_MAX, pickQuestion, PICKABLE, randomPick, type PacketPick, type PastGame, type PickTexts } from '../packets';
 import { ADVISOR_PERSONA, brainOf, MODEL, type Persona } from '../personas';
 import { REMINDER_MAX } from '../seat';
@@ -118,12 +118,16 @@ const spendOf = (r: Reply) => ({ dollars: r.cost, ms: r.ms, usage: r.usage });
  * Claude as a brain. `prompt`: the version a new seat plays from; `pick`: the deck pick's texts.
  * Only versions from v13 are offered a seat: earlier ones knew both decks, which a seat may not.
  */
-export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; advisor?: AdvisorTexts }): Brain {
+export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; advisor?: AdvisorTexts; effort?: ThinkingLevel }): Brain {
   const prompt: Prompt = o.prompt ?? PROMPT;
-  const call = (d: ClaudeSeat, c: Conversation) => o.call(request(d.model, d.system, c));
+  // Effort, when not the model's default (high on Sonnet 5.5): a request at high sends none, as before
+  // effort was a setting, so its prompt cache and its bytes are unchanged.
+  const effort = o.effort && o.effort !== 'high' ? { output_config: { effort: o.effort } } : {};
+  const call = (d: ClaudeSeat, c: Conversation) => o.call({ ...request(d.model, d.system, c), ...effort });
   return {
     provider: 'claude',
     version: prompt.VERSION ?? 'unrecorded',
+    ...(o.effort ? { thinking: o.effort } : {}),
     modelFor: (p: Persona) => (brainOf(p).provider === 'claude' ? brainOf(p).model : MODEL),
 
     start({ me, persona: given, seen, decks }: SeatStart): BrainState {

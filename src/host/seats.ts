@@ -4,11 +4,14 @@
  * before v3.5, is two people, and plays exactly as in v3.
  */
 import type { PlayerId } from '../engine/types';
-import type { ProviderId } from './ai/brain';
+import type { ProviderId, ThinkingLevel } from './ai/brain';
 import { persona as personaById, type Persona } from './ai/personas';
 
-/** A bot's seat: `kind` is the provider that plays it. Saved before models were recorded, it has neither model nor prompt. */
-export interface BotSeat { kind: ProviderId; persona: string; model?: string; prompt?: string }
+/**
+ * A bot's seat: `kind` is the provider that plays it, with the model, prompt version and thinking level
+ * it plays on. Saved before these were recorded, it has none of them (thinking: the model's default).
+ */
+export interface BotSeat { kind: ProviderId; persona: string; model?: string; prompt?: string; thinking?: ThinkingLevel }
 export type SeatKind = { kind: 'human' } | BotSeat;
 export type Seats = Record<PlayerId, SeatKind>;
 

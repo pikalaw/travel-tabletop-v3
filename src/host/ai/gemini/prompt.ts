@@ -90,14 +90,18 @@ export const noAnswer = (finishReason: string): string =>
   finishReason === 'MAX_TOKENS' ? `Your reply ran out of room (${MAX_TOKENS} tokens) before it answered: think more briefly and answer with the choose tool`
     : finishReason === 'MALFORMED_FUNCTION_CALL' ? 'Your call to the choose tool was malformed: call it again with valid fields' : 'Answer with the choose tool';
 
+/** Gemini's generation settings: the reply's limit, and the thinking level when one is set. */
+export interface GenerationConfig { maxOutputTokens: number; thinkingConfig?: { thinkingLevel: string } }
+
 /** The request body. */
 export function request(systemText: string, c: Conversation, maxTokens = MAX_TOKENS) {
+  const generationConfig: GenerationConfig = { maxOutputTokens: maxTokens };
   return {
     systemInstruction: { parts: [{ text: systemText }] },
     contents: c.contents,
     tools: [{ functionDeclarations: FUNCTIONS }],
     toolConfig: { functionCallingConfig: { mode: 'AUTO' as const } },
-    generationConfig: { maxOutputTokens: maxTokens },
+    generationConfig,
   };
 }
 

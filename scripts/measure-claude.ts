@@ -11,6 +11,7 @@
  *   npx vite-node scripts/measure-claude.ts --advisor                     (the advisor on the positions and Lawrence's opening hands)
  *   npx vite-node scripts/measure-claude.ts --claude-picks ...           (Claude picks its packets, D28)
  *   npx vite-node scripts/measure-claude.ts --prompt v3 --vs v2 --games 4 (head to head, M3; --prompt works in every mode)
+ *   npx vite-node scripts/measure-claude.ts --positions --effort low       (Claude at an effort level: low, medium, high)
  *   npx vite-node scripts/measure-claude.ts --positions --provider gemini --thinking low --repeats 3
  *                                                                        (Gemini on the positions, at a thinking level, timed)
  *   npx vite-node scripts/measure-claude.ts --styles --personas trash-talker,expert --prompts v5,v6 --repeats 3
@@ -33,7 +34,7 @@ import { pool } from '../src/cards/pool';
 import { gameSetup } from '../src/cards/setup';
 import type { GameState, PlayerId } from '../src/engine/types';
 import { current } from '../src/host/controller';
-import { BrainError } from '../src/host/ai/brain';
+import { BrainError, type ThinkingLevel } from '../src/host/ai/brain';
 import { claudeBrain, type Call } from '../src/host/ai/claude/brain';
 import { call, Meter } from '../src/host/ai/claude/client';
 import type { Usage } from '../src/host/ai/claude/prices';
@@ -54,6 +55,9 @@ import { VERSION as ADVISOR_VERSION } from '../src/host/ai/claude/prompts/adviso
 
 /** A persona played on another Claude model. */
 const withModel = (p: Persona, model: string): Persona => ({ ...p, brain: { provider: 'claude', model } });
+
+/** Claude's effort for this run, when set: named in the run, beside the model. */
+let effortTag = '';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -86,15 +90,15 @@ function geminiKey(): string {
 
 /**
  * Gemini on the positions (step 3 of its provider): its prompt as the app sends it, with the thinking
- * level set here only (Gemini 3's `thinkingLevel`; none = the model's default), each decision timed.
+ * level as the app sends it (Gemini 3's `thinkingLevel`; none = the model's default), each decision timed.
  */
 async function geminiPositions(a: Record<string, string | true>, persona: Persona, budget: number) {
-  const thinking = typeof a.thinking === 'string' ? a.thinking : undefined;
+  const thinking = typeof a.thinking === 'string' ? (a.thinking as ThinkingLevel) : undefined;
   const model = typeof a.model === 'string' ? a.model : GEMINI_MODEL;
   const meter = new Meter(budget);
   const dry = a.standin === true;
-  const send: GeminiCall = dry ? geminiStandIn({ seed: 1, ms: 0 }) : (m, body) => geminiCall(m, thinking ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: thinking } } } as typeof body : body, { key: geminiKey(), meter });
-  const brain = () => geminiBrain({ call: send });
+  const send: GeminiCall = dry ? geminiStandIn({ seed: 1, ms: 0 }) : (m, body) => geminiCall(m, body, { key: geminiKey(), meter });
+  const brain = () => geminiBrain({ call: send, ...(thinking ? { thinking } : {}) });
   const gp: Persona = { ...persona, brain: { provider: 'gemini', model } };
   const label = `${model}${thinking ? ` thinking ${thinking}` : ' default thinking'}`;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-gemini-v1-${model.replace('gemini-', '')}-${thinking ?? 'default'}-positions${dry ? '-standin' : ''}`;
@@ -179,7 +183,10 @@ async function main() {
     return geminiPositions(a, persona, budget);
   }
   const meter = new Meter(budget);
-  const brain: Call = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
+  // Claude's effort (output_config.effort): none is the model's default, high on Sonnet 5.5.
+  const effort = typeof a.effort === 'string' ? a.effort : undefined;
+  effortTag = effort ? `-effort-${effort}` : '';
+  const brain: Call = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model, ...(effort ? { output_config: { effort } } : {}) } as typeof body, { key: key(), meter });
   const prompt = promptNamed(a.prompt);
   if (a.styles) {
     const list = (k: string, all: string[]) => (typeof a[k] === 'string' ? String(a[k]).split(',') : all);
@@ -325,7 +332,7 @@ async function headToHead(o: { brain: Call; persona: Persona; a: Prompt; b: Prom
 
 /** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
 async function positions(brain: Call, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string, list: Position[] = POSITIONS) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}${persona.id === 'advisor' ? `-${ADVISOR_VERSION}` : ''}-${brainOf(persona).model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}${persona.id === 'advisor' ? `-${ADVISOR_VERSION}` : ''}-${brainOf(persona).model.replace('claude-', '')}${effortTag}-positions${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   const missed: string[] = [];
   let right = 0, total = 0;
@@ -352,7 +359,7 @@ async function positions(brain: Call, persona: Persona, repeats: number, dry: bo
   }
   const doc = join(root, 'docs', 'claude-positions.md');
   if (!existsSync(doc)) writeFileSync(doc, positionsHeader());
-  const row = `| ${run} | ${dry ? `${brainOf(persona).model} (stand-in)` : brainOf(persona).model} | ${persona.id} | ${right}/${total} | ${missed.join(', ') || 'none'} |`;
+  const row = `| ${run} | ${dry ? `${brainOf(persona).model} (stand-in)` : `${brainOf(persona).model}${effortTag ? `, effort ${effortTag.slice(8)}` : ''}`} | ${persona.id} | ${right}/${total} | ${missed.join(', ') || 'none'} |`;
   appendFileSync(doc, `${row}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });

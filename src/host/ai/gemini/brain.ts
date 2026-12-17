@@ -9,7 +9,7 @@
  *
  * `call` sends one request: the API client with the device's key, or the stand-in in tests.
  */
-import type { Brain, BrainState, Decided, SeatStart, Turn } from '../brain';
+import type { Brain, BrainState, Decided, SeatStart, ThinkingLevel, Turn } from '../brain';
 import { checkPick, NOTE_MAX, pickQuestion, PICKABLE, randomPick, type PacketPick, type PastGame, type PickTexts } from '../packets';
 import { ADVISOR_PERSONA, brainOf, type Persona } from '../personas';
 import { REMINDER_MAX } from '../seat';
@@ -84,12 +84,15 @@ const lastReply = (c: Conversation): Part[] => (c.contents.at(-1) as Content).pa
 const spendOf = (r: Reply) => ({ dollars: r.cost, ms: r.ms, usage: r.usage });
 
 /** Gemini as a brain. `prompt`: the version a new seat plays from; `pick`: the deck pick's texts. */
-export function geminiBrain(o: { call: GeminiCall; prompt?: GeminiPrompt; pick?: PickTexts }): Brain {
+export function geminiBrain(o: { call: GeminiCall; prompt?: GeminiPrompt; pick?: PickTexts; thinking?: ThinkingLevel }): Brain {
   const prompt = o.prompt ?? PROMPT;
-  const send = (d: GeminiSeat, c: Conversation) => o.call(d.model, request(d.system, c));
+  // The thinking level, when set (none: the model's default).
+  const withThinking = (body: ReturnType<typeof request>): ReturnType<typeof request> => (o.thinking ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: o.thinking } } } : body);
+  const send = (d: GeminiSeat, c: Conversation) => o.call(d.model, withThinking(request(d.system, c)));
   return {
     provider: 'gemini',
     version: prompt.VERSION,
+    ...(o.thinking ? { thinking: o.thinking } : {}),
     modelFor,
 
     start({ me, persona: given, seen, decks }: SeatStart): BrainState {

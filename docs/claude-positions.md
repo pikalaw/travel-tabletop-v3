@@ -23,3 +23,6 @@ Runs of `scripts/measure-claude.ts --positions` (v3.5 M1 task 7 onwards): small 
 | 2026-12-07T00-44-05-v14-sonnet-5-5-positions | claude-sonnet-5-5 | iroh | 5/5 | none (empty library only) |
 | 2026-12-07T00-51-09-v13-sonnet-5-5-positions | claude-sonnet-5-5 | iroh | 0/5 | stall, library behind 0/5: Iroh's turn 52, restored; the expected attack is contestable (16 turns of library left, nine blockers), see context-engineering.md, Experiment 6 |
 | 2026-12-07T00-51-40-v14-sonnet-5-5-positions | claude-sonnet-5-5 | iroh | 0/5 | stall, library behind 0/5: Iroh's turn 52, restored; the expected attack is contestable (16 turns of library left, nine blockers), see context-engineering.md, Experiment 6 |
+| 2026-12-17T15-23-26-v13-sonnet-5-5-effort-medium-positions | claude-sonnet-5-5, effort medium | expert | 48/48 | none |
+| 2026-12-17T15-24-55-v13-sonnet-5-5-effort-low-positions | claude-sonnet-5-5, effort low | expert | 48/48 | none |
+| 2026-12-17T15-26-28-v13-sonnet-5-5-effort-high-positions | claude-sonnet-5-5, effort high | expert | 46/48 | menace 1/3 |
