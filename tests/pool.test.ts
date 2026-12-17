@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pool, printing } from '../src/cards/pool';
+import { preferPacketPrintings, readPacketPrintings } from '../scripts/packet-printings';
 
 const isBasic = (id: string) => printing(id).typeLine.startsWith('Basic Land');
 
@@ -31,6 +32,14 @@ describe('the bundled card pool', () => {
     for (const card of Object.values(pool.cards)) {
       expect(existsSync(new URL(`../public/cards/${card.image}`, import.meta.url)), card.name).toBe(true);
     }
+  });
+
+  it("holds each packet's own Avatar printing of every card, as scripts/packet-printings.json names those the export lacks", () => {
+    for (const p of pool.packets) for (const id of p.cards) expect(printing(id).setName, `${printing(id).name} in ${p.name}`).toMatch(/^Avatar/);
+    expect(preferPacketPrintings(pool, readPacketPrintings())).toEqual(pool);
+    const runAmok = (name: string) => printing(pool.packets.find((p) => p.name === name)!.cards.find((id) => printing(id).name === 'Run Amok')!);
+    expect(runAmok('Avatar BB: Zuko Tutorial').collectorNumber).toBe('284');
+    expect(runAmok('Avatar JS: Rebelling (2)').collectorNumber).toBe('258');
   });
 
   it('gives packets unique ids', () => {

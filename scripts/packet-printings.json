@@ -1,0 +1,307 @@
+[
+ {
+  "record": {
+   "id": "45834bc6-be8d-4064-930d-efc73cf3c64d",
+   "oracle_id": "5cdc4654-b8c5-4599-a1d2-9e9d5f6509cb",
+   "name": "Duelist's Heritage",
+   "mana_cost": "{2}{W}",
+   "cmc": 3,
+   "type_line": "Enchantment",
+   "oracle_text": "Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "153",
+   "rarity": "rare"
+  },
+  "image": "ce5d75c960e117def8e48af5fb57ca119990ad603857dca922455593d57da825.jpg"
+ },
+ {
+  "record": {
+   "id": "95d376eb-39e5-4215-97fc-6a1a86e453d4",
+   "oracle_id": "1f938353-9081-4dc1-b8e7-d18ece038bd4",
+   "name": "Valorous Stance",
+   "mana_cost": "{1}{W}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Target creature gains indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy it.)\n• Destroy target creature with toughness 4 or greater.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "154",
+   "rarity": "uncommon"
+  },
+  "image": "ab64d8777bca7d57f48d7173a60474858accbc21f9075cb650213498d26489e2.jpg"
+ },
+ {
+  "record": {
+   "id": "b5545882-6963-4729-b2c6-fb4bdc75ffcc",
+   "oracle_id": "36cd2364-d113-47d1-b2c4-b088d9eb88dd",
+   "name": "Brainstorm",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Draw three cards, then put two cards from your hand on top of your library in any order.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "155",
+   "rarity": "common"
+  },
+  "image": "2566312f731fd53b78e6feefe360d590772bccbf5c9f33ad155bbdd562ed4136.jpg"
+ },
+ {
+  "record": {
+   "id": "d8c5e52d-57ae-464b-8860-7dd39ebfef64",
+   "oracle_id": "16e015b2-f8a3-4b1a-80be-58a8f5fb5e8c",
+   "name": "Frantic Search",
+   "mana_cost": "{2}{U}",
+   "cmc": 3,
+   "type_line": "Instant",
+   "oracle_text": "Draw two cards, then discard two cards. Untap up to three lands.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "159",
+   "rarity": "common"
+  },
+  "image": "70d0e978b09620840a967f8aa5d45e8cb0ebd798dd83c64849a4eb48eb6595e0.jpg"
+ },
+ {
+  "record": {
+   "id": "a5e23253-873d-4c0b-b446-ea2c21af11dd",
+   "oracle_id": "0f3c3e5f-6af3-4af2-8703-4ccc8ed8f675",
+   "name": "Cathartic Reunion",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Sorcery",
+   "oracle_text": "As an additional cost to cast this spell, discard two cards.\nDraw three cards.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "164",
+   "rarity": "common"
+  },
+  "image": "4ae185bb513cc140e151c092ac27aebef20ebddd02a53705c003449465846115.jpg"
+ },
+ {
+  "record": {
+   "id": "8ba7c131-68c6-4ab1-a192-0cfa77d85645",
+   "oracle_id": "d463de75-8d3c-4077-a2cc-c304a63acc69",
+   "name": "Run Amok",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Target attacking creature gets +3/+3 and gains trample until end of turn.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "258",
+   "rarity": "common"
+  },
+  "image": "7a02c0c8ad795256e44f890b4ebbe6d064de7a318be2e27afc461f7a582454f1.jpg"
+ },
+ {
+  "packets": [
+   "Avatar BB: Zuko Tutorial"
+  ],
+  "record": {
+   "id": "083f501f-13f4-415b-b46b-4a365007a19a",
+   "oracle_id": "d463de75-8d3c-4077-a2cc-c304a63acc69",
+   "name": "Run Amok",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Target attacking creature gets +3/+3 and gains trample until end of turn.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "284",
+   "rarity": "common"
+  },
+  "image": "23be460ada48d971de347b026a3f7c2e3acef8ec8c6eac5a28d2d86f8a13d890.jpg"
+ },
+ {
+  "record": {
+   "id": "6c382c6a-ec47-4b8d-8ad4-cfc935765742",
+   "oracle_id": "91fceb34-0f2d-4392-be27-00dcd765637f",
+   "name": "Thriving Bluff",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped. As it enters, choose a color other than red.\n{T}: Add {R} or one mana of the chosen color.",
+   "colors": [],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "260",
+   "rarity": "common"
+  },
+  "image": "ab3ad4fcfb728463431bf2b2a7761c9c3506000273b5a6de4fa15d9017ebeeac.jpg"
+ },
+ {
+  "record": {
+   "id": "4ba5e3b0-98df-40cc-96a3-0a87c3d39b99",
+   "oracle_id": "a8052556-8962-4130-86a8-6fb7b6a324f7",
+   "name": "Thriving Grove",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped. As it enters, choose a color other than green.\n{T}: Add {G} or one mana of the chosen color.",
+   "colors": [],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "261",
+   "rarity": "common"
+  },
+  "image": "9d3d5fef0b495d0870b545937a85f766483f5e2a4c66c46aca23c2ad3d2412be.jpg"
+ },
+ {
+  "record": {
+   "id": "202ae1e5-df13-4a6f-9202-6a2573809f73",
+   "oracle_id": "d1946630-e224-40db-8f0d-388b09622288",
+   "name": "Thriving Heath",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped. As it enters, choose a color other than white.\n{T}: Add {W} or one mana of the chosen color.",
+   "colors": [],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "262",
+   "rarity": "common"
+  },
+  "image": "7b08397013387766c96dd25dbca92cafa2975189d95a7c522fe03536c989f55b.jpg"
+ },
+ {
+  "record": {
+   "id": "94f93e5f-dba0-4079-8e6a-dd5d6fe6afa4",
+   "oracle_id": "69fc70b8-b143-4662-ac95-e2743037239d",
+   "name": "Thriving Isle",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped. As it enters, choose a color other than blue.\n{T}: Add {U} or one mana of the chosen color.",
+   "colors": [],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "263",
+   "rarity": "common"
+  },
+  "image": "fdfff8dcf75a1635437c05e3b60d993ae280bc1c44f442e2b0fa0e5b4118f40e.jpg"
+ },
+ {
+  "record": {
+   "id": "528531e8-4574-4dd5-aa4e-d31ce0f4eb5c",
+   "oracle_id": "bff416bb-d193-4c45-b2c1-7c297dbfad08",
+   "name": "Thriving Moor",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped. As it enters, choose a color other than black.\n{T}: Add {B} or one mana of the chosen color.",
+   "colors": [],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tle",
+   "set_name": "Avatar: The Last Airbender Eternal",
+   "collector_number": "264",
+   "rarity": "common"
+  },
+  "image": "2c8ff33caef2c35e2b733ac3807d5887dedc001cbe8a9351af84c7cfe15136e7.jpg"
+ },
+ {
+  "record": {
+   "id": "5787b0e0-9469-4a6d-8b81-c992628e28c0",
+   "oracle_id": "f34b9bc4-7bfe-47fd-ba23-4eeeb46026eb",
+   "name": "Lightning Strike",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Lightning Strike deals 3 damage to any target.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tla",
+   "set_name": "Avatar: The Last Airbender",
+   "collector_number": "146",
+   "rarity": "common"
+  },
+  "image": "af0622ce2af35a84bba992f939a042274ba3bb25c7f1ab7970c09ca64de56869.jpg"
+ }
+]

@@ -4,6 +4,8 @@ import { act } from './engine-support';
 import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isBot, people, seatsOf } from '../src/host/seats';
+import { printing } from '../src/cards/pool';
+import earlier from './saved-3.17.2.json';
 
 class MemoryStorage {
   private m = new Map<string, string>();
@@ -30,6 +32,18 @@ function finished(x: Session): Session {
 
 describe('saved games', () => {
   beforeEach(() => store.clear());
+
+  it("opens a game saved by 3.17.2, whose pool had other products' printings of some cards, and replays it the same", () => {
+    store.setItem(`tt3.game.${earlier.saved.spec.id}`, JSON.stringify(earlier.saved));
+    const game = load(earlier.saved.spec.id)!.session.game;
+    expect(game.states).toHaveLength(earlier.states);
+    const s = game.states[game.states.length - 1]!;
+    const names = (zone: (z: string) => boolean) => Object.values(s.objects).filter((o) => zone(o.zone)).map((o) => s.setup.cards[o.card]!.name).sort();
+    expect({ turn: s.turn, life: [s.players.p1.life, s.players.p2.life], result: s.result, battlefield: names((z) => z === 'battlefield'), graveyards: names((z) => z.endsWith('graveyard')) })
+      .toEqual(earlier.final);
+    const thriving = Object.values(s.objects).find((o) => s.setup.cards[o.card]!.name === 'Thriving Bluff')!;
+    expect(printing(thriving.card).set).toBe('tle');
+  });
 
   it("keeps Claude's side with the game, and deletes it with the game", () => {
     save(spec('c'), begin(spec('c')));
