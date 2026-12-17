@@ -15,10 +15,10 @@ import { other } from '../engine/types';
 import { colorsOf, colorVars, hardToTell, PALETTE } from './colors';
 import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
-import { checkKey, failureText } from '../host/claude/failures';
-import { pickPackets, randomPick, type PickNote } from '../host/claude/packets';
-import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/claude/personas';
-import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/claude/brains';
+import { checkKey, failureText } from '../host/ai/failures';
+import { pickPackets, randomPick, type PickNote } from '../host/ai/packets';
+import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
+import { deviceBrain, KEY_ITEM, STANDIN_ITEM } from '../host/ai/device';
 import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];

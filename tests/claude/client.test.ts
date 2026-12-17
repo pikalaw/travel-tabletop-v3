@@ -1,7 +1,8 @@
 /** The API client (v3.5 M1 task 4), against a fake fetch: retries, errors, cost and the budget stop. */
 import { describe, expect, it } from 'vitest';
-import { call, ClaudeError, Meter } from '../../src/host/claude/client';
-import { cost } from '../../src/host/claude/prices';
+import { BrainError } from '../../src/host/ai/brain';
+import { call, Meter } from '../../src/host/ai/claude/client';
+import { cost } from '../../src/host/ai/claude/prices';
 
 const ok = (usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 5000, cache_creation_input_tokens: 0 }) =>
   new Response(JSON.stringify({ content: [{ type: 'tool_use', id: 't1', name: 'choose', input: { option: 1 } }], usage, stop_reason: 'tool_use' }), { status: 200 });
@@ -50,7 +51,7 @@ describe('the API client', () => {
 
   it('gives up after its retries with the last error', async () => {
     const { f } = fakeFetch(fail(503), fail(503), fail(503));
-    await expect(call(body, { key: 'k', fetch: f, sleep: noSleep, retries: 2 })).rejects.toBeInstanceOf(ClaudeError);
+    await expect(call(body, { key: 'k', fetch: f, sleep: noSleep, retries: 2 })).rejects.toBeInstanceOf(BrainError);
   });
 
   it('stops before a call once the budget is spent', async () => {

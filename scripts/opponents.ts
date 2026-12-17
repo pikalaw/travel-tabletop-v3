@@ -7,7 +7,7 @@ import { attackers as attacking } from '../src/engine/combat';
 import { characteristics } from '../src/engine/characteristics';
 import { answer, attackCandidates, blockCandidates, legalActions } from '../src/engine/engine';
 import type { Choice, GameState } from '../src/engine/types';
-import { safeDefault } from '../src/host/claude/questions';
+import { safeDefault } from '../src/host/ai/questions';
 import { randomAnswer } from '../tests/random-player';
 
 const legalOr = (s: GameState, c: Choice) => ('refused' in answer(s, c) ? safeDefault(s) : c);

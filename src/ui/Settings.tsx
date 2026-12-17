@@ -5,11 +5,11 @@
  * the price table's date, and the export of Claude's refused answers.
  */
 import { useState } from 'preact/hooks';
-import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/claude/brains';
-import type { CacheTtl } from '../host/claude/prompt';
-import { checkKey } from '../host/claude/failures';
-import { MODEL } from '../host/claude/personas';
-import { PRICES, PRICES_AS_OF } from '../host/claude/prices';
+import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEM, LIMIT_ITEM, perGameLimit } from '../host/ai/device';
+import type { CacheTtl } from '../host/ai/claude/prompt';
+import { checkKey } from '../host/ai/failures';
+import { MODEL } from '../host/ai/personas';
+import { PRICES, PRICES_AS_OF } from '../host/ai/claude/prices';
 import { Personas } from './Personas';
 import { refusals, shareFile } from './saved';
 

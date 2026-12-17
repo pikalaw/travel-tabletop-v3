@@ -1,11 +1,13 @@
 /** Claude's seat in the app (v3.5 M4 task 3): one call at a time, and the timing mask on every window. */
+import { claudeBrain } from '../../src/host/ai/claude/brain';
 import { describe, expect, it } from 'vitest';
+import { type Body } from './brains';
 import { current, newGame } from '../../src/host/controller';
 import { choose, chooseFor, startSession, undoLast, type Session } from '../../src/host/session';
 import type { Move } from '../../src/host/controller';
-import { driver, MASK_MS, spent } from '../../src/host/claude/driver';
-import { standIn } from '../../src/host/claude/standin';
-import { canRewind, rewind, type Brain, type Seat } from '../../src/host/claude/seat';
+import { driver, MASK_MS, spent } from '../../src/host/ai/driver';
+import { standIn } from '../../src/host/ai/claude/standin';
+import { canRewind, rewind, type Seat } from '../../src/host/ai/seat';
 import { deck, setup } from '../engine-support';
 
 describe("Claude's driver", () => {
@@ -14,7 +16,7 @@ describe("Claude's driver", () => {
   it('waits at least the mask for every window, however fast the answer', async () => {
     let clock = 0;
     const slept: number[] = [];
-    const brain: Brain = async (body) => standIn({ seed: 1, ms: 0 })(body);
+    const brain = claudeBrain({ call: async (body) => standIn({ seed: 1, ms: 0 })(body) });
     const d = driver({ brain, personaOf: () => 'teacher', now: () => clock, sleep: async (ms) => { slept.push(ms); clock += ms; }, random: () => 0.99 });
     const x = vsClaude();
     expect(current(x.game).decision?.player).toBe('p1'); // Claude's mulligan
@@ -24,10 +26,10 @@ describe("Claude's driver", () => {
   });
 
   it("names Claude's own packets in its system text, never its opponent's (prompt v13)", async () => {
-    const brain: Brain = async (body) => standIn({ seed: 1, ms: 0 })(body);
+    const brain = claudeBrain({ call: async (body) => standIn({ seed: 1, ms: 0 })(body) });
     const d = driver({ brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined, decks: { packets: { p1: ['js-toph', 'js-earthbending-2', 'js-earth-rumble-1'], p2: ['js-gliding-1', 'js-gliding-2', 'js-aang'] }, pick: { by: 'random' } } });
     await d.answer(vsClaude(), 'p1');
-    const text = JSON.stringify(d.seats.p1!.system);
+    const text = JSON.stringify((d.seats.p1!.brain!.data as { system: unknown }).system);
     expect(text).toContain('yours is three packets of 20 cards, Toph, Earthbending (2) and Earth Rumble (1). They were picked at random.');
     expect(text).not.toContain('Gliding');
   });
@@ -37,7 +39,7 @@ describe("Claude's driver", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const inner = standIn({ seed: 2, ms: 0 });
-    const brain: Brain = async (body) => { order.push('start'); await gate; order.push('end'); return inner(body); };
+    const brain = claudeBrain({ call: async (body) => { order.push('start'); await gate; order.push('end'); return inner(body); } });
     const d = driver({ brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined });
     const x = vsClaude();
     const a = d.answer(x, 'p1'), b = d.answer(x, 'p1');
@@ -49,7 +51,7 @@ describe("Claude's driver", () => {
   });
 
   it('goes on with saved seats, adds up their cost, and tells Claude when an undo overtook its answer', async () => {
-    const brain: Brain = async (body) => standIn({ seed: 1, ms: 0 })(body);
+    const brain = claudeBrain({ call: async (body) => standIn({ seed: 1, ms: 0 })(body) });
     const fast = { personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined };
     const first = driver({ brain, ...fast });
     const x = vsClaude();
@@ -68,9 +70,9 @@ describe("Claude's driver", () => {
   });
 
   it("chat: the line is heard at once, Claude replies in a call of its own, and both are in the log Claude is sent next", async () => {
-    const bodies: Parameters<Brain>[0][] = [];
+    const bodies: Body[] = [];
     const inner = standIn({ seed: 4, ms: 0 });
-    const brain: Brain = async (body) => { bodies.push(body); return inner(body); };
+    const brain = claudeBrain({ call: async (body) => { bodies.push(body); return inner(body); } });
     const d = driver({ brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined });
     const x = vsClaude();
     const s = () => current(x.game);
@@ -96,15 +98,15 @@ describe("Claude's driver", () => {
 
 describe('Undo back through one pass of Claude’s (D18)', () => {
   it('takes back Claude’s pass: its record is undone, and asked again its request starts with the log the cache holds', async () => {
-    const bodies: Parameters<Brain>[0][] = [];
+    const bodies: Body[] = [];
     const inner = standIn({ seed: 5, ms: 0 });
-    const brain: Brain = async (body) => { bodies.push(body); return inner(body); };
+    const brain = claudeBrain({ call: async (body) => { bodies.push(body); return inner(body); } });
     const fast = { brain, personaOf: () => 'teacher', now: () => 0, sleep: async () => undefined };
     const claude = driver(fast), person = driver(fast);
     // The person's moves, picked by a second stand-in and made as the person makes them.
     const byPerson = (y: Session, m: Move) => (m.kind === 'passAhead' ? choose(y, { kind: 'pass' }, { ahead: m.until }) : choose(y, m));
     let x = startSession(newGame(setup(deck('mountain', ['goblin'], 40), deck('forest', ['bear'], 40)), 3), { p1: { kind: 'claude', persona: 'teacher' } });
-    let mark: Parameters<Brain>[0] | null = null;
+    let mark: Body | null = null;
     for (let i = 0; i < 400 && !mark; i++) {
       const d = current(x.game).decision;
       if (!d) break;

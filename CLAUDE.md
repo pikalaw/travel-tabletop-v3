@@ -16,16 +16,20 @@ shows and when the phone changes hands. Every behaviour there follows from them,
 - `tests/principles.test.ts` checks them over random games. Keep it passing; extend it when a
   principle gains a case. The one-person cases (against Claude) are in `tests/session.test.ts`.
 
-## Claude's seat (v3.5)
+## AI seats (Claude's from v3.5)
 
-- Everything Claude-specific lives in `src/host/claude/` and runs only when a seat is Claude's: a
-  game between two people never reaches it. Claude answers through the same engine API and
-  controller as a person (`chooseFor`), so it can do only what a person may.
-- No test calls the Anthropic API: the stand-in (`standin.ts`) plays Claude in unit and browser
-  tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
+- AI-seat code lives in `src/host/ai/`, each provider's in its own folder (`src/host/ai/claude/`),
+  and runs only when a seat is an AI's: a game between two people never reaches it. A seat answers
+  through the same engine API and controller as a person (`chooseFor`), so it can do only what a
+  person may.
+- A provider is a `Brain` (`src/host/ai/brain.ts`): it sees the game only through `Seen`, never the
+  state, and never decides what counts as an answer; the shared seat (`seat.ts`) does. Its prompts,
+  tools, thread, caching, client and prices are its own.
+- No test calls a provider's API: the stand-in (`claude/standin.ts`) plays Claude in unit and
+  browser tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
 - An API key lives in the git-ignored `.claude-key`, never in a commit, a log or a message:
   pipe run output through `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g'`.
-- Prompts are versioned (`src/host/claude/prompts/vN.ts`): never edit a version a run has used;
+- Prompts are versioned (`src/host/ai/claude/prompts/vN.ts`): never edit a version a run has used;
   copy it as the next and point `PROMPT` at it.
 
 ## Working

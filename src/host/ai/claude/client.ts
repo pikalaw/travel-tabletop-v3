@@ -5,6 +5,7 @@
  * stops before a call once a budget is spent. `fetch` and the clock can be swapped for tests: no test
  * calls the API.
  */
+import { BrainError } from '../brain';
 import { cost, type Usage } from './prices';
 import type { Block } from './prompt';
 
@@ -12,12 +13,6 @@ export const API_URL = 'https://api.anthropic.com/v1/messages';
 
 export interface Reply { content: Block[]; usage: Usage; stopReason: string; ms: number; cost: number; attempts: number }
 
-/** Why a call failed, in the terms the app shows ("Claude can't be reached", "the key was refused", ...). */
-export class ClaudeError extends Error {
-  /** Seconds the server asked us to wait before retrying. */
-  retryAfter: number | undefined;
-  constructor(readonly kind: 'network' | 'auth' | 'rate' | 'overloaded' | 'server' | 'request' | 'budget', message: string, readonly status?: number) { super(message); }
-}
 
 /** A running total against a dollar limit (scratchpad D25). */
 export class Meter {
@@ -40,14 +35,14 @@ export interface ClientOptions {
 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Sends one request body; retries with backoff (honouring retry-after), then throws a ClaudeError. */
+/** Sends one request body; retries with backoff (honouring retry-after), then throws a BrainError. */
 export async function call(body: { model: string }, o: ClientOptions): Promise<Reply> {
   const meter = o.meter ?? new Meter();
-  if (meter.spent >= meter.budget) throw new ClaudeError('budget', `The budget of $${meter.budget.toFixed(2)} is spent`);
+  if (meter.spent >= meter.budget) throw new BrainError('budget', `The budget of $${meter.budget.toFixed(2)} is spent`);
   const doFetch = o.fetch ?? fetch, sleep = o.sleep ?? realSleep, now = o.now ?? Date.now;
   const retries = o.retries ?? 4;
   const start = now();
-  let last: ClaudeError = new ClaudeError('network', 'No attempt made');
+  let last: BrainError = new BrainError('network', 'No attempt made');
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt) await sleep(backoff(attempt, last));
     let res: Response;
@@ -63,7 +58,7 @@ export async function call(body: { model: string }, o: ClientOptions): Promise<R
         body: JSON.stringify(body),
       });
     } catch (e) {
-      last = new ClaudeError('network', `Claude can't be reached: ${(e as Error).message}`);
+      last = new BrainError('network', `Claude can't be reached: ${(e as Error).message}`);
       continue;
     }
     if (res.ok) {
@@ -74,16 +69,16 @@ export async function call(body: { model: string }, o: ClientOptions): Promise<R
     }
     const text = await res.text().catch(() => '');
     const message = errorMessage(text) ?? `HTTP ${res.status}`;
-    if (res.status === 401 || res.status === 403) throw new ClaudeError('auth', `The API key was refused: ${message}`, res.status);
-    if (res.status === 400 || res.status === 404 || res.status === 413) throw new ClaudeError('request', message, res.status);
-    last = new ClaudeError(res.status === 429 ? 'rate' : res.status === 529 ? 'overloaded' : 'server', message, res.status);
+    if (res.status === 401 || res.status === 403) throw new BrainError('auth', `The API key was refused: ${message}`, res.status);
+    if (res.status === 400 || res.status === 404 || res.status === 413) throw new BrainError('request', message, res.status);
+    last = new BrainError(res.status === 429 ? 'rate' : res.status === 529 ? 'overloaded' : 'server', message, res.status);
     last.retryAfter = Number(res.headers.get('retry-after')) || undefined;
   }
   throw last;
 }
 
 /** Exponential backoff from 1 s, capped at 30 s; a retry-after header wins. */
-function backoff(attempt: number, e: ClaudeError): number {
+function backoff(attempt: number, e: BrainError): number {
   return e.retryAfter ? e.retryAfter * 1000 : Math.min(30_000, 1000 * 2 ** (attempt - 1));
 }
 

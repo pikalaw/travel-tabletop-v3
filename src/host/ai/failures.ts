@@ -2,10 +2,11 @@
  * What went wrong with Claude, in plain words for the screen (v3.5 M4 task 4; scratchpad, "Failures
  * outside the game"): never a silent default. Each says what to do; the screen offers a retry.
  */
-import { ClaudeError, call } from './client';
+import { BrainError } from './brain';
+import { call } from './claude/client';
 
 export function failureText(e: unknown): string {
-  if (!(e instanceof ClaudeError)) return `Claude couldn't answer: ${e instanceof Error ? e.message : String(e)}`;
+  if (!(e instanceof BrainError)) return `Claude couldn't answer: ${e instanceof Error ? e.message : String(e)}`;
   switch (e.kind) {
     case 'network': return "Claude can't be reached: check the connection, then retry.";
     case 'auth': return 'The API key was refused: check it in Settings.';

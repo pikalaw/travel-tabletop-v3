@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { answer } from '../../src/engine/engine';
 import type { Choice, GameState } from '../../src/engine/types';
-import { ask, questionText, toChoice, type Answer, type Option, type Question } from '../../src/host/claude/questions';
+import { ask, questionText, toChoice, type Answer, type Option, type Question } from '../../src/host/ai/questions';
 import { board, lands } from '../cards/harness';
 
 const priority = (s: GameState) => ask(s) as Extract<Question, { kind: 'priority' }>;

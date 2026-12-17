@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { answer } from '../../src/engine/engine';
 import type { Choice, GameState } from '../../src/engine/types';
-import { ask, questionText, toChoice, type Answer } from '../../src/host/claude/questions';
+import { ask, questionText, toChoice, type Answer } from '../../src/host/ai/questions';
 import { act, decisionIs, passUntil } from '../engine-support';
 import { board, lands, named, passBoth } from '../cards/harness';
 import { randomGameStates } from './games';

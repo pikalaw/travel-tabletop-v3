@@ -6,7 +6,7 @@ import { current, newGame } from '../src/host/controller';
 import { acting, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, replayHands, resignGame, showsPrivate, startSession, undoCrosses, visibleHand, visibleLog, type LogLine, type Session } from '../src/host/session';
 import { sharedMoment } from '../src/host/moments';
 import { randomAnswer } from './random-player';
-import { safeDefault } from '../src/host/claude/questions';
+import { safeDefault } from '../src/host/ai/questions';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
 

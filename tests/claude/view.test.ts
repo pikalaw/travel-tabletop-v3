@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerId } from '../../src/engine/types';
 import { other } from '../../src/engine/types';
-import { logLines, seatView } from '../../src/host/claude/view';
+import { logLines, seatView } from '../../src/host/ai/view';
 import { knownBottom, knownTop } from '../../src/engine/known';
 import { randomGameStates } from './games';
 

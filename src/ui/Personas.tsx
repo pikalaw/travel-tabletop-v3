@@ -5,7 +5,7 @@
  * one or several (a name already taken comes in with a number).
  */
 import { useRef, useState } from 'preact/hooks';
-import { importPersonas, MODEL, ownPersonas, personasFile, PERSONAS, saveOwnPersonas, type Persona } from '../host/claude/personas';
+import { importPersonas, MODEL, ownPersonas, personasFile, PERSONAS, saveOwnPersonas, type Persona } from '../host/ai/personas';
 import { shareFile } from './saved';
 
 const newId = () => `own-${crypto.getRandomValues(new Uint32Array(2)).reduce((a, n) => a + n.toString(36), '')}`;
@@ -98,7 +98,7 @@ export function Personas({ onBack }: { onBack: () => void }) {
           </div>
         ) : (
           <div class="row">
-            <button class="btn" onClick={() => { setEditing({ id: newId(), name: '', play: '', short: '', pick: '', model: MODEL }); setNote(null); }} data-testid="persona-add">Add</button>
+            <button class="btn" onClick={() => { setEditing({ id: newId(), name: '', play: '', short: '', pick: '', brain: { provider: 'claude', model: MODEL } }); setNote(null); }} data-testid="persona-add">Add</button>
             <button class="btn" onClick={() => picker.current?.click()} data-testid="persona-import">Import</button>
             <button class="btn" disabled={!own.length} onClick={() => void shareFile('personas.json', JSON.stringify(personasFile(own), null, 1))} data-testid="persona-export-all">Export all</button>
             <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = ''; void importFile(f); }} data-testid="persona-file" />

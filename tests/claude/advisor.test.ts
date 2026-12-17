@@ -1,18 +1,17 @@
 /** The advisor (PRD, "The advisor"): a seat on the person's side, with the advisor's prompt. */
 import { describe, expect, it } from 'vitest';
-import { advise, advisorPersona, newAdvisor } from '../../src/host/claude/advisor';
-import { standIn } from '../../src/host/claude/standin';
-import type { Brain } from '../../src/host/claude/seat';
+import { advise, newAdvisor } from '../../src/host/ai/advisor';
+import { advisorPersona } from '../../src/host/ai/claude/brain';
+import { standInBrain } from './brains';
 import { MULLIGANS } from '../../scripts/positions';
 
 describe('the advisor', () => {
   it("advises from the person's seat: its prompt in the persona's place, the person's own deck only", async () => {
     const { s } = MULLIGANS[0]!.build();
     const me = MULLIGANS[0]!.claude;
-    const bodies: Parameters<Brain>[0][] = [];
-    const inner = standIn({ seed: 1 });
-    const seat = newAdvisor(s, me);
-    const r = await advise(seat, s, (body) => { bodies.push(body); return inner(body); });
+    const { brain, bodies } = standInBrain({ seed: 1 });
+    const seat = newAdvisor(s, me, brain);
+    const r = await advise(seat, s, brain);
     expect(['keep', 'mulligan']).toContain(r.move.kind);
     const system = JSON.stringify(bodies[0]!.system);
     expect(system).toContain(advisorPersona().play.slice(0, 60));

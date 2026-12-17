@@ -9,11 +9,11 @@ import type { GameEvent, GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { alone, startSession, type Session } from '../host/session';
 import type { Seats } from '../host/seats';
-import type { Seat } from '../host/claude/seat';
-import { adviceCost, type AdvisorSave } from '../host/claude/advisor';
-import { spent } from '../host/claude/driver';
-import type { PastGame, PickNote } from '../host/claude/packets';
-import { persona } from '../host/claude/personas';
+import type { Seat } from '../host/ai/seat';
+import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
+import { spent } from '../host/ai/driver';
+import type { PastGame, PickNote } from '../host/ai/packets';
+import { persona } from '../host/ai/personas';
 import { BUILD_ID } from '../version';
 
 export interface GameSpec {

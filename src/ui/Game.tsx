@@ -10,11 +10,11 @@ import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
 import { acting, advisorFor, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
 import { isClaude, seatsOf } from '../host/seats';
-import { driver, type Driver } from '../host/claude/driver';
-import { askAdvisor, newAdvisorSave, threadOn } from '../host/claude/advisor';
-import { canRewind, rewind } from '../host/claude/seat';
-import { deviceBrain, perGameLimit } from '../host/claude/brains';
-import { failureText } from '../host/claude/failures';
+import { driver, type Driver } from '../host/ai/driver';
+import { askAdvisor, newAdvisorSave, threadOn } from '../host/ai/advisor';
+import { canRewind, rewind } from '../host/ai/seat';
+import { deviceBrain, perGameLimit } from '../host/ai/device';
+import { failureText } from '../host/ai/failures';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction, type Picked } from './CardView';
 import { colorVars } from './colors';
@@ -167,7 +167,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     running: !!play?.auto, last: !!play && play.k + 1 >= play.beats.length,
   };
 
-  // ----- Claude's turn: its seat is asked once per decision, through the driver (host/claude/driver.ts),
+  // ----- Claude's turn: its seat is asked once per decision, through the driver (host/ai/driver.ts),
   // after any playback; its move is applied only if the game is still where it was asked.
   const latest = useRef({ session, onChange });
   latest.current = { session, onChange };
@@ -246,7 +246,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
     if (!brain) { setAdviceNote('The advisor needs your API key: add it in Settings, on the home screen.'); return; }
     setAdviceNote(null);
     setAdviceBusy(true);
-    const advisor = (side.advisor ??= newAdvisorSave(s, adviser));
+    const advisor = (side.advisor ??= newAdvisorSave(s, adviser, brain));
     askAdvisor(advisor, s, brain, question)
       .then((text) => { if (!text) setAdviceNote('The advisor said nothing: ask again.'); })
       .catch((e: unknown) => setAdviceNote(failureText(e)))

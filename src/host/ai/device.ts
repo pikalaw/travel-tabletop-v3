@@ -3,10 +3,11 @@
  * or the stand-in, when the browser tests ask for it, so they play whole games against "Claude"
  * without the API.
  */
-import { call } from './client';
-import { DEFAULT_CACHE, withCache, type CacheTtl } from './prompt';
-import type { Brain } from './seat';
-import { standIn } from './standin';
+import type { Brain } from './brain';
+import { claudeBrain } from './claude/brain';
+import { call } from './claude/client';
+import { DEFAULT_CACHE, withCache, type CacheTtl } from './claude/prompt';
+import { standIn } from './claude/standin';
 
 /** Where the device keeps the key. */
 export const KEY_ITEM = 'tt3.claude.key';
@@ -34,8 +35,8 @@ export const STANDIN_ITEM = 'tt3.claude.standin';
 
 /** The brain for this device, or null when there is no key yet. */
 export function deviceBrain(storage: Pick<Storage, 'getItem'>): Brain | null {
-  if (storage.getItem(STANDIN_ITEM)) return standIn({ seed: 1, ms: 0 });
+  if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }) });
   const key = storage.getItem(KEY_ITEM);
   // The lifetime is read at each call, so a change in Settings takes effect at Claude's next call.
-  return key ? (body) => call(withCache(body, cacheTtl(storage)), { key }) : null;
+  return key ? claudeBrain({ call: (body) => call(withCache(body, cacheTtl(storage)), { key }) }) : null;
 }

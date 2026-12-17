@@ -19,13 +19,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { guideRows } from '../src/cards/guide-pages';
 import { pool } from '../src/cards/pool';
-import { call, Meter } from '../src/host/claude/client';
-import { pickPackets, type PastGame, type PickTexts } from '../src/host/claude/packets';
-import { persona as personaById } from '../src/host/claude/personas';
-import * as v9 from '../src/host/claude/prompts/v9';
-import * as v10 from '../src/host/claude/prompts/v10';
-import type { Brain } from '../src/host/claude/seat';
-import { standIn } from '../src/host/claude/standin';
+import { call, Meter } from '../src/host/ai/claude/client';
+import { pickPackets, type PastGame, type PickTexts } from '../src/host/ai/packets';
+import { persona as personaById } from '../src/host/ai/personas';
+import * as v9 from '../src/host/ai/claude/prompts/v9';
+import * as v10 from '../src/host/ai/claude/prompts/v10';
+import { claudeBrain, type Call } from '../src/host/ai/claude/brain';
+import { standIn } from '../src/host/ai/claude/standin';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TEXTS: Record<string, PickTexts> = { v9: v9.PICK, v10: v10.PICK };
@@ -78,7 +78,7 @@ async function main() {
   const dry = a.standin === true;
   const meter = new Meter(Number(a.budget ?? 6));
   const history = JSON.parse(readFileSync(String(a.history ?? join(root, 'docs/claude-runs/pick-history-2026-12-04.json')), 'utf8')) as PastGame[];
-  const brain: Brain = dry ? standIn({ seed: 1 }) : (body) => call(body, { key: key(), meter });
+  const send: Call = dry ? standIn({ seed: 1 }) : (body) => call(body, { key: key(), meter });
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-picks-${prompts.join('-')}${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   console.log(`Run ${run}: ${personas.length} personas × ${prompts.join(', ')} × ${repeats}, budget $${meter.budget}`);
@@ -87,7 +87,7 @@ async function main() {
     for (const v of prompts) {
       for (let r = 0; r < repeats; r++) {
         if (meter.left < 0.15) { console.log('Budget reached: stopping.'); break; }
-        const pick = await pickPackets(persona, brain, r + 1, history, TEXTS[v]);
+        const pick = await pickPackets(persona, claudeBrain({ call: send, pick: TEXTS[v]! }), r + 1, history);
         const s = score(pick.packets);
         const row = { persona: id, prompt: v, repeat: r, packets: pick.packets, play: pick.play, how: pick.how, taste: taste(persona.pick, pick.packets), ...s, reasoning: pick.reasoning ?? '', cost: pick.cost };
         lines.push(JSON.stringify(row));

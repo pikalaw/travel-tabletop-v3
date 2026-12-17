@@ -30,19 +30,24 @@ import { pool } from '../src/cards/pool';
 import { gameSetup } from '../src/cards/setup';
 import type { GameState, PlayerId } from '../src/engine/types';
 import { current } from '../src/host/controller';
-import { call, ClaudeError, Meter } from '../src/host/claude/client';
-import { playMatch, type Player } from '../src/host/claude/match';
-import { PERSONAS, persona as personaById, type Persona } from '../src/host/claude/personas';
-import { PRICES_AS_OF } from '../src/host/claude/prices';
-import { PROMPT } from '../src/host/claude/prompt';
-import { PROMPTS, type Prompt } from '../src/host/claude/prompts';
-import { decide, newSeat, type Brain, type DecisionRecord } from '../src/host/claude/seat';
-import { standIn } from '../src/host/claude/standin';
-import { pickPackets, type PacketPick } from '../src/host/claude/packets';
+import { BrainError } from '../src/host/ai/brain';
+import { claudeBrain, type Call } from '../src/host/ai/claude/brain';
+import { call, Meter } from '../src/host/ai/claude/client';
+import type { Usage } from '../src/host/ai/claude/prices';
+import { playMatch, type Player } from '../src/host/ai/match';
+import { ADVISOR_PERSONA, brainOf, PERSONAS, persona as personaById, type Persona } from '../src/host/ai/personas';
+import { PRICES_AS_OF } from '../src/host/ai/claude/prices';
+import { PROMPT } from '../src/host/ai/claude/prompt';
+import { PROMPTS, type Prompt } from '../src/host/ai/claude/prompts';
+import { decide, newSeat, type DecisionRecord } from '../src/host/ai/seat';
+import { standIn } from '../src/host/ai/claude/standin';
+import { pickPackets, type PacketPick } from '../src/host/ai/packets';
 import { randomPlayer, simplePlayer } from './opponents';
 import { MULLIGANS, POSITIONS, STALLS, STYLES, type Position } from './positions';
-import { advisorPersona } from '../src/host/claude/advisor';
-import { VERSION as ADVISOR_VERSION } from '../src/host/claude/prompts/advisor-v1';
+import { VERSION as ADVISOR_VERSION } from '../src/host/ai/claude/prompts/advisor-v1';
+
+/** A persona played on another Claude model. */
+const withModel = (p: Persona, model: string): Persona => ({ ...p, brain: { provider: 'claude', model } });
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -98,21 +103,21 @@ async function main() {
   const firstSeed = Number(a.seed ?? 1);
   const opponentName = String(a.opponent ?? 'simple');
   const persona = a.persona ? personaById(String(a.persona)) : PERSONAS[0]!;
-  const model = String(a.model ?? persona.model);
+  const model = String(a.model ?? brainOf(persona).model);
   const budget = Number(a.budget ?? 5);
   const dry = a.standin === true;
   const meter = new Meter(budget);
-  const brain: Brain = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
+  const brain: Call = dry ? standIn({ seed: firstSeed }) : (body) => call({ ...body, model }, { key: key(), meter });
   const prompt = promptNamed(a.prompt);
   if (a.styles) {
     const list = (k: string, all: string[]) => (typeof a[k] === 'string' ? String(a[k]).split(',') : all);
-    return styles(brain, list('personas', [persona.id]).map((id) => ({ ...personaById(id), model })), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget, typeof a.only === 'string' ? String(a.only).split(',') : undefined);
+    return styles(brain, list('personas', [persona.id]).map((id) => withModel(personaById(id), model)), list('prompts', [prompt.VERSION]).map(promptNamed), Number(a.repeats ?? 1), dry, meter, budget, typeof a.only === 'string' ? String(a.only).split(',') : undefined);
   }
   // The advisor (PRD, "The advisor"): the positions and Lawrence's opening hands, advised from the deciding seat.
-  if (a.advisor) return positions(brain, { ...advisorPersona(), model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined, [...POSITIONS, ...MULLIGANS]);
-  if (a.stalls) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, undefined, STALLS);
-  if (a.positions) return positions(brain, { ...persona, model }, Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
-  if (a.vs) return headToHead({ brain, persona: { ...persona, model }, a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
+  if (a.advisor) return positions(brain, withModel(ADVISOR_PERSONA, model), Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined, [...POSITIONS, ...MULLIGANS]);
+  if (a.stalls) return positions(brain, withModel(persona, model), Number(a.repeats ?? 1), dry, meter, budget, prompt, undefined, STALLS);
+  if (a.positions) return positions(brain, withModel(persona, model), Number(a.repeats ?? 1), dry, meter, budget, prompt, typeof a.only === 'string' ? a.only : undefined);
+  if (a.vs) return headToHead({ brain, persona: withModel(persona, model), a: prompt, b: promptNamed(a.vs), games, firstSeed, dry, meter, budget });
   const opponent: Player = opponentName === 'random' ? randomPlayer : simplePlayer;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}-${model.replace('claude-', '')}-${opponentName}${dry ? '-standin' : ''}`;
   const results: GameResult[] = [];
@@ -127,7 +132,7 @@ async function main() {
     let first: PlayerId = seed % 4 < 2 ? 'p1' : 'p2';
     if (claudePicks) {
       // Claude picks its packets blind (D28); when the coin flip (here, the seed) goes its way, it plays or draws as it said.
-      const pick = await pickPackets({ ...persona, model }, brain, seed);
+      const pick = await pickPackets(withModel(persona, model), claudeBrain({ call: brain }), seed);
       decks[claude] = pick.packets;
       picks.push(pick);
       if (first === claude && !pick.play) first = claude === 'p1' ? 'p2' : 'p1';
@@ -138,9 +143,9 @@ async function main() {
     const activeAt = new Map<DecisionRecord, PlayerId>();
     const players = {
       [claude]: async (s: GameState) => {
-        seat ??= newSeat(s, claude, { ...persona, model }, prompt);
+        seat ??= newSeat(s, claude, withModel(persona, model), claudeBrain({ call: brain, prompt }));
         const before = seat.records.length;
-        const c = await decide(seat, s, brain);
+        const c = await decide(seat, s, claudeBrain({ call: brain }));
         for (const r of seat.records.slice(before)) activeAt.set(r, s.active);
         return c;
       },
@@ -149,7 +154,7 @@ async function main() {
     let error: string | undefined;
     let g;
     try { g = await playMatch(setup, seed, players, 4000); } catch (e) {
-      if (!(e instanceof ClaudeError)) throw e;
+      if (!(e instanceof BrainError)) throw e;
       error = `${e.kind}: ${e.message}`;
     }
     const records = (seat as ReturnType<typeof newSeat> | null)?.records ?? [];
@@ -169,7 +174,7 @@ async function main() {
 function report(run: string, results: GameResult[], o: { model: string; opponent: string; persona: string; budget: number; spent: number }) {
   const all = results.flatMap((r) => r.records);
   const asked = all.filter((r) => r.calls);
-  const usage = asked.flatMap((r) => r.usage ?? []);
+  const usage = asked.flatMap((r) => (r.usage ?? []) as Usage[]);
   const sum = (f: (u: (typeof usage)[number]) => number) => usage.reduce((n, u) => n + f(u), 0);
   const inTokens = sum((u) => u.input_tokens) + sum((u) => u.cache_read_input_tokens ?? 0) + sum((u) => u.cache_creation_input_tokens ?? 0);
   const cacheShare = inTokens ? sum((u) => u.cache_read_input_tokens ?? 0) / inTokens : 0;
@@ -206,9 +211,9 @@ function promptNamed(name: string | true | undefined): Prompt {
  * on random decks from the seeds, seats swapped every game. The main score for hill-climbing, since
  * beating the scripted players saturates. Appends a row to docs/claude-headtohead.md.
  */
-async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Prompt; games: number; firstSeed: number; dry: boolean; meter: Meter; budget: number }) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${o.a.VERSION}-vs-${o.b.VERSION}-${o.persona.model.replace('claude-', '')}${o.dry ? '-standin' : ''}`;
-  console.log(`Run ${run}: ${o.games} game(s), ${o.a.VERSION} against ${o.b.VERSION}, ${o.dry ? 'stand-in' : o.persona.model}, persona ${o.persona.id}, budget $${o.budget}`);
+async function headToHead(o: { brain: Call; persona: Persona; a: Prompt; b: Prompt; games: number; firstSeed: number; dry: boolean; meter: Meter; budget: number }) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${o.a.VERSION}-vs-${o.b.VERSION}-${brainOf(o.persona).model.replace('claude-', '')}${o.dry ? '-standin' : ''}`;
+  console.log(`Run ${run}: ${o.games} game(s), ${o.a.VERSION} against ${o.b.VERSION}, ${o.dry ? 'stand-in' : brainOf(o.persona).model}, persona ${o.persona.id}, budget $${o.budget}`);
   let aWins = 0, bWins = 0, other = 0, cost = 0, calls = 0, ms = 0;
   const lines: string[] = [];
   for (let k = 0; k < o.games; k++) {
@@ -219,10 +224,10 @@ async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Pro
     const setup = gameSetup({ p1: { name: 'Claude A', packets: decks.p1 }, p2: { name: 'Claude B', packets: decks.p2 } }, seed % 4 < 2 ? 'p1' : 'p2');
     const seats: Partial<Record<PlayerId, ReturnType<typeof newSeat>>> = {};
     const prompts: Record<PlayerId, Prompt> = { [aSeat]: o.a, [bSeat]: o.b } as Record<PlayerId, Prompt>;
-    const player = (p: PlayerId) => async (s: GameState) => decide((seats[p] ??= newSeat(s, p, o.persona, prompts[p])), s, o.brain);
+    const player = (p: PlayerId) => async (s: GameState) => decide((seats[p] ??= newSeat(s, p, o.persona, claudeBrain({ call: o.brain, prompt: prompts[p] }))), s, claudeBrain({ call: o.brain }));
     let g, error: string | undefined;
     try { g = await playMatch(setup, seed, { p1: player('p1'), p2: player('p2') }, 4000); } catch (e) {
-      if (!(e instanceof ClaudeError)) throw e;
+      if (!(e instanceof BrainError)) throw e;
       error = `${e.kind}: ${e.message}`;
     }
     const end = g ? current(g) : null;
@@ -238,7 +243,7 @@ async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Pro
   const n = aWins + bWins + other || 1;
   const doc = join(root, 'docs', 'claude-headtohead.md');
   if (!existsSync(doc)) writeFileSync(doc, `# Claude's seat: head to head\n\nRuns of \`scripts/measure-claude.ts --prompt A --vs B\` (v3.5 M3): Claude with prompt A against Claude with prompt B, the same model and persona, on random decks, seats swapped every game. Each game's decisions, both sides, are in \`docs/claude-runs/<run>.jsonl\`.\n\n| Run | Model | Persona | A | B | Games | A won | B won | Unfinished | Cost/game | s/call |\n|---|---|---|---|---|---|---|---|---|---|---|\n`);
-  const row = `| ${run} | ${o.dry ? `${o.persona.model} (stand-in)` : o.persona.model} | ${o.persona.id} | ${o.a.VERSION} | ${o.b.VERSION} | ${n} | ${aWins} | ${bWins} | ${other} | $${(cost / n).toFixed(3)} | ${calls ? (ms / calls / 1000).toFixed(1) : '0'} s |`;
+  const row = `| ${run} | ${o.dry ? `${brainOf(o.persona).model} (stand-in)` : brainOf(o.persona).model} | ${o.persona.id} | ${o.a.VERSION} | ${o.b.VERSION} | ${n} | ${aWins} | ${bWins} | ${other} | $${(cost / n).toFixed(3)} | ${calls ? (ms / calls / 1000).toFixed(1) : '0'} s |`;
   appendFileSync(doc, `${row}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
@@ -247,20 +252,20 @@ async function headToHead(o: { brain: Brain; persona: Persona; a: Prompt; b: Pro
 }
 
 /** Each test position, `repeats` times, each in a fresh seat: how often Claude finds the right answer. */
-async function positions(brain: Brain, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string, list: Position[] = POSITIONS) {
-  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}${persona.id === 'advisor' ? `-${ADVISOR_VERSION}` : ''}-${persona.model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
+async function positions(brain: Call, persona: Persona, repeats: number, dry: boolean, meter: Meter, budget: number, prompt: Prompt, only?: string, list: Position[] = POSITIONS) {
+  const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${prompt.VERSION}${persona.id === 'advisor' ? `-${ADVISOR_VERSION}` : ''}-${brainOf(persona).model.replace('claude-', '')}-positions${dry ? '-standin' : ''}`;
   const lines: string[] = [];
   const missed: string[] = [];
   let right = 0, total = 0;
-  console.log(`Run ${run}: ${list.length} positions × ${repeats}, ${dry ? 'stand-in' : persona.model}, persona ${persona.id}, budget $${budget}`);
+  console.log(`Run ${run}: ${list.length} positions × ${repeats}, ${dry ? 'stand-in' : brainOf(persona).model}, persona ${persona.id}, budget $${budget}`);
   for (const p of list.filter((x) => !only || x.name.includes(only))) {
     let n = 0;
     for (let k = 0; k < repeats; k++) {
       const { s, ids } = p.build();
-      const seat = newSeat(s, p.claude, persona, prompt);
+      const seat = newSeat(s, p.claude, persona, claudeBrain({ call: brain, prompt }));
       let choice;
-      try { choice = await decide(seat, s, brain); } catch (e) {
-        if (!(e instanceof ClaudeError)) throw e;
+      try { choice = await decide(seat, s, claudeBrain({ call: brain })); } catch (e) {
+        if (!(e instanceof BrainError)) throw e;
         console.log(`  stopped: ${e.kind}: ${e.message}`);
         break;
       }
@@ -275,7 +280,7 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
   }
   const doc = join(root, 'docs', 'claude-positions.md');
   if (!existsSync(doc)) writeFileSync(doc, positionsHeader());
-  const row = `| ${run} | ${dry ? `${persona.model} (stand-in)` : persona.model} | ${persona.id} | ${right}/${total} | ${missed.join(', ') || 'none'} |`;
+  const row = `| ${run} | ${dry ? `${brainOf(persona).model} (stand-in)` : brainOf(persona).model} | ${persona.id} | ${right}/${total} | ${missed.join(', ') || 'none'} |`;
   appendFileSync(doc, `${row}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
@@ -289,7 +294,7 @@ async function positions(brain: Brain, persona: Persona, repeats: number, dry: b
  * in each position, overall, and how often it spoke: the personas should differ, and differ more
  * under a prompt that keeps the persona close to the decision.
  */
-async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repeats: number, dry: boolean, meter: Meter, budget: number, only?: string[]) {
+async function styles(brain: Call, personas: Persona[], prompts: Prompt[], repeats: number, dry: boolean, meter: Meter, budget: number, only?: string[]) {
   const positions = only ? STYLES.filter((p) => only.includes(p.name)) : STYLES;
   const run = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-styles-${prompts.map((p) => p.VERSION).join('-')}${dry ? '-standin' : ''}`;
   const lines: string[] = [];
@@ -303,10 +308,10 @@ async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repe
         let n = 0;
         for (let k = 0; k < repeats; k++) {
           const { s, ids } = p.build();
-          const seat = newSeat(s, p.claude, persona, prompt);
+          const seat = newSeat(s, p.claude, persona, claudeBrain({ call: brain, prompt }));
           let choice;
-          try { choice = await decide(seat, s, brain); } catch (e) {
-            if (!(e instanceof ClaudeError)) throw e;
+          try { choice = await decide(seat, s, claudeBrain({ call: brain })); } catch (e) {
+            if (!(e instanceof BrainError)) throw e;
             console.log(`  stopped: ${e.kind}: ${e.message}`);
             break outer;
           }
@@ -324,7 +329,7 @@ async function styles(brain: Brain, personas: Persona[], prompts: Prompt[], repe
   }
   const doc = join(root, 'docs', 'claude-styles.md');
   if (!existsSync(doc)) writeFileSync(doc, stylesHeader());
-  appendFileSync(doc, `\n**${run}** (${dry ? 'stand-in' : personas[0]!.model}, ${repeats} tries each)\n\n| Prompt | Persona | ${positions.map((p) => p.name).join(' | ')} | Bold | Spoke | Reminded |\n|${'---|'.repeat(positions.length + 5)}\n${rows.join('\n')}\n`);
+  appendFileSync(doc, `\n**${run}** (${dry ? 'stand-in' : brainOf(personas[0]!).model}, ${repeats} tries each)\n\n| Prompt | Persona | ${positions.map((p) => p.name).join(' | ')} | Bold | Spoke | Reminded |\n|${'---|'.repeat(positions.length + 5)}\n${rows.join('\n')}\n`);
   const dir = join(root, 'docs', 'claude-runs');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${run}.jsonl`), lines.join('\n') + '\n');

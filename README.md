@@ -65,8 +65,8 @@ Claude needs a connection; everything else works offline.
 ## How Claude's play was tuned
 
 Claude's seat wasn't prompted once and shipped. Each change to what Claude is sent was measured
-before it went in, and each version of the prompts is kept (`src/host/claude/prompts/v1.ts` to
-`v10.ts`). Every run is saved with Claude's reasoning beside every answer (`docs/claude-runs/`).
+before it went in, and each version of the prompts is kept (`src/host/ai/claude/prompts/v1.ts` to
+`v14.ts`). Every run is saved with Claude's reasoning beside every answer (`docs/claude-runs/`).
 The findings:
 
 - **Test positions with one right answer** catch any change that makes Claude play worse. There
@@ -115,6 +115,16 @@ And from a game against the Quiet Expert:
 
 > **Lawrence:** Hemingway would love your sentences\
 > **The Quiet Expert:** Brevity is a courtesy.
+
+### How an AI plays a seat
+
+Claude plays through an interface any model can implement, so another provider, such as Gemini, can
+be added beside it, not in its place. What a seat may know, what counts as a legal answer, the
+retries, the spending limit and the records are shared, and enforced the same whichever model plays:
+a provider sees the game only through what its seat may know, never the game itself. How a model is
+asked is the provider's own: its prompts, tools and caching, so each is tuned against its own model
+rather than a compromise between two. Moving Claude behind the interface changed nothing it sends:
+a scripted game sends the same 219 requests, byte for byte, before and after.
 
 ## Docs
 

@@ -1,15 +1,16 @@
 /** Claude's packet pick and play or draw (v3.5 M2 task 7, scratchpad D28 and D30). */
 import { describe, expect, it } from 'vitest';
-import * as v9 from '../../src/host/claude/prompts/v9';
-import * as v10 from '../../src/host/claude/prompts/v10';
-import * as v11 from '../../src/host/claude/prompts/v11';
-import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/claude/packets';
-import type { Brain as Seen } from '../../src/host/claude/seat';
-import { persona, PERSONAS } from '../../src/host/claude/personas';
-import type { Brain } from '../../src/host/claude/seat';
-import { standIn } from '../../src/host/claude/standin';
+import * as v9 from '../../src/host/ai/claude/prompts/v9';
+import * as v10 from '../../src/host/ai/claude/prompts/v10';
+import * as v11 from '../../src/host/ai/claude/prompts/v11';
+import { HISTORY_GAMES, historyLine, PICKABLE, packetProfile, pickPackets, pickQuestion, type PastGame } from '../../src/host/ai/packets';
+import { persona, PERSONAS } from '../../src/host/ai/personas';
+import { standIn } from '../../src/host/ai/claude/standin';
+import { claudeBrain, type Call } from '../../src/host/ai/claude/brain';
+import { PROMPT } from '../../src/host/ai/claude/prompt';
+import { asBrain } from './brains';
 
-const replying = (...inputs: Record<string, unknown>[]): Brain => async () => ({
+const replying = (...inputs: Record<string, unknown>[]): Call => async () => ({
   content: [{ type: 'tool_use', id: `toolu_${inputs.length}`, name: 'choose', input: inputs.shift() ?? {} }],
   usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1,
 });
@@ -33,22 +34,22 @@ describe("Claude's packets", () => {
   });
 
   it('takes three different packets and play or draw', async () => {
-    const pick = await pickPackets(persona('teacher'), replying({ reasoning: 'Fliers.', options: [1, 2, 3], option: 2 }), 1);
+    const pick = await pickPackets(persona('teacher'), asBrain(replying({ reasoning: 'Fliers.', options: [1, 2, 3], option: 2 })), 1);
     expect(pick).toMatchObject({ packets: PICKABLE.slice(0, 3).map((p) => p.id), play: false, how: 'asked', calls: 1 });
   });
 
   it('keeps a note to its play when the pick sets one with the remind tool (v11), and none otherwise', async () => {
-    const noting: Brain = async () => ({
+    const noting: Call = async () => ({
       content: [
         { type: 'tool_use', id: 'toolu_1', name: 'choose', input: { reasoning: 'Reach against his fliers.', options: [1, 2, 3], option: 1 } },
         { type: 'tool_use', id: 'toolu_2', name: 'remind', input: { text: `  He rarely blocks early: race him. ${'x'.repeat(300)}` } },
       ],
       usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1,
     });
-    const pick = await pickPackets(persona('toph'), noting, 1, [], v11.PICK);
+    const pick = await pickPackets(persona('toph'), claudeBrain({ call: noting, pick: v11.PICK }), 1, []);
     expect(pick.note?.startsWith('He rarely blocks early: race him.')).toBe(true);
     expect(pick.note).toHaveLength(200);
-    expect((await pickPackets(persona('toph'), replying({ reasoning: 'Earth.', options: [1, 2, 3] }), 1)).note).toBeUndefined();
+    expect((await pickPackets(persona('toph'), asBrain(replying({ reasoning: 'Earth.', options: [1, 2, 3] })), 1)).note).toBeUndefined();
     // Only v11's history asks for it, and only for what matters in play.
     expect(v11.PICK.history).toContain('remind tool');
     expect(v10.PICK.history).not.toContain('remind tool');
@@ -56,24 +57,24 @@ describe("Claude's packets", () => {
 
   it('retries a bad pick once, then picks at random, the same for a seed', async () => {
     const bad = { reasoning: 'Oops.', options: [1, 1, 2], option: 1 };
-    const retried = await pickPackets(persona('teacher'), replying(bad, { reasoning: 'Fixed.', options: [4, 5, 6], option: 1 }), 1);
+    const retried = await pickPackets(persona('teacher'), asBrain(replying(bad, { reasoning: 'Fixed.', options: [4, 5, 6], option: 1 })), 1);
     expect(retried).toMatchObject({ how: 'retried', calls: 2, play: true, refusals: [expect.stringMatching(/3 different packet numbers/)] });
     // Valid packets without "option" are kept, playing first.
-    const noOrder = await pickPackets(persona('teacher'), replying({ reasoning: 'Fliers; play first.', options: [1, 2, 3] }), 1);
+    const noOrder = await pickPackets(persona('teacher'), asBrain(replying({ reasoning: 'Fliers; play first.', options: [1, 2, 3] })), 1);
     expect(noOrder).toMatchObject({ how: 'asked', play: true, packets: PICKABLE.slice(0, 3).map((p) => p.id) });
-    const a = await pickPackets(persona('teacher'), replying(bad, bad), 7);
-    const b = await pickPackets(persona('teacher'), replying(bad, bad), 7);
+    const a = await pickPackets(persona('teacher'), asBrain(replying(bad, bad)), 7);
+    const b = await pickPackets(persona('teacher'), asBrain(replying(bad, bad)), 7);
     expect(a.how).toBe('fallback');
     expect(new Set(a.packets).size).toBe(3);
     expect(a.packets).toEqual(b.packets);
   });
 
   it('the stand-in picks too, and there are twelve personas, all on Sonnet 5.5', async () => {
-    const pick = await pickPackets(persona('expert'), standIn({ seed: 3 }), 3);
+    const pick = await pickPackets(persona('expert'), asBrain(standIn({ seed: 3 })), 3);
     expect(pick.how).toBe('asked');
     expect(new Set(pick.packets).size).toBe(3);
     expect(PERSONAS.map((p) => p.id)).toEqual(['teacher', 'trash-talker', 'expert', 'aang', 'katara', 'sokka', 'toph', 'zuko', 'azula', 'iroh', 'bumi', 'wan-shi-tong']);
-    expect(PERSONAS.every((p) => p.model === 'claude-sonnet-5-5')).toBe(true);
+    expect(PERSONAS.every((p) => p.brain.provider === 'claude' && p.brain.model === 'claude-sonnet-5-5')).toBe(true);
   });
 
   const past = (k: number, over: Partial<PastGame> = {}): PastGame => ({
@@ -94,14 +95,14 @@ describe("Claude's packets", () => {
   });
 
   it('shows the most recent games first, at most ten, and none without history', async () => {
-    expect(pickQuestion()).not.toMatch(/recent games/);
-    const q = pickQuestion(Array.from({ length: 12 }, (_, k) => past(k)));
+    expect(pickQuestion([], PROMPT.PICK)).not.toMatch(/recent games/);
+    const q = pickQuestion(Array.from({ length: 12 }, (_, k) => past(k)), PROMPT.PICK);
     const reasons = [...q.matchAll(/your reason: "Reason (\d+)\."/g)].map((m) => Number(m[1]));
     expect(reasons).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2].slice(0, HISTORY_GAMES));
     expect(q.indexOf('recent games')).toBeLessThan(q.indexOf('Question (packets)'));
     let sent = '';
-    const seen: Seen = async (body) => { sent = JSON.stringify(body.messages); return replying({ reasoning: 'Something different.', options: [7, 8, 9] })(body); };
-    await pickPackets(persona('teacher'), seen, 1, [past(1)]);
+    const seen: Call = async (body) => { sent = JSON.stringify(body.messages); return replying({ reasoning: 'Something different.', options: [7, 8, 9] })(body); };
+    await pickPackets(persona('teacher'), asBrain(seen), 1, [past(1)]);
     expect(sent).toContain('Reason 1.');
   });
 

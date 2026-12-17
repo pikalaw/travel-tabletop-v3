@@ -1,5 +1,6 @@
 /** Every prompt version by name, for runs that compare them head to head (M3). The seat plays the newest unless told otherwise. */
 import type { DeckNames } from '../prompt';
+import type { PickTexts } from '../../packets';
 import * as v1 from './v1';
 import * as v2 from './v2';
 import * as v3 from './v3';
@@ -29,5 +30,7 @@ export interface Prompt {
   PERSONA?: { system: (play: string, who: string) => string; reminder: (short: string) => string };
   DECKS?: (d: DeckNames) => string;
   HIDDEN_DECK?: { reference: string; seen: string };
+  /** The packet pick's texts (from v5). */
+  PICK?: PickTexts;
 }
 export const PROMPTS: Record<string, Prompt> = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14 };

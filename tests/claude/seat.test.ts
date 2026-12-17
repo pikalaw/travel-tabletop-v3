@@ -1,29 +1,31 @@
 /** Claude's seat (v3.5 M1 task 5) playing whole games with the stand-in: no test calls the API. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Call } from '../../src/host/ai/claude/brain';
+import { claudeBrain } from '../../src/host/ai/claude/brain';
+import { asBrain, START, type Body } from './brains';
 import { answer } from '../../src/engine/engine';
 import type { GameState, PlayerId } from '../../src/engine/types';
 import { current } from '../../src/host/controller';
-import { playMatch } from '../../src/host/claude/match';
-import { persona } from '../../src/host/claude/personas';
-import { decide, newSeat, REMINDER_MAX, reminderOf, type Seat } from '../../src/host/claude/seat';
-import { standIn } from '../../src/host/claude/standin';
-import { ask, safeDefault } from '../../src/host/claude/questions';
+import { playMatch } from '../../src/host/ai/match';
+import { persona } from '../../src/host/ai/personas';
+import { decide, newSeat, REMINDER_MAX, reminderOf, type Seat } from '../../src/host/ai/seat';
+import { standIn } from '../../src/host/ai/claude/standin';
+import { ask, safeDefault } from '../../src/host/ai/questions';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 import { board, lands } from '../cards/harness';
 import { POSITIONS } from '../../scripts/positions';
-import type { Brain } from '../../src/host/claude/seat';
-import type { Block } from '../../src/host/claude/prompt';
+import type { Block } from '../../src/host/ai/claude/prompt';
 
 /** The random test player, with a plain answer when its random one is refused as a whole. */
 const randomPlayer = (s: GameState) => { const c = randomAnswer(s); return 'refused' in answer(s, c) ? safeDefault(s) : c; };
 
-async function claudeGame(seed: number, wrongRate = 0): Promise<{ seat: Seat; done: boolean; bodies: Parameters<Brain>[0][] }> {
+async function claudeGame(seed: number, wrongRate = 0): Promise<{ seat: Seat; done: boolean; bodies: Body[] }> {
   const setup = randomGameStates(seed, 1)[0]!.setup;
-  const seat = newSeat(randomGameStates(seed, 1)[0]!, 'p2', persona('teacher'));
+  const seat = newSeat(randomGameStates(seed, 1)[0]!, 'p2', persona('teacher'), START);
   const inner = standIn({ seed, wrongRate });
-  const bodies: Parameters<Brain>[0][] = [];
-  const brain: Brain = (body) => { bodies.push(body); return inner(body); };
+  const bodies: Body[] = [];
+  const brain = claudeBrain({ call: (body) => { bodies.push(body); return inner(body); } });
   const players: Record<PlayerId, (s: GameState) => unknown> = { p1: randomPlayer, p2: (s) => decide(seat, s, brain) };
   const g = await playMatch(setup, seed, players as never, 3000);
   return { seat, done: !!current(g).result, bodies };
@@ -92,15 +94,15 @@ describe("Claude's seat, with the stand-in", () => {
   it('retries a reply with no choose call, and answers every tool call in a reply', async () => {
     const land = POSITIONS.find((p) => p.name === 'land drop')!;
     const { s, ids } = land.build();
-    const seat = newSeat(s, land.claude, persona('teacher'));
+    const seat = newSeat(s, land.claude, persona('teacher'), START);
     const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
     const replies: Block[][] = [
       [{ type: 'text', text: 'Let me think about my land.' }],
       [{ type: 'tool_use', id: 'toolu_say', name: 'say', input: { text: 'Good luck!' } },
         { type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: playLand } }],
     ];
-    const sent: Parameters<Brain>[0][] = [];
-    const brain: Brain = async (body) => { sent.push(body); return { content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 }; };
+    const sent: Body[] = [];
+    const brain = claudeBrain({ call: async (body) => { sent.push(body); return { content: replies.shift()!, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 }; } });
     const choice = await decide(seat, s, brain);
     expect(choice).toEqual({ kind: 'play', object: ids.land });
     expect(seat.records[0]).toMatchObject({ how: 'retried', calls: 2, refusals: ['Answer with the choose tool'], say: 'Good luck!' });
@@ -113,14 +115,14 @@ describe("Claude's seat, with the stand-in", () => {
   it('asks with room to think; a reply cut off before its answer is retried, told why, and the decision is timed', async () => {
     const land = POSITIONS.find((p) => p.name === 'land drop')!;
     const { s, ids } = land.build();
-    const seat = newSeat(s, land.claude, persona('teacher'));
+    const seat = newSeat(s, land.claude, persona('teacher'), START);
     const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
     const replies: [Block[], string][] = [
       [[{ type: 'thinking', thinking: 'So many blocks to weigh…', signature: 'x' } as unknown as Block], 'max_tokens'],
       [[{ type: 'tool_use', id: 'toolu_choose', name: 'choose', input: { reasoning: 'Land first.', option: playLand } }], 'tool_use'],
     ];
     const limits: number[] = [];
-    const brain: Brain = async (body) => { limits.push(body.max_tokens); const [content, stopReason] = replies.shift()!; return { content, usage: { input_tokens: 1, output_tokens: 1 }, stopReason, ms: 1, cost: 0, attempts: 1 }; };
+    const brain = claudeBrain({ call: async (body) => { limits.push(body.max_tokens); const [content, stopReason] = replies.shift()!; return { content, usage: { input_tokens: 1, output_tokens: 1 }, stopReason, ms: 1, cost: 0, attempts: 1 }; } });
     const before = Date.now();
     expect(await decide(seat, s, brain)).toEqual({ kind: 'play', object: ids.land });
     expect(limits).toEqual([16_000, 16_000]);
@@ -130,15 +132,15 @@ describe("Claude's seat, with the stand-in", () => {
 
   it('resigns through the controller: the game ends at once, the opponent winning', async () => {
     const setup = randomGameStates(46, 1)[0]!.setup;
-    const seat = newSeat(randomGameStates(46, 1)[0]!, 'p2', persona('teacher'));
+    const seat = newSeat(randomGameStates(46, 1)[0]!, 'p2', persona('teacher'), START);
     // A brain that keeps every hand and resigns at its first priority.
-    const brain: Brain = async (body) => {
+    const call: Call = async (body) => {
       const q = ([...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string }).text;
       const resign = /^ {2}(\d+)\. Resign/m.exec(q)?.[1];
       const input = resign ? { reasoning: 'Test.', option: Number(resign) } : { reasoning: 'Test.', option: 1, attackers: [], blocks: [], cards: [] };
       return { content: [{ type: 'tool_use', id: `toolu_${seat.records.length}`, name: 'choose', input }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
     };
-    const players: Record<PlayerId, (s: GameState) => unknown> = { p1: randomPlayer, p2: (s) => decide(seat, s, brain) };
+    const players: Record<PlayerId, (s: GameState) => unknown> = { p1: randomPlayer, p2: (s) => decide(seat, s, asBrain(call)) };
     const g = await playMatch(setup, 46, players as never, 3000);
     expect(current(g).result).toMatchObject({ winner: 'p1', reason: expect.stringMatching(/resigns/) });
     expect(seat.records.at(-1)!.choice).toEqual({ kind: 'concede', player: 'p2' });
@@ -146,7 +148,7 @@ describe("Claude's seat, with the stand-in", () => {
 
   it('falls back step by step after two refusals: the option, then X, then the target', async () => {
     const { s, ids } = board({ p1: lands(4, 'Mountain'), p2: ['Capital Guard'], hand1: ["Roku's Mastery"] });
-    const seat = newSeat(s, 'p1', persona('teacher'));
+    const seat = newSeat(s, 'p1', persona('teacher'), START);
     const roku = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.includes("Roku's Mastery")) + 1;
     const inputs: Record<string, unknown>[] = [
       { reasoning: 'All in.', option: roku, x: 9, targets: [[ids.p2[0]!]] },
@@ -156,13 +158,13 @@ describe("Claude's seat, with the stand-in", () => {
       { reasoning: 'Step 3.', targets: [[ids.p2[0]!]] },
     ];
     const asked: string[] = [];
-    let last: Parameters<Brain>[0] | undefined;
-    const brain: Brain = async (body) => {
+    let last: Body | undefined;
+    const call: Call = async (body) => {
       last = body;
       asked.push(([...body.messages.at(-1)!.content].reverse().find((b) => b.type === 'text') as { text: string }).text);
       return { content: [{ type: 'tool_use', id: `toolu_${asked.length}`, name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
     };
-    const choice = await decide(seat, s, brain);
+    const choice = await decide(seat, s, asBrain(call));
     expect(choice).toEqual({ kind: 'cast', object: ids.hand1[0], x: 2, targets: [[ids.p2[0]]] });
     expect(seat.records[0]).toMatchObject({ how: 'stepwise', calls: 5, refusals: [expect.stringMatching(/"x" from 0 to 2/), expect.stringMatching(/"x" from 0 to 2/)] });
     expect(asked[2]).toMatch(/one step at a time/);
@@ -176,26 +178,26 @@ describe("Claude's seat, with the stand-in", () => {
   it("keeps Claude's reminder: set with remind, shown at its next decision with the turn it was set, cleared, and undone with its decision", async () => {
     const land = POSITIONS.find((p) => p.name === 'land drop')!;
     const { s } = land.build();
-    const seat = newSeat(s, land.claude, persona('teacher'));
+    const seat = newSeat(s, land.claude, persona('teacher'), START);
     const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
     const tails: string[] = [];
     let remind: string | undefined = 'Cast Reckless Blaze once he commits a third creature.' + ' x'.repeat(200);
-    const brain: Brain = async (body) => {
+    const call: Call = async (body) => {
       tails.push((body.messages[0]!.content.at(-1) as { text: string }).text);
       const content: Block[] = [{ type: 'tool_use', id: 'toolu_c', name: 'choose', input: { reasoning: 'Land.', option: playLand } }];
       if (remind !== undefined) content.push({ type: 'tool_use', id: 'toolu_r', name: 'remind', input: { text: remind } });
       return { content, usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 };
     };
-    await decide(seat, s, brain);
+    await decide(seat, s, asBrain(call));
     expect(seat.records[0]!.reminder).toEqual({ text: expect.stringMatching(/^Cast Reckless Blaze once he commits a third creature\./), turn: s.turn, at: s.events.length });
     expect(seat.records[0]!.reminder!.text.length).toBe(REMINDER_MAX);
     expect(tails[0]).not.toMatch(/Your reminder/);
     remind = undefined;
-    await decide(seat, s, brain);
+    await decide(seat, s, asBrain(call));
     expect(tails[1]).toMatch(new RegExp(`Your reminder \\(set on turn ${s.turn}\\): Cast Reckless Blaze`));
     expect(seat.records[1]!.reminder).toBeUndefined(); // unchanged
     remind = '';
-    await decide(seat, s, brain);
+    await decide(seat, s, asBrain(call));
     expect(reminderOf(seat)).toBeNull();
     seat.records.at(-1)!.undone = true; // that decision taken back: the reminder it cleared is back
     expect(reminderOf(seat)?.text).toMatch(/^Cast Reckless Blaze/);
@@ -204,13 +206,13 @@ describe("Claude's seat, with the stand-in", () => {
   it('notes refused answers and the fall to step by step as system lines, and says a retried line once', async () => {
     const land = POSITIONS.find((p) => p.name === 'land drop')!;
     const { s, ids } = land.build();
-    const seat = newSeat(s, land.claude, persona('teacher'));
+    const seat = newSeat(s, land.claude, persona('teacher'), START);
     const playLand = (ask(s) as { options: { label: string }[] }).options.findIndex((o) => o.label.startsWith('Play ')) + 1;
     const inputs = [{ reasoning: 'Oops.', option: 99, say: 'Your move soon!' }, { reasoning: 'Land.', option: playLand, say: 'Your move soon!' }];
-    const brain: Brain = async () => ({ content: [{ type: 'tool_use', id: 'toolu_c', name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
-    expect(await decide(seat, s, brain)).toEqual({ kind: 'play', object: ids.land });
+    const call: Call = async () => ({ content: [{ type: 'tool_use', id: 'toolu_c', name: 'choose', input: inputs.shift()! }], usage: { input_tokens: 1, output_tokens: 1 }, stopReason: 'tool_use', ms: 1, cost: 0, attempts: 1 });
+    expect(await decide(seat, s, asBrain(call))).toEqual({ kind: 'play', object: ids.land });
     expect(seat.records[0]!.say).toBe('Your move soon!');
-    expect(seat.systemLines).toEqual([expect.objectContaining({ at: s.events.length, turn: s.turn, text: expect.stringMatching(/^Claude's answer to "priority" refused \(attempt 1\): \{"option":99\}: /) })]);
+    expect(seat.systemLines).toEqual([expect.objectContaining({ at: s.events.length, turn: s.turn, text: expect.stringMatching(/^The Teacher's answer to "priority" refused \(attempt 1\): \{"option":99\}: /) })]);
   });
 });
 

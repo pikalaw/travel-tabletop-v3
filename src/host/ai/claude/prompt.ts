@@ -15,15 +15,15 @@
  * are strict (inputs always match their schemas) and a reply without `choose` counts as a refused
  * answer.
  */
-import type { GameSetup, PlayerId, Printed } from '../../engine/types';
-import type { PickNote } from './packets';
-import type { Persona } from './personas';
+import type { PlayerId } from '../../../engine/types';
+import type { DeckNames } from '../decks';
+import type { Persona } from '../personas';
+import type { Seen } from '../seen';
 import type { Prompt } from './prompts';
 import * as v13 from './prompts/v13';
 
 /** The prompt version Claude's seat plays from. */
 export const PROMPT = v13;
-import { costText } from './view';
 
 /** A cache breakpoint. */
 export interface CacheControl { type: 'ephemeral'; ttl?: '5m' | '1h' }
@@ -102,62 +102,23 @@ export const TOOLS = [
   },
 ] as const;
 
-/** One card of the reference: name, cost, type line, power/toughness, rules text. */
-function cardLine(c: Printed): string {
-  const type = [...c.supertypes, ...c.types].join(' ') + (c.subtypes.length ? ` — ${c.subtypes.join(' ')}` : '');
-  const pt = c.power !== undefined ? ` · ${c.power}/${c.toughness}` : '';
-  const cost = costText(c.manaCost);
-  return `${c.name}${cost ? ` · ${cost}` : ''} · ${type}${c.token ? ' (token)' : ''}${pt}${c.text ? ` · ${c.text.replace(/\s*\n\s*/g, ' / ')}` : ''}`;
-}
-
-/**
- * Every distinct card that can appear in this game, sorted by name: both decks and the tokens, or,
- * given `only` (prompt v13), the cards that player owns (its deck, and any `owned` beyond it) and the tokens.
- */
-export function cardReference(setup: GameSetup, only?: PlayerId, owned: readonly string[] = []): string {
-  const mine = only ? new Set([...setup.players[only].deck, ...owned]) : null;
-  const byName = new Map<string, Printed>();
-  for (const [id, c] of Object.entries(setup.cards)) if (!byName.has(c.name) && (!mine || mine.has(id) || c.token)) byName.set(c.name, c);
-  return [...byName.keys()].sort().map((n) => cardLine(byName.get(n)!)).join('\n');
-}
-
-/**
- * The opponent's cards seen so far (prompt v13): each card `opp` owns (its deck, and any `owned`
- * beyond it), not also `me`'s, whose name has been public, in a public log line or on the board as
- * `me` sees it; with its rules text.
- */
-export function seenCards(setup: GameSetup, me: PlayerId, opp: PlayerId, publicText: string, owned: Record<PlayerId, readonly string[]> = { p1: [], p2: [] }): string[] {
-  const mine = new Set([...setup.players[me].deck, ...owned[me]].map((id) => setup.cards[id]!.name));
-  const byName = new Map<string, Printed>();
-  for (const id of [...setup.players[opp].deck, ...owned[opp]]) { const c = setup.cards[id]!; if (!c.token && !mine.has(c.name) && !byName.has(c.name)) byName.set(c.name, c); }
-  // A name counts when it stands alone: "Sokka" isn't seen in "Sokka, Lateral Strategist".
-  const seen = (n: string) => new RegExp(`(^|[^\\w])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w,])`).test(publicText);
-  return [...byName.keys()].filter(seen).sort().map((n) => cardLine(byName.get(n)!));
-}
-
 /** The packets of each deck by name, and how Claude's were picked, for the system text (from prompt v11). */
-export interface DeckNames { mine: string[]; theirs: string[]; pick?: PickNote | undefined }
+export type { DeckNames } from '../decks';
 
-/** The system text: fixed for the game, so it's cached once and read on every call. */
-export function system(setup: GameSetup, me: 'p1' | 'p2', persona: Persona, prompt: Prompt = PROMPT, decks?: DeckNames, owned: readonly string[] = []): Block[] {
+/**
+ * The system text: fixed for the game, so it's cached once and read on every call. From v13 the card
+ * reference is the seat's own cards and the tokens; earlier versions listed both decks, which a seat
+ * may no longer know, so they can't start a seat.
+ */
+export function system(seen: Seen, me: PlayerId, persona: Persona, prompt: Prompt = PROMPT, decks?: DeckNames): Block[] {
+  if (!prompt.HIDDEN_DECK) throw new Error(`Prompt ${prompt.VERSION} lists both decks: only versions from v13 can start a seat`);
   const opp = me === 'p1' ? 'p2' : 'p1';
-  const who = `Your name in this game is ${setup.players[me].name} [${me}]; your opponent is ${setup.players[opp].name} [${opp}].`;
+  const who = `Your name in this game is ${seen.name(me)} [${me}]; your opponent is ${seen.name(opp)} [${opp}].`;
   const named = prompt.DECKS && decks ? [prompt.DECKS(decks)] : [];
-  const reference = prompt.HIDDEN_DECK ? `${prompt.HIDDEN_DECK.reference}\n${cardReference(setup, me, owned)}` : `Card reference (every card in both decks, and their tokens):\n${cardReference(setup)}`;
+  const reference = `${prompt.HIDDEN_DECK.reference}\n${seen.ownCards()}`;
   const game = [prompt.RULES, prompt.APP, prompt.ANSWERING, prompt.NOTATION, ...named, reference];
   const text = (prompt.PERSONA ? [...game, prompt.PERSONA.system(persona.play, who)] : [`${persona.play} ${who}`, ...game]).join('\n\n');
   return [{ type: 'text', text, cache_control: GAME_CACHE }];
-}
-
-/** The text of one turn's message: what happened, any chat, the board, the question, and the persona's reminder (from v6). */
-export function turnText(parts: { events: string[]; chat?: string[]; board: string; question: string; reminder?: string | undefined }): string {
-  return [
-    parts.events.length ? `Since your last decision:\n${parts.events.map((e) => `- ${e}`).join('\n')}` : 'Since your last decision: nothing new.',
-    parts.chat?.length ? `Chat:\n${parts.chat.join('\n')}` : '',
-    parts.board,
-    parts.question,
-    parts.reminder ?? '',
-  ].filter(Boolean).join('\n\n');
 }
 
 /** The result of one of Claude's tool calls, sent at the start of the next message. */

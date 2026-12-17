@@ -13,9 +13,8 @@ import { pool } from '../../cards/pool';
 import type { Packet } from '../../cards/types';
 import { seedRng, nextInt } from '../../engine/engine';
 import type { GameResult, PlayerId } from '../../engine/types';
-import type { Brain } from './seat';
+import type { Brain } from './brain';
 import type { Persona } from './personas';
-import { noAnswer, PROMPT, request, withReply, withTurn, type Block } from './prompt';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 const KEYWORDS = ['flying', 'haste', 'trample', 'lifelink', 'deathtouch', 'menace', 'vigilance', 'reach', 'flash', 'first strike', 'defender', 'prowess', 'firebending', 'waterbend', 'earthbend', 'airbend'];
@@ -56,7 +55,7 @@ export interface PastGame {
 }
 
 /** The most a pick's note to Claude's play may hold: a reminder's length. */
-const NOTE_MAX = 200;
+export const NOTE_MAX = 200;
 
 export const packetName = (id: string) => (pool.packets.find((p) => p.id === id)?.name ?? id).replace(/^Avatar (BB|JS): /, '');
 
@@ -82,17 +81,13 @@ export function packetDescription(p: Packet): string {
 }
 
 /** The question, in words: the recent games, if any, then every pickable packet, numbered. */
-export function pickQuestion(history: PastGame[] = [], texts: PickTexts = PROMPT.PICK): string {
+export function pickQuestion(history: PastGame[], texts: PickTexts): string {
   const recent = [...history].sort((a, b) => b.at - a.at).slice(0, HISTORY_GAMES);
   return [
     ...(recent.length ? [texts.history, ...recent.map((g) => `- ${historyLine(g)}`), ''] : []),
     texts.question,
     ...PICKABLE.map((p, i) => `  ${i + 1}. ${texts.described ? packetDescription(p) : packetProfile(p)}`),
   ].join('\n');
-}
-
-function system(persona: Persona, texts: PickTexts): Block[] {
-  return [{ type: 'text', text: `${persona.pick}\n\n${texts.system}`, cache_control: { type: 'ephemeral' } }];
 }
 
 export interface PacketPick {
@@ -116,8 +111,8 @@ export interface PacketPick {
  */
 export type PickNote = ({ by: 'claude' } & Omit<PacketPick, 'packets'>) | { by: 'person' } | { by: 'random' };
 
-/** Why an answer is refused, or null. */
-function check(input: { options?: number[]; option?: number }): string | null {
+/** Why a pick is refused, or null. */
+export function checkPick(input: { options?: number[]; option?: number }): string | null {
   const nums = input.options ?? [];
   if (nums.length !== 3 || new Set(nums).size !== 3 || nums.some((n) => !Number.isInteger(n) || n < 1 || n > PICKABLE.length)) return `Give "options": 3 different packet numbers from 1 to ${PICKABLE.length}`;
   if (input.option !== undefined && input.option !== 1 && input.option !== 2) return 'Give "option": 1 to play first or 2 to draw first';
@@ -133,27 +128,5 @@ export function randomPick(seed: number): string[] {
   return out;
 }
 
-/** Claude's packets and its play-or-draw choice, from one call (or two, after a refusal). */
-export async function pickPackets(persona: Persona, brain: Brain, seed: number, history: PastGame[] = [], texts: PickTexts = PROMPT.PICK): Promise<PacketPick> {
-  const sys = system(persona, texts);
-  let conversation = withTurn({ messages: [] }, pickQuestion(history, texts));
-  const pick: PacketPick = { packets: randomPick(seed), play: true, how: 'fallback', calls: 0, ms: 0, cost: 0 };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await brain(request(persona.model, sys, conversation));
-    pick.calls++; pick.ms += reply.ms; pick.cost += reply.cost;
-    conversation = withReply(conversation, reply.content);
-    const call = reply.content.find((b) => b.type === 'tool_use' && b.name === 'choose') as Extract<Block, { type: 'tool_use' }> | undefined;
-    const input = (call?.input ?? {}) as { options?: number[]; option?: number; reasoning?: string; say?: string };
-    if (input.reasoning) pick.reasoning = input.reasoning;
-    if (input.say) pick.say = input.say;
-    const note = reply.content.find((b) => b.type === 'tool_use' && b.name === 'remind') as Extract<Block, { type: 'tool_use' }> | undefined;
-    const noteText = String((note?.input as { text?: unknown } | undefined)?.text ?? '').trim().slice(0, NOTE_MAX);
-    if (noteText) pick.note = noteText;
-    const why = call ? check(input) : noAnswer(reply.stopReason);
-    if (!why) return { ...pick, packets: input.options!.map((n) => PICKABLE[n - 1]!.id), play: input.option !== 2, how: attempt ? 'retried' : 'asked' };
-    (pick.refusals ??= []).push(why);
-    const results = reply.content.filter((b) => b.type === 'tool_use').map((b) => ({ toolUseId: (b as { id: string }).id, result: `refused: ${why}` }));
-    conversation = withTurn(conversation, `Your answer was refused: ${why}. Answer again.`, results);
-  }
-  return pick;
-}
+/** The persona's packets and its play-or-draw choice: its provider asks. */
+export const pickPackets = (persona: Persona, brain: Brain, seed: number, history: PastGame[] = []): Promise<PacketPick> => brain.pickDecks(persona, history, seed);

@@ -8,10 +8,11 @@
 import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
+import type { Brain } from './brain';
+import type { DeckNames } from './decks';
 import { packetName, type PickNote } from './packets';
-import type { DeckNames } from './prompt';
 import { persona as personaById } from './personas';
-import { decide, hear, markBefore, newSeat, note, reply, type Brain, type Seat } from './seat';
+import { decide, hear, markBefore, newSeat, note, reply, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
 export const MASK_MS = [1300, 1500, 1700, 1900, 2000, 2200, 2400, 2700, 3000, 3500];
@@ -57,7 +58,7 @@ export function driver(o: {
   const namesOf = (p: PlayerId): DeckNames | undefined => (o.decks
     ? { mine: o.decks.packets[p].map(packetName), theirs: o.decks.packets[p === 'p1' ? 'p2' : 'p1'].map(packetName), pick: o.decks.pick }
     : undefined);
-  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage), undefined, namesOf(p)));
+  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage), o.brain, namesOf(p)));
   const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run);
     queue = next.catch(() => undefined);

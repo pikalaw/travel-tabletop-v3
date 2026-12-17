@@ -18,7 +18,7 @@ answer with Claude's reasoning).
 - **Compaction**: past 100,000 tokens of input, the conversation is thrown away and the next
   message carries every event of the game from the start, the last 20 chat lines, the board and
   the question (`compactIfDue` in `seat.ts`). Nothing is summarised: Claude's plans and reads go.
-- **Prompt versions** (`src/host/claude/prompts/`): v5 puts the persona's play text first in the
+- **Prompt versions** (`src/host/ai/claude/prompts/`): v5 puts the persona's play text first in the
   system text. v6 puts it last, in `<persona>` tags, and ends every decision message with the
   persona's one-line summary; v7 ends them with a pointer to the tags only. The app plays v5.
 
@@ -28,8 +28,8 @@ answer with Claude's reasoning).
 |---|---|
 | `scripts/measure-claude.ts --positions --prompt v6 --persona expert --repeats 3` | The test positions with one right answer (`POSITIONS` in `scripts/positions.ts`), each in a fresh seat: does a change make Claude worse? |
 | `scripts/measure-claude.ts --styles --personas a,b --prompts v5,v6 --repeats 3` | The style positions with no single right answer (`STYLES`): how often each persona takes the bold choice, and how often it speaks. |
-| `scripts/persona-history.ts --points <game.json>:<record>,… --personas a,b --prompts v5,v6,v7 --repeats 2` | Attack decisions from recorded games, asked again with the whole conversation before them (long) and with only their own message (short). |
-| `scripts/compaction-check.ts --game <game.json> --from 10 --repeats 2` | Every decision from a turn on, asked with the full history, with turns before it summarised from the log, and with a summary Claude writes; compares the answers. |
+| `scripts/persona-history.ts --points <game.json>:<record>,… --personas a,b --prompts v5,v6,v7 --repeats 2` | Attack decisions from recorded games, asked again with the whole conversation before them (long) and with only their own message (short). Removed when Claude moved behind the provider interface (2026-12-16): it resent whole conversations under versions that knew both decks; it's in git history. |
+| `scripts/compaction-check.ts --game <game.json> --from 10 --repeats 2` | Every decision from a turn on, asked with the full history, with turns before it summarised from the log, and with a summary Claude writes; compares the answers. Removed with `persona-history.ts`, for the same reason; in git history. |
 | `scripts/pick-experiment.ts --personas a,b --prompts v9,v10 --repeats 3` | The packet pick, each persona under each prompt with the same history (`docs/claude-runs/pick-history-2026-12-04.json`), scored from the packet guide's counts: taste, colours, flyers and reach, removal, tempo. |
 
 All take `--budget` (dollars, default 5 to 15) and stop at it; the key comes from `.claude-key`.

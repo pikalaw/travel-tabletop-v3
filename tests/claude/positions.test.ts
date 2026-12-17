@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answer } from '../../src/engine/engine';
 import type { Move } from '../../src/host/controller';
-import { ask } from '../../src/host/claude/questions';
+import { ask } from '../../src/host/ai/questions';
 import { POSITIONS, STYLES } from '../../scripts/positions';
 
 /** For each position: a right answer and a wrong one, by name of the objects. */

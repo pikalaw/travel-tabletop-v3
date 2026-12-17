@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { GameState, PlayerId } from '../engine/types';
-import type { ChatLine } from '../host/claude/seat';
+import type { ChatLine } from '../host/ai/seat';
 import type { LogLine } from '../host/session';
 import { other } from '../engine/types';
 import { playerName } from './model';
