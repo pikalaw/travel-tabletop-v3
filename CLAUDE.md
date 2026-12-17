@@ -29,7 +29,8 @@ shows and when the phone changes hands. Every behaviour there follows from them,
   plays it in unit and browser tests. Real runs go through `scripts/measure-claude.ts`, with a budget.
 - An API key lives in the git-ignored `.claude-key` (Gemini's in `.gemini-key`), never in a commit,
   a log or a message: pipe run output through
-  `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g; s/AIza[0-9A-Za-z_-]{35}/[key]/g'`. Gemini's key goes in
+  `sed -E 's/sk-ant-[A-Za-z0-9_-]+/[key]/g; s/AIza[0-9A-Za-z_-]{35}/[key]/g; s/AQ\.[0-9A-Za-z_-]{20,}/[key]/g'`
+  (Gemini keys come as `AIza…` or `AQ.…`). Gemini's key goes in
   the `x-goog-api-key` header, never a URL.
 - Prompts are versioned (`src/host/ai/claude/prompts/vN.ts`): never edit a version a run has used;
   copy it as the next and point `PROMPT` at it.
