@@ -184,13 +184,13 @@ describe('the device session', () => {
         const c = randomAnswer(s);
         if (p === 'p2') {
           claudeAsked++;
-          expect(choose(x, c), 'the person never answers for Claude').toEqual({ refused: 'Claude is deciding' });
+          expect(choose(x, c), 'the person never answers for the bot').toEqual({ refused: 'The bot is deciding' });
           const tried = chooseFor(x, 'p2', c);
           const next = 'refused' in tried ? ok(chooseFor(x, 'p2', plain(s))) : tried;
           if (sharedMoment(next.game.states, x.game.states.length - 1, next.game.states.length - 1)) playbacks++;
           x = next;
         } else {
-          expect(chooseFor(x, 'p1', c)).toEqual({ refused: 'Only for a Claude seat' });
+          expect(chooseFor(x, 'p1', c)).toEqual({ refused: 'Only for a bot seat' });
           const next = choose(x, c);
           x = 'refused' in next ? ok(choose(x, plain(s))) : next;
         }

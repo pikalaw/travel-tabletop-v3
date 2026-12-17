@@ -10,7 +10,7 @@
  */
 import type { Brain, BrainState, Decided, SeatStart, Turn } from '../brain';
 import { checkPick, NOTE_MAX, pickQuestion, PICKABLE, randomPick, type PacketPick, type PastGame, type PickTexts } from '../packets';
-import { ADVISOR_PERSONA, brainOf, type Persona } from '../personas';
+import { ADVISOR_PERSONA, brainOf, MODEL, type Persona } from '../personas';
 import { REMINDER_MAX } from '../seat';
 import type { Reply } from './client';
 import { GAME_CACHE, noAnswer, PROMPT, request, system, withReply, withTurn, type Block, type Conversation, type ToolResult } from './prompt';
@@ -123,13 +123,15 @@ export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; 
   const call = (d: ClaudeSeat, c: Conversation) => o.call(request(d.model, d.system, c));
   return {
     provider: 'claude',
+    version: prompt.VERSION ?? 'unrecorded',
+    modelFor: (p: Persona) => (brainOf(p).provider === 'claude' ? brainOf(p).model : MODEL),
 
     start({ me, persona: given, seen, decks }: SeatStart): BrainState {
       // The advisor is a seat with Claude's advisor texts in the persona's place.
       const persona = given.id === ADVISOR_PERSONA.id ? { ...advisorPersona(o.advisor), brain: brainOf(given) } : given;
       const personaLine = prompt.PERSONA?.reminder(persona.short);
       const data: ClaudeSeat = {
-        model: brainOf(persona).model, system: system(seen, me, persona, prompt, decks), cuts: [],
+        model: brainOf(given).provider === 'claude' ? brainOf(given).model : MODEL, system: system(seen, me, persona, prompt, decks), cuts: [],
         ...(personaLine ? { personaLine } : {}), ...(prompt.HIDDEN_DECK ? { seenHead: prompt.HIDDEN_DECK.seen } : {}),
       };
       return { provider: 'claude', model: data.model, version: prompt.VERSION ?? 'unrecorded', data };

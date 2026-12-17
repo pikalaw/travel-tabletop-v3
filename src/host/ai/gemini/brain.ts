@@ -89,6 +89,8 @@ export function geminiBrain(o: { call: GeminiCall; prompt?: GeminiPrompt; pick?:
   const send = (d: GeminiSeat, c: Conversation) => o.call(d.model, request(d.system, c));
   return {
     provider: 'gemini',
+    version: prompt.VERSION,
+    modelFor,
 
     start({ me, persona: given, seen, decks }: SeatStart): BrainState {
       // The advisor is a seat with Gemini's advisor texts in the persona's place.

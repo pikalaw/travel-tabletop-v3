@@ -11,7 +11,7 @@ import type { Session } from '../session';
 import type { Brain } from './brain';
 import type { DeckNames } from './decks';
 import { packetName, type PickNote } from './packets';
-import { persona as personaById } from './personas';
+import type { Persona } from './personas';
 import { decide, hear, markBefore, newSeat, note, reply, type Seat } from './seat';
 
 /** Seconds per call that Sonnet 5.5 took in M2's games, as milliseconds: the mask draws from these. */
@@ -41,9 +41,8 @@ export const spent = (seats: Driver['seats']): number => Object.values(seats).re
 
 export function driver(o: {
   brain: Brain;
-  /** The persona of each Claude seat: its id, resolved with `storage` when given (the person's own personas). */
-  personaOf: (p: PlayerId) => string;
-  storage?: Pick<Storage, 'getItem'>;
+  /** The persona a seat plays, with the model it plays on. */
+  personaOf: (p: PlayerId) => Persona;
   /** Seats saved with the game, to go on with (D19). */
   seats?: Driver['seats'];
   /** Each player's packets, and who picked Claude's: named in the system text (prompt v11). */
@@ -58,7 +57,7 @@ export function driver(o: {
   const namesOf = (p: PlayerId): DeckNames | undefined => (o.decks
     ? { mine: o.decks.packets[p].map(packetName), theirs: o.decks.packets[p === 'p1' ? 'p2' : 'p1'].map(packetName), pick: o.decks.pick }
     : undefined);
-  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, personaById(o.personaOf(p), o.storage), o.brain, namesOf(p)));
+  const seatFor = (s: GameState, p: PlayerId) => (seats[p] ??= newSeat(s, p, o.personaOf(p), o.brain, namesOf(p)));
   const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run);
     queue = next.catch(() => undefined);

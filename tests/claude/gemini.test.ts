@@ -16,7 +16,6 @@ import { persona } from '../../src/host/ai/personas';
 import { ask, safeDefault } from '../../src/host/ai/questions';
 import { decide, newSeat } from '../../src/host/ai/seat';
 import { POSITIONS } from '../../scripts/positions';
-import { playedByOf } from '../../src/ui/saved';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 
@@ -42,7 +41,6 @@ describe('Gemini as a provider', () => {
       expect(seat.brain).toMatchObject({ provider: 'gemini', model: GEMINI_MODEL, version: 'v1' });
       // The seat's persona copy says Gemini plays it, though Toph was written with Claude's model.
       expect(seat.persona.brain).toEqual({ provider: 'gemini', model: GEMINI_MODEL });
-      expect(playedByOf({ seats: { p2: seat }, allowed: 0 } as never).p2).toEqual({ persona: 'Toph', provider: 'gemini', model: GEMINI_MODEL, prompt: 'v1' });
       expect(bodies.every((b) => b.model === GEMINI_MODEL)).toBe(true);
       expect(seat.records.some((r) => r.how === 'retried')).toBe(true);
       expect(seat.records.reduce((n, r) => n + r.cost, 0)).toBeGreaterThan(0);

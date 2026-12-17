@@ -1,9 +1,9 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, FINISHED_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
-import { isClaude, people, seatsOf } from '../src/host/seats';
+import { isBot, people, seatsOf } from '../src/host/seats';
 
 class MemoryStorage {
   private m = new Map<string, string>();
@@ -70,13 +70,18 @@ describe('saved games', () => {
     expect(load('g0')?.spec.id).toBe('g0');
   });
 
-  it('keeps only the last twenty finished games', () => {
-    for (let i = 0; i < FINISHED_KEEP + 3; i++) save(spec(`f${i}`), finished(begin(spec(`f${i}`))));
+  it('keeps the last ten games, dropping the oldest finished ones, never one in progress', () => {
+    for (let i = 0; i < GAMES_KEEP + 3; i++) save(spec(`f${i}`), finished(begin(spec(`f${i}`))));
+    expect(listGames()).toHaveLength(GAMES_KEEP);
+    expect(listGames().every((g) => g.result?.winner === 'p1')).toBe(true);
+    expect(store.keys().filter((k) => k.startsWith('tt3.game.'))).toHaveLength(GAMES_KEEP);
+    // Games in progress count toward the ten, and push out finished ones, not each other.
+    for (let i = 0; i < 4; i++) save(spec(`g${i}`), begin(spec(`g${i}`)));
     const games = listGames();
-    expect(games).toHaveLength(FINISHED_KEEP);
-    expect(games.every((g) => g.result?.winner === 'p1')).toBe(true);
-    expect(store.keys().filter((k) => k.startsWith('tt3.game.'))).toHaveLength(FINISHED_KEEP);
-    expect(canStartGame()).toBe(true); // finished games don't count
+    expect(games).toHaveLength(GAMES_KEEP);
+    expect(games.filter((g) => !g.result)).toHaveLength(4);
+    expect(games.some((g) => g.id === 'f12') && !games.some((g) => g.id === 'f6')).toBe(true);
+    expect(canStartGame()).toBe(true); // finished games don't count toward the five in progress
   });
 
   it("moves an earlier build's single saved game into the list", () => {
@@ -89,11 +94,14 @@ describe('saved games', () => {
   it('keeps who sits where; a game saved without seats is two people', () => {
     save(spec('people'), begin(spec('people')));
     expect(load('people')!.spec.seats).toBeUndefined();
-    expect(seatsOf(load('people')!.spec.seats)).toEqual({ p1: { kind: 'person' }, p2: { kind: 'person' } });
+    expect(seatsOf(load('people')!.spec.seats)).toEqual({ p1: { kind: 'human' }, p2: { kind: 'human' } });
     const vsClaude = { ...spec('claude'), seats: { p2: { kind: 'claude' as const, persona: 'teacher' } } };
     save(vsClaude, begin(vsClaude));
     const seats = seatsOf(load('claude')!.spec.seats);
-    expect([people(seats), isClaude(seats, 'p2'), isClaude(seats, 'p1')]).toEqual([1, true, false]);
+    expect([people(seats), isBot(seats, 'p2'), isBot(seats, 'p1')]).toEqual([1, true, false]);
+    // Seats saved by earlier builds: 'person' is a human, 'claude' any bot, with `provider` naming Gemini.
+    expect(seatsOf({ p1: { kind: 'person' }, p2: { kind: 'claude', persona: 'toph', provider: 'gemini' } })).toEqual({ p1: { kind: 'human' }, p2: { kind: 'gemini', persona: 'toph' } });
+    expect(seatsOf({ p2: { kind: 'claude', persona: 'toph' } }).p2).toEqual({ kind: 'claude', persona: 'toph' });
   });
 
   it("a record's log is the game's events with Claude's chat, reminders and system lines, each where it happened", () => {

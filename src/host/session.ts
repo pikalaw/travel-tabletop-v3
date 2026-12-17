@@ -16,7 +16,7 @@
  */
 import type { Choice, GameState, ObjectId, PlayerId, Refusal } from '../engine/types';
 import { current, passAhead, passEmptyWindow, play, redo, resign, submit, undo, type Game, type Move, type PassAhead } from './controller';
-import { isClaude, people, seatsOf, type Seats } from './seats';
+import { isBot, people, seatsOf, type SavedSeat } from './seats';
 import { sharedMoment } from './moments';
 
 export interface Session {
@@ -30,7 +30,7 @@ export interface Session {
   /** Each player's hand as it was when the device last left them: cards not in it are new to them. */
   seen?: Partial<Record<PlayerId, ObjectId[]>>;
   /** Who sits where; missing, as in v3, means two people. */
-  seats?: Partial<Seats>;
+  seats?: Partial<Record<PlayerId, SavedSeat>>;
 }
 
 export type Holder = PlayerId | 'both';
@@ -39,7 +39,7 @@ export type Holder = PlayerId | 'both';
 export function alone(x: Session): PlayerId | null {
   const seats = seatsOf(x.seats);
   if (people(seats) !== 1) return null;
-  return isClaude(seats, 'p1') ? 'p2' : 'p1';
+  return isBot(seats, 'p1') ? 'p2' : 'p1';
 }
 
 /**
@@ -71,7 +71,7 @@ export const askedHere = (x: Session): boolean => acting(x) !== null && x.holder
 /** The person the device goes to, who must tap Look: asked, not holding it, and not Claude (whose questions go to Claude). */
 export const handOffTo = (x: Session): PlayerId | null => {
   const p = acting(x);
-  return p !== null && x.holder !== p && !isClaude(seatsOf(x.seats), p) ? p : null;
+  return p !== null && x.holder !== p && !isBot(seatsOf(x.seats), p) ? p : null;
 };
 
 /** True while the device waits for the person asked to take it and tap Look. */
@@ -131,7 +131,7 @@ export function advisorFor(x: Session, s: GameState = current(x.game)): PlayerId
 /** Whether what `by` alone saw may show (principle 2): to them while they hold the device, to both once the game has ended. Claude's reminders follow it too. */
 export const showsPrivate = (x: Session, s: GameState, by: PlayerId): boolean => !!s.result || x.holder === by;
 
-export function startSession(game: Game, seats?: Partial<Seats>): Session {
+export function startSession(game: Game, seats?: Partial<Record<PlayerId, SavedSeat>>): Session {
   const x: Session = { game, holder: 'both', ...(seats ? { seats } : {}) };
   return { ...x, holder: alone(x) ?? 'both' };
 }
@@ -161,7 +161,7 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
   if (!p) return { refused: 'Nothing to decide' };
   if (fromBar && choice.kind !== 'pass') return { refused: 'Only a pass can be made without looking' };
   if (!fromBar && handingOff(x)) return { refused: 'Tap Look first' };
-  if (isClaude(seatsOf(x.seats), p)) return { refused: 'Claude is deciding' };
+  if (isBot(seatsOf(x.seats), p)) return { refused: 'The bot is deciding' };
   const g = opts.ahead && choice.kind === 'pass' ? passAhead(x.game, opts.ahead) : submit(x.game, choice);
   if ('refused' in g) return g;
   const after = settle({ ...x, game: g }, x.game, fromBar ? null : p);
@@ -170,7 +170,7 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
 
 /** Claude's seat answers its own decision (principle 1): a choice, or a pass announcing passing ahead. */
 export function chooseFor(x: Session, p: PlayerId, m: Move): Session | Refusal {
-  if (!isClaude(seatsOf(x.seats), p)) return { refused: 'Only for a Claude seat' };
+  if (!isBot(seatsOf(x.seats), p)) return { refused: 'Only for a bot seat' };
   if (acting(x) !== p) return { refused: "It isn't Claude's decision" };
   const g = play(x.game, m);
   if ('refused' in g) return g;

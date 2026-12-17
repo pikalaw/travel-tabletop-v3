@@ -23,7 +23,7 @@ const masked = (k: string) => `${k.slice(0, 10)}…${k.slice(-4)}`;
 /** What each provider's key section says: where the key comes from, and what it looks like. */
 const KEY_TEXT: Record<ProviderId, { about: string; placeholder: string }> = {
   claude: { about: 'Claude plays through the Anthropic API, with your key. Use a key made just for this app, in a Claude Console workspace with a low monthly spending limit: the key is kept on this device, where anyone with the phone could read it.', placeholder: 'sk-ant-…' },
-  gemini: { about: 'Gemini plays through the Gemini API, with your key from Google AI Studio. Use a key made just for this app, in a project with a low spending cap: the key is kept on this device, where anyone with the phone could read it. With both keys, Setup asks who plays.', placeholder: 'AIza… or AQ.…' },
+  gemini: { about: 'Gemini plays through the Gemini API, with your key from Google AI Studio. Use a key made just for this app, in a project with a low spending cap: the key is kept on this device, where anyone with the phone could read it. Setup offers a bot for each key.', placeholder: 'AIza… or AQ.…' },
 };
 
 /** A provider's API key: entered once, checked, kept on this device, shown masked, with Replace and Remove. */

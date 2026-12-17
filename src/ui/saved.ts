@@ -1,16 +1,15 @@
 /**
  * Saved games, each saved after every decision and resumed after a reload (PRD, "Replay"). A game
  * is its packets, names, first player, seed and decisions; the states are rebuilt by replaying.
- * The device keeps at most ONGOING_MAX games in progress and the last FINISHED_KEEP finished ones,
- * each under its own key, with an index of them for the home screen.
+ * The device keeps at most GAMES_KEEP games, of them at most ONGOING_MAX in progress: finished ones
+ * past that are dropped, oldest first, never a game in progress. Each is under its own key, with an index of them for the home screen.
  */
 import { gameSetup } from '../cards/setup';
 import type { GameEvent, GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { alone, startSession, type Session } from '../host/session';
-import type { Seats } from '../host/seats';
+import { isBot, seatsOf, type SavedSeat } from '../host/seats';
 import type { Seat } from '../host/ai/seat';
-import { playedBy, type PlayedBy } from '../host/ai/brain';
 import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
 import { spent } from '../host/ai/driver';
 import type { PastGame, PickNote } from '../host/ai/packets';
@@ -29,7 +28,7 @@ export interface GameSpec {
   /** The name the players gave the game; without one it's called by the players' names. */
   title?: string;
   /** Who sits where (v3.5): missing, as in every earlier save, means two people. */
-  seats?: Partial<Seats>;
+  seats?: Partial<Record<PlayerId, SavedSeat>>;
   /** Against Claude: who picked Claude's packets, and Claude's reasons when it did. */
   pick?: PickNote;
 }
@@ -47,7 +46,8 @@ export interface GameEntry {
 }
 
 export const ONGOING_MAX = 5;
-export const FINISHED_KEEP = 20;
+/** Games kept on the device, in progress and finished: a game against a bot takes most of a megabyte. */
+export const GAMES_KEEP = 10;
 
 /** A game's name: the one given, or "Lawrence vs Claire". */
 export const titleOf = (spec: Pick<GameSpec, 'title' | 'names'>) => spec.title?.trim() || `${spec.names.p1} vs ${spec.names.p2}`;
@@ -101,7 +101,7 @@ export function begin(spec: GameSpec): Session {
   return startSession(newGame(setupOf(spec), spec.seed), spec.seats);
 }
 
-/** Saves a game and its line in the index; a game that just finished pushes out the oldest beyond FINISHED_KEEP. */
+/** Saves a game and its line in the index; past GAMES_KEEP games, the oldest finished ones go. */
 export function save(spec: GameSpec, x: Session): void {
   const saved: Saved = { build: BUILD_ID, spec, choices: x.game.record.choices, ...(x.game.ahead ? { ahead: x.game.ahead } : {}), ...(x.seen ? { seen: x.seen } : {}) };
   try { localStorage.setItem(gameKey(spec.id), JSON.stringify(saved)); } catch { /* storage full or blocked: the game goes on unsaved */ }
@@ -109,7 +109,7 @@ export function save(spec: GameSpec, x: Session): void {
   const entry: GameEntry = { id: spec.id, title: titleOf(spec), names: spec.names, updatedAt: Date.now(), turn: last.turn, ...(last.result ? { result: last.result } : {}) };
   const entries = [entry, ...readIndex().filter((g) => g.id !== spec.id)];
   const finished = entries.filter((g) => g.result).sort((a, b) => b.updatedAt - a.updatedAt);
-  const dropped = finished.slice(FINISHED_KEEP).map((g) => g.id);
+  const dropped = finished.slice(Math.max(0, GAMES_KEEP - (entries.length - finished.length))).map((g) => g.id);
   writeIndex(entries.filter((g) => !dropped.includes(g.id)));
   if (dropped.length) deleteGames(dropped);
 }
@@ -141,9 +141,10 @@ export function pastGamesAgainstClaude(): PastGame[] {
     if (!g.result) return [];
     try {
       const spec = (JSON.parse(localStorage.getItem(gameKey(g.id)) ?? 'null') as Saved | null)?.spec;
-      const claude = (['p1', 'p2'] as const).find((p) => spec?.seats?.[p]?.kind === 'claude');
-      const seat = claude && spec?.seats?.[claude];
-      if (!spec || !claude || seat?.kind !== 'claude') return [];
+      const seats = seatsOf(spec?.seats);
+      const claude = (['p1', 'p2'] as const).find((p) => isBot(seats, p));
+      const seat = claude && seats[claude];
+      if (!spec || !claude || !seat || seat.kind === 'human') return [];
       return [{ at: g.updatedAt, claude, persona: persona(seat.persona, localStorage).name, names: spec.names, packets: spec.packets, ...(spec.pick ? { pick: spec.pick } : {}), result: g.result, turn: g.turn }];
     } catch { return []; }
   });
@@ -209,17 +210,8 @@ export function loadClaude(id: string): ClaudeSave | null {
 export async function downloadRecord(spec: GameSpec, x: Session, claude: ClaudeSave | null): Promise<void> {
   const last = x.game.states[x.game.states.length - 1]!;
   // The log whole, private lines and Claude's side included: a record is for after the game (PRD, "Log").
-  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, ...(claude ? { playedBy: playedByOf(claude) } : {}), choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: recordLog(last.events, claude), ...(claude ? { claude } : {}) };
+  const record = { build: BUILD_ID, savedAt: new Date().toISOString(), spec, choices: x.game.record.choices, turn: last.turn, ...(last.result ? { result: last.result } : {}), log: recordLog(last.events, claude), ...(claude ? { claude } : {}) };
   await shareFile(`${titleOf(spec).replace(/[^\w-]+/g, '-')}-turn-${last.turn}.json`, JSON.stringify(record));
-}
-
-/** Who played each AI seat and the advisor: the persona, the provider, its model and its prompt version. */
-export function playedByOf(claude: ClaudeSave): Record<string, PlayedBy & { persona?: string }> {
-  // A seat saved before providers was Claude's, on its persona's model, its prompt version unrecorded.
-  const of = (seat: Seat): PlayedBy => (seat.brain ? playedBy(seat.brain) : { provider: 'claude', model: (seat.persona as { model?: string }).model ?? 'unrecorded', prompt: 'unrecorded' });
-  const seats = Object.entries(claude.seats).map(([p, seat]) => [p, { persona: seat.persona.name, ...of(seat) }] as const);
-  const advisor = claude.advisor ? [['advisor', of(claude.advisor.seat)] as const] : [];
-  return Object.fromEntries([...seats, ...advisor]);
 }
 
 /**

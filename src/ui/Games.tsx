@@ -3,7 +3,7 @@
  * to look at again. Deleting asks once more on the same button.
  */
 import { useRef, useState } from 'preact/hooks';
-import { deleteGames, downloadSaved, FINISHED_KEEP, type GameEntry } from './saved';
+import { deleteGames, downloadSaved, GAMES_KEEP, type GameEntry } from './saved';
 import { pool } from '../cards/pool';
 import { cardImage } from './model';
 
@@ -85,7 +85,7 @@ export function Games({ games, onOpen, onChange }: { games: GameEntry[]; onOpen:
             </button>
           </div>
           <ul class="game-list" data-testid="finished">{finished.map((g) => row(g, 'Open', `${result(g)} · ${g.turn} ${g.turn === 1 ? 'turn' : 'turns'}`))}</ul>
-          <p class="dim small">The last {FINISHED_KEEP} finished games are kept.</p>
+          <p class="dim small">The last {GAMES_KEEP} games are kept, the ones in progress included; older finished ones go first.</p>
         </section>
       )}
     </div>

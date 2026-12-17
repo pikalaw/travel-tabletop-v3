@@ -63,7 +63,7 @@ Each game stops at a dollar limit, $3 unless you change it, and asks you before 
 Claude needs a connection; everything else works offline.
 
 Gemini can play the personas too, on Gemini 3.8 Flash, with a key from Google AI Studio added in
-Settings beside Claude's. With both keys, Setup asks who plays the persona. Gemini plays from its
+Settings beside Claude's. Setup then offers Gemini beside Claude as Player 2. Gemini plays from its
 own first prompts, not yet tuned or measured against the test positions.
 
 ## How Claude's play was tuned

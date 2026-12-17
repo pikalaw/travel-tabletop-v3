@@ -76,6 +76,10 @@ export interface SeatStart { me: PlayerId; persona: Persona; seen: Seen; decks?:
 
 export interface Brain {
   readonly provider: ProviderId;
+  /** The prompt version a seat started now plays on. */
+  readonly version: string;
+  /** The model a persona plays on with this provider. */
+  modelFor(persona: Persona): string;
   /** A seat's start: the provider writes its fixed text from the persona and what the seat may know. */
   start(seat: SeatStart): BrainState;
   /** One call on a decision. It never checks legality: the shared seat does, and asks again with `refused`. */

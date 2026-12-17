@@ -105,7 +105,7 @@ test('setting up a game against Claude: Settings keeps the key, setup picks Clau
   await playRandomly(page, 5, 60, false, true);
   await expect(page.getByTestId('handoff')).toHaveCount(0);
   const saved = await page.evaluate(() => { const ids = JSON.parse(localStorage.getItem('tt3.games')!) as { id: string }[]; return JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}`)!) as { spec: { seats: unknown; packets: { p2: string[] } } }; });
-  expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'trash-talker' } });
+  expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'trash-talker', model: 'claude-sonnet-5-5', prompt: 'v13' } });
   expect((saved.spec as unknown as { names: { p2: string } }).names.p2).toBe('The Trash-Talker');
   expect(saved.spec.packets.p2).toHaveLength(3);
   expect(errors).toEqual([]);
@@ -372,7 +372,7 @@ test('a game between two people has no advisor', async ({ page }) => {
   await expect(page.getByTestId('advice-ask')).toHaveCount(0);
 });
 
-test('Gemini plays a persona: Settings keeps its key beside Claude\'s, and with both, setup asks who plays', async ({ page }) => {
+test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup offers a bot for each key', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -384,23 +384,21 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s, and with 
   await expect(page.getByTestId('gemini-key-masked')).toHaveText('AIzaTest00…wxyz');
   await expect(page.getByTestId('key-input')).toBeVisible();
   await page.getByTestId('settings-back').click();
-  // With only Gemini's key, setup offers no choice: the seat is Gemini's.
+  // With only Gemini's key, Player 2 is a person or Gemini.
   await page.getByTestId('new-game').click();
-  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
   await page.getByTestId('tab-p2').click();
-  await expect(page.getByTestId('seat-claude')).toHaveText('Gemini');
-  await page.getByTestId('seat-claude').click();
-  await expect(page.getByTestId('provider-gemini')).toHaveCount(0);
-  // With both (the stand-in stands in for both), setup asks who plays the persona.
+  await expect(page.getByTestId('seat-gemini')).toBeVisible();
+  await expect(page.getByTestId('seat-claude')).toHaveCount(0);
+  // With both (the stand-in stands in for both): a person, Claude or Gemini, and nothing more to choose.
   await page.evaluate(() => localStorage.setItem('tt3.claude.standin', '1'));
   await page.goto('./?seed=6');
   await page.getByTestId('new-game').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
   await page.getByTestId('tab-p2').click();
-  await page.getByTestId('seat-claude').click();
-  await expect(page.getByTestId('provider-claude')).toHaveAttribute('aria-checked', 'true');
-  await page.getByTestId('provider-gemini').click();
-  await expect(page.getByTestId('seat-claude')).toHaveText('Gemini');
+  await expect(page.getByTestId('seat-claude')).toBeVisible();
+  await page.getByTestId('seat-gemini').click();
+  await expect(page.getByTestId('seat-gemini')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-testid^="provider-"]')).toHaveCount(0);
   await page.getByTestId('persona-bumi').click();
   await page.getByTestId('packets-claude').click();
   await expect(page.getByTestId('packets-claude')).toHaveText('Gemini picks');
@@ -415,7 +413,7 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s, and with 
     const side = JSON.parse(localStorage.getItem(`tt3.game.${ids[0]!.id}.claude`) ?? 'null') as { seats: Record<string, { brain: { provider: string } }> } | null;
     return { spec: g.spec, moves: g.choices.filter((c) => c.player === 'p2' && !c.auto).length, provider: side?.seats.p2?.brain.provider };
   });
-  expect(saved.spec.seats).toEqual({ p2: { kind: 'claude', persona: 'bumi', provider: 'gemini' } });
+  expect(saved.spec.seats).toEqual({ p2: { kind: 'gemini', persona: 'bumi', model: 'gemini-3.8-flash', prompt: 'v1' } });
   expect(saved.spec.packets.p2).toHaveLength(3);
   expect(saved.moves).toBeGreaterThan(0);
   expect(saved.provider).toBe('gemini');

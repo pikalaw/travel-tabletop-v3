@@ -9,12 +9,13 @@ import type { Choice, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { canRedo, canUndo, current } from '../host/controller';
 import { acting, advisorFor, alone, askedHere, choose, chooseFor, facing, handingOff, handOffTo, look, newInHand, redoLast, replayHands, resignGame, showsPrivate, undoCrosses, undoLast, visibleHand, visibleLog, type Session } from '../host/session';
-import { isClaude, providerOf, seatsOf } from '../host/seats';
+import { botPersona, isBot, providerOf, seatsOf } from '../host/seats';
 import { driver, type Driver } from '../host/ai/driver';
 import { askAdvisor, newAdvisorSave, threadOn } from '../host/ai/advisor';
 import { canRewind, rewind } from '../host/ai/seat';
 import { deviceBrain, perGameLimit } from '../host/ai/device';
 import { failureText, PROVIDER_NAMES } from '../host/ai/failures';
+import { BrainError } from '../host/ai/brain';
 import { Board, type Marks } from './Board';
 import { CardView, type CardAction, type Picked } from './CardView';
 import { colorVars } from './colors';
@@ -49,10 +50,10 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   // A decision for Claude's seat is Claude's to answer (principle 1): the person isn't asked.
   const seats = seatsOf(session.seats);
   // Who plays the AI seat (Claude unless the game says otherwise): its brain, its advisor and its error messages.
-  const provider = providerOf(seats.p1.kind === 'claude' ? seats.p1 : seats.p2);
+  const provider = providerOf(seats.p1) ?? providerOf(seats.p2) ?? 'claude';
   const who = PROVIDER_NAMES[provider];
-  const claude = alone(session) && d && isClaude(seats, d.player) ? d.player : null;
-  const againstClaude = (['p1', 'p2'] as const).some((p) => isClaude(seats, p));
+  const claude = alone(session) && d && isBot(seats, d.player) ? d.player : null;
+  const againstClaude = (['p1', 'p2'] as const).some((p) => isBot(seats, p));
   // The person who acts at the device now: the holder when asked, or the person the device goes to.
   const here = askedHere(session);
   const actor = here ? acting(session) : handOffTo(session);
@@ -182,6 +183,16 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
   // Past the game's dollar limit, Claude's turn pauses the same way, and the button allows more (D25).
   const [failure, setFailure] = useState<{ text: string; allow?: number } | null>(null);
   const limit = perGameLimit(localStorage);
+  // A call cut off while the app was in the background (the phone may drop its connection) is asked
+  // again, once, when the person comes back, instead of stopping on a failure they didn't cause.
+  const awayDuring = useRef(false);
+  const retriedAt = useRef(-1);
+  const [, askAgain] = useState(0);
+  useEffect(() => {
+    const away = () => { if (document.hidden) awayDuring.current = true; };
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
+  }, []);
   useEffect(() => {
     if (!claude || beat || pending || failure) return;
     const at = session.game.states.length;
@@ -193,6 +204,7 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       return;
     }
     askedAt.current = at;
+    awayDuring.current = document.hidden;
     const drv = claudeAgent();
     if (!drv) { setFailure({ text: `${who} needs your API key: add it in Settings, on the home screen.` }); return; }
     drv.answer(session, claude).then((m) => {
@@ -208,20 +220,30 @@ export function GameScreen({ spec, session, colors, onChange, onExit, onRematch 
       heard();
       const next = chooseFor(now, claude, m);
       if ('refused' in next) setFailure({ text: `${who}'s move was refused: ${next.refused}` }); else latest.current.onChange(next);
-    }).catch((e: unknown) => { saveClaude(spec.id, side); setFailure({ text: failureText(e, provider) }); });
+    }).catch((e: unknown) => {
+      saveClaude(spec.id, side);
+      const cutOff = e instanceof BrainError && e.kind === 'network' && awayDuring.current && retriedAt.current !== at;
+      if (!cutOff) { setFailure({ text: failureText(e, provider) }); return; }
+      retriedAt.current = at;
+      const again = () => { askedAt.current = -1; setFailure(null); askAgain((n) => n + 1); };
+      if (!document.hidden) { again(); return; }
+      setFailure({ text: `${who} lost the connection while the app was in the background: asking again when you're back.` });
+      const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); again(); };
+      document.addEventListener('visibilitychange', back);
+    });
   });
   /** Claude's driver, made on first use; null without a key. */
   function claudeAgent(): Driver | null {
     if (claudeDriver.current) return claudeDriver.current;
     const brain = deviceBrain(localStorage, provider);
     if (!brain) return null;
-    return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, storage: localStorage, decks: { packets: spec.packets, pick: spec.pick }, personaOf: (p) => { const seat = seats[p]; return seat.kind === 'claude' ? seat.persona : 'teacher'; } }));
+    return (claudeDriver.current = driver({ brain, seats: claudeSide.current.seats, decks: { packets: spec.packets, pick: spec.pick }, personaOf: (p) => botPersona(seats[p], localStorage) }));
   }
 
   // ----- the chat with Claude (M6): a bubble over its battlefield for each line it says, until tapped
   // (or the chat is opened, or a newer line replaces it); a dot on its name for a line said while something covered the board;
   // the whole chat in the log and in the chat sheet (a tap on its name), or under the docked log.
-  const claudeSeat = (['p1', 'p2'] as const).find((p) => isClaude(seats, p)) ?? null;
+  const claudeSeat = (['p1', 'p2'] as const).find((p) => isBot(seats, p)) ?? null;
   const [chatOpen, setChatOpen] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);

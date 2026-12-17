@@ -3,6 +3,7 @@ import { pool } from '../cards/pool';
 import type { PlayerId } from '../engine/types';
 import { other } from '../engine/types';
 import type { Session } from '../host/session';
+import { isBot, seatsOf } from '../host/seats';
 import { APP_VERSION, BUILD_ID } from '../version';
 import { colorsOf, colorVars } from './colors';
 import { GameScreen } from './Game';
@@ -81,8 +82,8 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
           if (!canStartGame()) { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); return; }
           const { first: _first, seed: _seed, ...rest } = screen.spec;
           const next = { ...rest, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 };
-          // Claude lost and chooses: it plays first.
-          if (next.seats?.[chooser]?.kind === 'claude') { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
+          // A bot lost and chooses: it plays first.
+          if (isBot(seatsOf(next.seats), chooser)) { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
           setScreen({ kind: 'choose', spec: next, chooser });
         }}
       />
