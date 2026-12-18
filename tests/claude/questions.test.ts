@@ -41,14 +41,17 @@ function answersFor(q: Question): Answer[] {
 }
 
 describe('questions for Claude', () => {
-  const states = [21, 22, 23, 1, 8, 9, 11, 12].flatMap((seed) => randomGameStates(seed));
+  // Each state's game and place in it, for the failure messages.
+  const where = new WeakMap<GameState, string>();
+  const states = [21, 22, 23, 1, 8, 9, 11, 12].flatMap((seed) => randomGameStates(seed).map((s, k) => (where.set(s, `game seed ${seed}, state ${k} (turn ${s.turn}, ${s.step})`), s)));
+  const at = (s: GameState) => where.get(s) ?? '';
 
   it('a safe default is always accepted, for every kind of decision', () => {
     const kinds = new Set<string>();
     for (const s of states) {
       if (!s.decision) continue;
       kinds.add(s.decision.kind);
-      expect(accepted(s, safeDefault(s)), `${s.decision.kind}`).toBeNull();
+      expect(accepted(s, safeDefault(s)), `${at(s)}: the safe default for ${s.decision.kind}`).toBeNull();
     }
     expect(kinds.size).toBeGreaterThan(5);
   }, 120_000);
@@ -58,15 +61,15 @@ describe('questions for Claude', () => {
     for (const s of states) {
       const q = ask(s);
       if (!q) continue;
-      expect(questionText(s, q).length).toBeGreaterThan(10);
+      expect(questionText(s, q).length, `${at(s)}: the ${q.kind} question's text`).toBeGreaterThan(10);
       for (const a of answersFor(q)) {
         const c = toChoice(q, a);
-        expect('error' in c).toBe(false);
+        expect(c, `${at(s)}: answer ${JSON.stringify(a)} to ${q.kind}`).not.toHaveProperty('error');
         offered++;
         // An attacker alone can be refused by its own rules ("can't attack alone"); everything else is accepted.
         const why = accepted(s, c as Move);
         if (why && q.kind === 'attackers') { refusedAlone++; continue; }
-        expect(why, `${q.kind}: ${JSON.stringify(c)}`).toBeNull();
+        expect(why, `${at(s)}: ${q.kind}: ${JSON.stringify(c)}`).toBeNull();
       }
     }
     expect(offered).toBeGreaterThan(200);

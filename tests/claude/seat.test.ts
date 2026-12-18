@@ -80,15 +80,15 @@ describe("Claude's seat, with the stand-in", () => {
   it('sends every request as the API requires: alternating roles, each tool call answered first thing; a decision starts afresh', async () => {
     const { bodies } = await claudeGame(45, 0.2);
     expect(bodies.some((b) => b.messages.length > 1)).toBe(true); // some refusals were retried
-    for (const { messages: m } of bodies) {
-      m.forEach((msg, i) => expect(msg.role).toBe(i % 2 ? 'assistant' : 'user'));
+    for (const [r, { messages: m }] of bodies.entries()) {
+      m.forEach((msg, i) => expect(msg.role, `request ${r}, message ${i}`).toBe(i % 2 ? 'assistant' : 'user'));
       for (let i = 1; i + 1 < m.length; i += 2) {
         const calls = m[i]!.content.filter((b) => b.type === 'tool_use') as { id: string }[];
-        expect(m[i + 1]!.content.slice(0, calls.length)).toEqual(calls.map((c) => expect.objectContaining({ type: 'tool_result', tool_use_id: c.id })));
+        expect(m[i + 1]!.content.slice(0, calls.length), `request ${r}, message ${i + 1}: the results of message ${i}'s tool calls first`).toEqual(calls.map((c) => expect.objectContaining({ type: 'tool_result', tool_use_id: c.id })));
       }
     }
     // At most four breakpoints: the system text, the end of the log, the end of the newest message.
-    for (const b of bodies) expect(JSON.stringify(b).split('"cache_control"').length - 1).toBeLessThanOrEqual(4);
+    for (const [r, b] of bodies.entries()) expect(JSON.stringify(b).split('"cache_control"').length - 1, `request ${r}'s cache breakpoints`).toBeLessThanOrEqual(4);
   }, 300_000);
 
   it('retries a reply with no choose call, and answers every tool call in a reply', async () => {

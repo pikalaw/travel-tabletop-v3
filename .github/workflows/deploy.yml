@@ -32,11 +32,15 @@ jobs:
       - run: npm run e2e
         env:
           CI: 'true'
+      # On a failure: the browser tests' traces, and each failing property test's seed and replay command.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-results
-          path: test-results/
+          name: test-failures
+          path: |
+            test-results/
+            test-failures/
+          if-no-files-found: ignore
           retention-days: 7
       # The build to publish: GITHUB_SHA names it on the home screen.
       - run: npx vite build

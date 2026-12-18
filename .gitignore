@@ -8,3 +8,6 @@ docs/mockup/build/
 # The temporary API key for scripts/measure-claude.ts: never committed.
 .claude-key
 .gemini-key
+
+# Failing property tests' seeds and replay commands (tests/setup-properties.ts).
+test-failures/

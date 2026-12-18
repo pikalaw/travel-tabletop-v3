@@ -12,6 +12,7 @@ import { randomInt } from '../src/engine/state';
 import type { Choice, GameState } from '../src/engine/types';
 import { canUndo, current, newGame, redo, replay, stopsHere, submit, undo, type Game } from '../src/host/controller';
 import { characteristics } from '../src/engine/characteristics';
+import { expectReplays } from './random-player';
 import { deck, setup } from './engine-support';
 import { withShock } from './game-support';
 
@@ -182,7 +183,7 @@ describe('random legal play', () => {
   it('never breaks an invariant, and every game replays exactly', () => {
     fc.assert(fc.property(fc.integer({ min: 0, max: 2 ** 31 }), (seed) => {
       const g = playOut(newGame(setup(deck('mountain', ['ogre', 'goblin', 'knight', 'twin']), deck('forest', ['bear', 'wall', 'rhino', 'viper', 'spider'])), seed), randomPlayer, 600);
-      expect(replay(g.record)).toEqual(current(g));
+      expectReplays(g);
     }), { numRuns: 8 });
   }, 60_000);
 
@@ -191,7 +192,7 @@ describe('random legal play', () => {
     const d2 = deck('forest', ['growth', 'elf', 'drummer', 'herald', 'ground', 'bear', 'martyr', 'wither', 'scholar', 'stunner']);
     fc.assert(fc.property(fc.integer({ min: 0, max: 2 ** 31 }), (seed) => {
       const g = playOut(newGame({ ...setup(d1, d2), cards: ABILITY_CARDS }, seed), randomPlayer, 500);
-      expect(replay(g.record)).toEqual(current(g));
+      expectReplays(g);
     }), { numRuns: 8 });
   }, 120_000);
 });

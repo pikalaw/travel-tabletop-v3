@@ -40,7 +40,12 @@ shows and when the phone changes hands. Every behaviour there follows from them,
 - Discuss a design change with Lawrence before implementing it.
 - Clean, simple code. No relative names ("new", "old", "legacy") in permanent names.
 - The gate before every commit: `npm run typecheck`, `npm run lint`, `npx vitest run`,
-  `npx playwright test`. Pushing to main deploys (the "Check and deploy" workflow).
+  `npx playwright test`; commit only when every step passed. Keep each step's full output in a file
+  and read the summary from it, so a failure's details survive. A failing property test is in
+  `test-failures/properties.jsonl` with the command that replays it. Pushing to main deploys (the
+  "Check and deploy" workflow).
+- A test's failure must say enough to act on: a check in a loop names what it was checking (the game
+  seed, the decision, the case), and a random input is logged with how to replay it.
 - Versions: `package.json`'s `version` is the release, MAJOR.MINOR.PATCH (fixes bump PATCH,
   features MINOR), shown on the home screen beside the commit. A release is a version bump pushed
   to main; the workflow tags the first passing build of it (`v3.5.0`), so tags come only from it.

@@ -20,6 +20,6 @@ describe('deckSummary', () => {
 
   it('every three playable packets sum to 60 cards', () => {
     const ids = pool.packets.map((p) => p.id);
-    for (let i = 0; i + 2 < ids.length; i += 3) expect(deckSummary(pool, ids.slice(i, i + 3)).cards).toBe(60);
+    for (let i = 0; i + 2 < ids.length; i += 3) expect(deckSummary(pool, ids.slice(i, i + 3)).cards, ids.slice(i, i + 3).join(', ')).toBe(60);
   });
 });

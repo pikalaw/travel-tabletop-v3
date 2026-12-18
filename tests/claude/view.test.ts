@@ -27,7 +27,7 @@ describe("Claude's view", () => {
       const states = randomGameStates(seed);
       for (const [k, s] of states.entries()) {
         if (k % 3) continue; // a third of the states is plenty and keeps the test quick
-        for (const me of ['p1', 'p2'] as PlayerId[]) expect(seatView(redealt(s, me, k + 7), me)).toBe(seatView(s, me));
+        for (const me of ['p1', 'p2'] as PlayerId[]) expect(seatView(redealt(s, me, k + 7), me), `game seed ${seed}, state ${k} (turn ${s.turn}, ${s.step}): ${me}'s view changed when only hidden cards moved`).toBe(seatView(s, me));
       }
     }
   }, 120_000);

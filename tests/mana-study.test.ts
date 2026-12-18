@@ -51,59 +51,61 @@ function bruteScore(c: StudyCase, payment: number[]): Score {
 const better = (a: Score, b: Score) => a.largest - b.largest || a.open - b.open || b.creatures - a.creatures;
 
 const cases = (n: number, make: (seed: number) => StudyCase) => Array.from({ length: n }, (_, i) => make(1000 + i));
+/** A case as a failure names it: the seed that makes it again, and its cost and sources. */
+const named = (make: (seed: number) => StudyCase, k: number) => `${make.name} seed ${1000 + k}: ${JSON.stringify(make(1000 + k)).slice(0, 300)}`;
 
 describe('mana payment study', () => {
   for (const [kind, make] of [['pool', poolCase], ['stress', stressCase]] as const) {
     it(`${kind}: the greedy is the best payment for its order of preference, never tapping a creature it needn't`, () => {
-      for (const c of cases(400, make)) {
+      for (const [k, c] of cases(400, make).entries()) {
         const all = payments(c);
         const got = greedyPayment(c.cost, c.sources);
-        expect(!!got, 'payable').toBe(all.length > 0);
+        expect(!!got, `${named(make, k)}: payable`).toBe(all.length > 0);
         if (!got) continue;
-        expect(all.some((p) => [...p].sort().join() === [...got].sort().join()), 'a valid payment').toBe(true);
+        expect(all.some((p) => [...p].sort().join() === [...got].sort().join()), `${named(make, k)}: a valid payment`).toBe(true);
         const pos = new Map(preferenceOrder(c.sources).map((i, k) => [i, k]));
         const key = (p: number[]) => p.map((i) => pos.get(i)!).sort((a, b) => a - b);
         const mine = key(got);
         for (const p of all) {
           const theirs = key(p);
           const first = mine.findIndex((x, j) => x !== theirs[j]);
-          expect(first === -1 || mine[first]! < theirs[first]!, 'no payment earlier in preference order').toBe(true);
+          expect(first === -1 || mine[first]! < theirs[first]!, `${named(make, k)}: no payment earlier in preference order than ${JSON.stringify(got)}, but ${JSON.stringify(p)} is`).toBe(true);
         }
         const creatures = (p: number[]) => p.filter((i) => c.sources[i]!.creature).length;
-        expect(creatures(got)).toBe(Math.min(...all.map(creatures)));
+        expect(creatures(got), `${named(make, k)}: creatures tapped by ${JSON.stringify(got)}`).toBe(Math.min(...all.map(creatures)));
       }
     });
 
     it(`${kind}: the hand-aware payment scores best of all payments, by brute force`, () => {
-      for (const c of cases(150, make)) {
+      for (const [k, c] of cases(150, make).entries()) {
         const all = payments(c);
         const got = handAwarePayment(c.cost, c.sources, c.hand);
-        expect(!!got).toBe(all.length > 0);
+        expect(!!got, `${named(make, k)}: payable`).toBe(all.length > 0);
         if (!got) continue;
-        expect(got.score).toEqual(bruteScore(c, got.payment));
+        expect(got.score, `${named(make, k)}: the score of ${JSON.stringify(got.payment)}`).toEqual(bruteScore(c, got.payment));
         const best = all.map((p) => bruteScore(c, p)).reduce((a, b) => (better(b, a) > 0 ? b : a));
-        expect(better(got.score, best)).toBe(0);
+        expect(better(got.score, best), `${named(make, k)}: ${JSON.stringify(got.score)} against the best ${JSON.stringify(best)}`).toBe(0);
       }
     });
   }
 
   it('the game\'s solver is the studied greedy: the same sources on every case', () => {
     for (const make of [poolCase, stressCase]) {
-      for (const c of cases(2000, make)) {
+      for (const [k, c] of cases(2000, make).entries()) {
         const studied = greedyPayment(c.cost, c.sources);
         const game = solvePayment(c.cost, c.sources);
-        expect(game?.sources.map((id) => c.sources.findIndex((s) => s.id === id)).sort((a, b) => a - b) ?? null).toEqual(studied ? [...studied].sort((a, b) => a - b) : null);
+        expect(game?.sources.map((id) => c.sources.findIndex((s) => s.id === id)).sort((a, b) => a - b) ?? null, `${named(make, k)}: the game's solver against the studied greedy`).toEqual(studied ? [...studied].sort((a, b) => a - b) : null);
       }
     }
   });
 
   it('the comparison runs on every case, and the hand-aware payment never scores worse', () => {
     for (const make of [poolCase, stressCase]) {
-      for (const c of cases(300, make)) {
+      for (const [k, c] of cases(300, make).entries()) {
         const r = compare(c);
         if (!r) continue;
-        expect(better(r.scores.handAware, r.scores.greedy)).toBeGreaterThanOrEqual(0);
-        expect(better(r.scores.handAware, r.scores.current)).toBeGreaterThanOrEqual(0);
+        expect(better(r.scores.handAware, r.scores.greedy), `${named(make, k)}: ${JSON.stringify(r.scores)}`).toBeGreaterThanOrEqual(0);
+        expect(better(r.scores.handAware, r.scores.current), `${named(make, k)}: ${JSON.stringify(r.scores)}`).toBeGreaterThanOrEqual(0);
       }
     }
   });

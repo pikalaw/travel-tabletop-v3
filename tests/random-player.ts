@@ -5,7 +5,8 @@
  */
 import { attackers as attacking, proposedSplit } from '../src/engine/combat';
 import { characteristics } from '../src/engine/characteristics';
-import { activatedOf, answer, attackCandidates, blockCandidates, castCost, costChoices, legalActions, targetOptions, triggerTargetOptions } from '../src/engine/engine';
+import { isDeepStrictEqual } from 'node:util';
+import { activatedOf, answer, attackCandidates, blockCandidates, castCost, costChoices, legalActions, start, targetOptions, triggerTargetOptions } from '../src/engine/engine';
 import { checkInvariants } from '../src/engine/invariants';
 import { randomInt } from '../src/engine/state';
 import type { Choice, GameState } from '../src/engine/types';
@@ -113,4 +114,42 @@ export function playOut(g: Game, limit: number): Game {
     if (errs.length) throw new Error(`after choice ${i} (${JSON.stringify(c)}): ${errs.join('; ')}\n${current(g).events.slice(-8).map((e) => e.text).join('\n')}`);
   }
   return g;
+}
+
+/**
+ * Replays a game's record from its seed and checks every state against the game's own, failing at the
+ * first choice where they part, with what parts: the choice's number, turn, step, the question and the
+ * choice, and which parts of the state differ (a whole-state diff alone doesn't say where it went wrong).
+ */
+export function expectReplays(g: Game): void {
+  let s = start(g.record.setup, g.record.seed);
+  const at = (i: number, why: string) => {
+    const before = g.states[i]!, c = g.record.choices[i]!;
+    return new Error(`replay parts from the game at choice ${i} of ${g.record.choices.length} (turn ${before.turn}, ${before.step}; ${before.decision?.player} asked ${before.decision?.kind}, answered ${JSON.stringify(c.choice)}): ${why}`);
+  };
+  if (!isDeepStrictEqual(s, g.states[0])) throw new Error(`replay parts from the game at its start: ${differences(s, g.states[0]!)}`);
+  for (const [i, c] of g.record.choices.entries()) {
+    const next = answer(s, c.choice);
+    if ('refused' in next) throw at(i, `the choice was refused on replay: ${next.refused}`);
+    if (!isDeepStrictEqual(next, g.states[i + 1])) throw at(i, differences(next, g.states[i + 1]!));
+    s = next;
+  }
+}
+
+/** Where two states differ: the top-level fields, and for objects and players, which ones and which of their fields. */
+function differences(a: GameState, b: GameState): string {
+  const out: string[] = [];
+  const rec = a as unknown as Record<string, unknown>, other = b as unknown as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(rec), ...Object.keys(other)])) {
+    if (isDeepStrictEqual(rec[k], other[k])) continue;
+    if ((k === 'objects' || k === 'players') && rec[k] && other[k]) {
+      const x = rec[k] as Record<string, Record<string, unknown>>, y = other[k] as Record<string, Record<string, unknown>>;
+      for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        if (isDeepStrictEqual(x[id], y[id])) continue;
+        const fields = x[id] && y[id] ? [...new Set([...Object.keys(x[id]), ...Object.keys(y[id])])].filter((f) => !isDeepStrictEqual(x[id]![f], y[id]![f])) : [x[id] ? 'missing in the game' : 'missing on replay'];
+        out.push(`${k}.${id} (${fields.map((f) => `${f}: replay ${JSON.stringify(x[id]?.[f])?.slice(0, 120)} vs game ${JSON.stringify(y[id]?.[f])?.slice(0, 120)}`).join('; ')})`);
+      }
+    } else out.push(`${k}: replay ${JSON.stringify(rec[k])?.slice(0, 200)} vs game ${JSON.stringify(other[k])?.slice(0, 200)}`);
+  }
+  return out.slice(0, 12).join(' | ') || 'they differ, but no field shows it';
 }

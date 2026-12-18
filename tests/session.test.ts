@@ -168,10 +168,11 @@ describe('the device session', () => {
       let held: string[] | null = null, checked = -1, lastTurn = 0;
       for (let i = 0; i < 600 && current(x.game).decision; i++) {
         const s = current(x.game);
-        expect([alone(x), x.holder, facing(x), visibleHand(x), handingOff(x), facing(x, s)]).toEqual(['p1', 'p1', 'p1', 'p1', false, 'p1']);
+        const at = `game seed ${seed}, decision ${i} (turn ${s.turn}, ${s.step}, ${acting(x)} asked ${s.decision?.kind})`;
+        expect([alone(x), x.holder, facing(x), visibleHand(x), handingOff(x), facing(x, s)], `${at}: [alone, holder, facing, visible hand, handing off, facing the state]`).toEqual(['p1', 'p1', 'p1', 'p1', false, 'p1']);
         // A question for Claude's seat isn't the person's: it doesn't show, and nobody is asked to Look.
-        expect(askedHere(x)).toBe(acting(x) === 'p1');
-        expect(handOffTo(x)).toBeNull();
+        expect(askedHere(x), `${at}: asked here`).toBe(acting(x) === 'p1');
+        expect(handOffTo(x), `${at}: hand-off`).toBeNull();
         if (s.turn !== lastTurn && (s.active !== 'p1' || lastTurn === 0)) held = [...current(x.game).zones['p1.hand']];
         // The first screen of each of the person's turns marks what reached their hand since their last turn: the draw, at least.
         if (s.active === 'p1' && s.turn !== checked && s.turn > 0 && held) {
@@ -207,12 +208,13 @@ describe('the device session', () => {
       let looks = 0, kept = 0;
       for (let i = 0; i < 800 && current(x.game).decision; i++) {
         const p = acting(x)!;
+        const at = `game seed ${seed}, decision ${i} (turn ${current(x.game).turn}, ${current(x.game).step}, ${p} asked ${current(x.game).decision?.kind}, holder ${x.holder})`;
         // The panels follow from holder and asked (technical design, "Hidden information and hand-offs").
-        if (x.holder !== 'both') expect(x.holder, 'a hand shows only to the player asked').toBe(p);
-        expect(visibleHand(x)).toBe(x.holder === 'both' ? null : x.holder);
-        expect(askedHere(x)).toBe(x.holder === p);
-        expect(handOffTo(x)).toBe(x.holder === p ? null : p);
-        expect(facing(x)).toBe(p);
+        if (x.holder !== 'both') expect(x.holder, `${at}: a hand shows only to the player asked`).toBe(p);
+        expect(visibleHand(x), `${at}: visible hand`).toBe(x.holder === 'both' ? null : x.holder);
+        expect(askedHere(x), `${at}: asked here`).toBe(x.holder === p);
+        expect(handOffTo(x), `${at}: hand-off`).toBe(x.holder === p ? null : p);
+        expect(facing(x), `${at}: facing`).toBe(p);
         const s = current(x.game);
         if (handingOff(x)) {
           // Half the time the player asked looks; otherwise they pass from the bar, without looking.

@@ -56,46 +56,49 @@ function reshuffled(s: GameState, seed: number): GameState {
   return { ...s, zones };
 }
 
+/** Where a check failed, to find it again: the game's seed, the decision's number, its turn, step and question. */
+const where = (seed: number, k: number, s: GameState) => `game seed ${seed}, decision ${k}: turn ${s.turn}, ${s.step}, ${s.decision ? `${s.decision.player} asked ${s.decision.kind}` : 'no question'}, stack ${s.zones.stack.length}`;
+
 describe('the shared-device principles, over random games', () => {
-  const runs = [1, 2, 3, 4, 5].map((seed) => games(seed));
+  const runs = [1, 2, 3, 4, 5].map((seed) => ({ seed, games: games(seed) }));
 
   it('3: whether a player stops depends only on public facts', () => {
-    for (const run of runs) {
+    for (const { seed, games: run } of runs) {
       for (const [k, g] of run.entries()) {
         const s = current(g), t = reshuffled(s, k + 1);
-        for (const p of ['p1', 'p2'] as PlayerId[]) expect(stopsHere(t, p)).toBe(stopsHere(s, p));
+        for (const p of ['p1', 'p2'] as PlayerId[]) expect(stopsHere(t, p), `${where(seed, k, s)}: whether ${p} stops changed when only hidden cards moved`).toBe(stopsHere(s, p));
       }
     }
   });
 
   it('5: a declaration is asked only with a legal choice, and an empty one is announced by the Pass before it', () => {
     let announced = 0;
-    for (const run of runs) {
-      for (const g of run) {
+    for (const { seed, games: run } of runs) {
+      for (const [k, g] of run.entries()) {
         const s = current(g);
         const d = s.decision;
-        if (d?.kind === 'attackers') expect(attackCandidates(s).length).toBeGreaterThan(0);
-        if (d?.kind === 'blockers') expect(blockCandidates(s).length).toBeGreaterThan(0);
+        if (d?.kind === 'attackers') expect(attackCandidates(s).length, `${where(seed, k, s)}: asked to attack with nothing that can`).toBeGreaterThan(0);
+        if (d?.kind === 'blockers') expect(blockCandidates(s).length, `${where(seed, k, s)}: asked to block with nothing that can`).toBeGreaterThan(0);
         if (d?.kind !== 'priority' || s.zones.stack.length) continue;
-        // The defender's window after attackers, and the active player's main 1: Pass says what comes.
-        if (s.step === 'attackers' && !blockCandidates(s).length) { expect(passMeaning(s)).toBe('nothing can block'); announced++; }
-        if (s.step === 'main1' && d.player === s.active && !attackCandidates(s).length) { expect(passMeaning(s)).toMatch(/nothing can attack/); announced++; }
+        // The windows where Pass says what comes: after attackers, and the active player's main 1.
+        if (s.step === 'attackers' && !blockCandidates(s).length) { expect(passMeaning(s), `${where(seed, k, s)}: Pass should announce no blocks`).toBe('nothing can block'); announced++; }
+        if (s.step === 'main1' && d.player === s.active && !attackCandidates(s).length) { expect(passMeaning(s), `${where(seed, k, s)}: Pass should announce no attacks`).toMatch(/nothing can attack/); announced++; }
       }
     }
-    expect(announced).toBeGreaterThan(0);
+    expect(announced, 'no game reached a window where Pass announces no attacks or blocks: the check tested nothing').toBeGreaterThan(0);
   });
 
   it('4: an empty window is passed only toward the same player\'s next question', () => {
     let passed = 0;
-    for (const run of runs) {
-      for (const g of run) {
+    for (const { seed, games: run } of runs) {
+      for (const [k, g] of run.entries()) {
         const d = current(g).decision;
         const after = passEmptyWindow(g);
         if (after === g) continue;
         passed++;
-        expect(current(after).decision?.player).toBe(d?.player);
+        expect(current(after).decision?.player, `${where(seed, k, current(g))}: an empty window was passed toward ${current(after).decision?.player}'s question`).toBe(d?.player);
       }
     }
-    expect(passed).toBeGreaterThan(0);
+    expect(passed, 'no game passed an empty window: the check tested nothing').toBeGreaterThan(0);
   });
 });

@@ -41,5 +41,5 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify((process.env.GITHUB_SHA || 'dev').slice(0, 7)),
   },
   build: { target: 'es2022', sourcemap: true },
-  test: { include: ['tests/**/*.test.ts'] },
+  test: { include: ['tests/**/*.test.ts'], setupFiles: ['tests/setup-properties.ts'] },
 });

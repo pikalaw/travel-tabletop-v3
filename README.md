@@ -185,7 +185,19 @@ The packet guide is generated from the pool and `src/cards/guide.ts`:
 npm run typecheck && npm run lint && npm test && npm run e2e
 ```
 
-No test calls the Anthropic API: a stand-in plays Claude's seat in unit and browser tests. Every
+No test calls a provider's API: stand-ins play Claude's and Gemini's seats in unit and browser
+tests.
+
+A failure says where it happened, so it can be acted on:
+- **Property tests** (random games, random payments) log each failure to
+  `test-failures/properties.jsonl`, with its seed, its smallest failing input, and the command that
+  replays it exactly (`FC_SEED=… FC_PATH=… npx vitest run …`).
+- **Checks inside loops** name the game seed, decision, turn and step they failed at.
+- **A game that stops replaying the same** names the first choice where the replay parts from the
+  game, and which parts of the state differ.
+- **A failing browser test** keeps a trace: screenshots, the page at each step, and the console.
+
+On GitHub, a failing run uploads both as the `test-failures` artifact. Every
 push runs the same checks on GitHub Actions, and a push to `main` that passes them is published to
 GitHub Pages. A push that bumps `package.json`'s version is a release, and its first passing build
 is tagged (`v3.12.0`).
