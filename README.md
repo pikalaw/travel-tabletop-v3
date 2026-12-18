@@ -7,8 +7,8 @@
 </p>
 
 A rules-enforcing Magic: The Gathering game for phones and tablets that runs as an offline web app.
-You can play it two ways: two people sharing one device, or one person against Claude playing a
-character. The app runs every turn, step and priority pass. It pays mana, resolves combat and
+You can play it two ways: two people sharing one device, or one person against a bot, Claude or
+Gemini, playing a character. The app runs every turn, step and priority pass. It pays mana, resolves combat and
 tallies every number, and it only allows legal moves. It plays the Avatar card pool: each deck is
 three of the 76 twenty-card Beginner Box and Jumpstart packets, and all 76 are playable.
 
@@ -31,22 +31,22 @@ the ones Claude wrote in that game.
   Hands are hidden at every hand-off, and the board turns to face whoever acts. Seven principles in
   the [PRD](docs/prd.md) decide who is asked, what shows and when the phone passes. A property test
   plays random games to check them.
-- **Play against Claude.** Pick one of 12 personas, or write your own:
+- **Play against Claude or Gemini.** Pick one of 12 personas, or write your own:
   - The Teacher, The Trash-Talker and The Quiet Expert;
   - nine Avatar characters: Aang, Katara, Sokka, Toph, Zuko, Azula, Iroh, Bumi and Wan Shi Tong.
 
-  Claude takes the persona's name, picks its own packets to suit the persona, plays and talks in
+  The bot takes the persona's name, picks its own packets to suit the persona, plays and talks in
   character, and answers when you chat. It plays through the same engine and questions as a person,
   so it can only make legal moves. You see each of its moves played out, one step at a time.
-- **Undo** back to any earlier decision. Against Claude, it also takes back what Claude did after it.
+- **Undo** back to any earlier decision. Against a bot, it also takes back what the bot did after it.
 - **Watch a finished game again**, stop by stop or turn by turn (« ‹ › »). Every hand is open.
 - **A packet guide** ([docs/packets.md](docs/packets.md), and in the app from setup):
   - a table of each packet's flyers, reach, removal and tempo;
   - a description of how each packet plays.
 
-  It is written for both people and Claude, and Claude reads the same descriptions when it picks.
-- **Game records.** A game downloads as one file, with Claude's reasoning at each of its decisions,
-  for analysing afterwards.
+  It is written for both people and the bots, and a bot reads the same descriptions when it picks.
+- **Game records.** A game downloads as one file, with the bot's reasoning at each of its decisions,
+  and which model, prompt version and thinking level it played on, for analysing afterwards.
 
 <p align="center">
   <img src="docs/images/readme-landscape.jpg" width="740" alt="The same game on a tablet held sideways: the log and the chat box beside the board, the prompt and footer under them">
@@ -54,17 +54,25 @@ the ones Claude wrote in that game.
   <img src="docs/images/readme-setup.jpg" width="240" alt="Setup against Claude: the persona picker with Katara chosen, and Claude picking its own packets">
 </p>
 
-### Playing against Claude
+### Playing against Claude or Gemini
 
-Claude needs an Anthropic API key, which you add in Settings. The key stays on your device, and the
-app sends it only to Anthropic's API. Claude plays on Claude Sonnet 5.5, and every game measured so
-far has cost under a dollar ([measurements](docs/claude-measurements.md)).
+Each bot needs its own API key, added in Settings: an Anthropic key for Claude, a Google AI Studio
+key for Gemini. Setup offers a bot for each key you've added. A key stays on your device, and the
+app sends it only to its own provider's API.
+
+- **Claude** plays on Claude Sonnet 5.5. Every game measured so far has cost under a dollar
+  ([measurements](docs/claude-measurements.md)).
+- **Gemini** plays on Gemini 3.8 Flash, from its own prompts (begun as a copy of Claude's). It is
+  cheaper per move but slower, and its wait varies more from move to move
+  ([measurements](docs/gemini-positions.md)).
+
+Settings also sets how hard each bot thinks: low, medium or high, medium for Claude and low for
+Gemini by default. On the test positions, Claude took a median of 1.8 seconds a move at medium and
+Gemini 4.4 seconds at low, and both were right on 47 or more of 48 answers. A game keeps the level
+it started with.
+
 Each game stops at a dollar limit, $3 unless you change it, and asks you before spending past it.
-Claude needs a connection; everything else works offline.
-
-Gemini can play the personas too, on Gemini 3.8 Flash, with a key from Google AI Studio added in
-Settings beside Claude's. Setup then offers Gemini beside Claude as Player 2. Gemini plays from its
-own first prompts, not yet tuned or measured against the test positions.
+A bot needs a connection; everything else works offline.
 
 ## How Claude's play was tuned
 

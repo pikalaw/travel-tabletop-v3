@@ -98,7 +98,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
   return (
     <main class="home">
       <h1>Travel Tabletop</h1>
-      <p>A rules-enforcing Magic: The Gathering game for two players on one device, or one against Claude, with the Avatar card pool.</p>
+      <p>A rules-enforcing Magic: The Gathering game for two players on one device, or one against Claude or Gemini, with the Avatar card pool.</p>
       {missing && <p class="note" data-testid="missing-game">That game isn't saved on this device.</p>}
       <div class="home-actions">
         <button class="btn primary" disabled={!canStart} onClick={() => setScreen({ kind: 'setup' })} data-testid="new-game">New game</button>
