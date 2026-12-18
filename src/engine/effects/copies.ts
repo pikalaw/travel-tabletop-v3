@@ -1,3 +1,4 @@
+import { abilityName } from './choices';
 import type { Amount, ObjectRef } from '../abilities';
 import { createObject } from '../state';
 import type { GameObject } from '../types';
@@ -13,7 +14,7 @@ export const copyTrigger: Handler<CopyTrigger> = (_e, r) => {
   const creature = r.ctx.eventObject ? r.s.objects[r.ctx.eventObject] : undefined;
   const ability = r.ctx.eventAbility;
   if (!creature || !ability) return;
-  r.log(`${r.playerName(r.ctx.controller)} copies ${r.cardName(creature.id)}'s ability`);
+  r.log(`${r.playerName(r.ctx.controller)} copies ${abilityName(r.cardName(creature.id), ability.text)}`);
   r.s.pendingTriggers.push({ controller: r.ctx.controller, source: creature.id, sourceName: r.cardName(creature.id), card: creature.card, ability, key: 'copy', eventObject: creature.id });
 };
 

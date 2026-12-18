@@ -123,7 +123,10 @@ describe('Jumpstart, batch 12', () => {
     const { s, ids } = board({ p1: ['Firebender Ascension', 'Fire Nation Cadets'], graveyard1: ['Firebending Lesson'] });
     s.objects[ids.p1[0]!]!.counters.quest = 3;
     let t = passUntil(ordered(passUntil(attack(s, ids.p1[1]!), decisionIs('triggerOrder'))), decisionIs('may'));
+    // The prompt says which ability it would copy, without its reminder text, and so does the log.
+    expect(t.decision).toMatchObject({ kind: 'may', text: "copy Fire Nation Cadets's ability: Firebending 2" });
     t = passUntil(act(t, { kind: 'yes' }), (x) => x.zones.stack.length === 0 && x.pendingTriggers.length === 0);
+    expect(t.events.some((e) => 'text' in e && e.text === "Lawrence copies Fire Nation Cadets's ability: Firebending 2")).toBe(true);
     expect(t.objects[ids.p1[0]!]!.counters.quest).toBe(4);
     expect(t.players.p1.combatPool.R).toBe(4); // firebending 2, twice
   });

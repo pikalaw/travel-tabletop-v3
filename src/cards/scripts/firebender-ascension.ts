@@ -11,7 +11,7 @@ export default card({
       when: { attackTriggers: { types: ['Creature'], controller: 'you' } },
       effects: [
         { addCounters: 'quest', n: 1, on: 'self' },
-        { if: { atLeast: { counters: 'quest', on: 'self' }, n: 4 }, then: [{ may: [{ copyTrigger: true }], text: 'copy that ability' }] },
+        { if: { atLeast: { counters: 'quest', on: 'self' }, n: 4 }, then: [{ may: [{ copyTrigger: true }], text: 'copy that ability', namesThatAbility: true }] },
       ],
       text: 'Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment. Then if it has four or more quest counters on it, you may copy that ability. You may choose new targets for the copy.',
     },
