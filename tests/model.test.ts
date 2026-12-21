@@ -18,6 +18,13 @@ describe('the view model', () => {
     expect(landsStrip(s, 'p1').chips).toEqual([expect.objectContaining({ name: 'Forest', pips: expect.any(Array) })]);
   });
 
+  it('shows unspent mana apart: combat mana (until end of combat) marked as such, the rest not', () => {
+    const { s } = board({ p1: lands(2, 'Mountain') });
+    const t: GameState = { ...s, players: { ...s.players, p1: { ...s.players.p1, pool: { ...s.players.p1.pool, W: 1 }, combatPool: { ...s.players.p1.combatPool, R: 2 } } } };
+    expect(landsStrip(t, 'p1').floating).toEqual([{ color: 'W', combat: false }, { color: 'R', combat: true }, { color: 'R', combat: true }]);
+    expect(landsStrip(t, 'p1').open).toEqual(['R', 'R']);
+  });
+
   it('names a stack item\'s targets and rings them in the caster\'s colour', () => {
     // A spell on the stack names its target, and the target carries ring 1 in the caster's colour.
     const { s, ids } = board({ p1: lands(2), p2: ['Capital Guard'], hand1: ['Lightning Strike'] });

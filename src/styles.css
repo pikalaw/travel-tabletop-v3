@@ -80,7 +80,10 @@ button { font: inherit; color: inherit; }
 .pips { display: inline-flex; gap: 2px; }
 .pip { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
 .pip.off { opacity: .3; }
-.pip.float { box-shadow: 0 0 0 1.5px var(--gold); }
+/* Mana not yet spent, in a gold ring ("unspent", not "float": .float is the drifting "+2" of playback). */
+.pip.unspent { box-shadow: 0 0 0 1.5px var(--gold); }
+/* Combat mana (firebending) lasts until end of combat: a dashed ring instead of a solid one. */
+.pip.unspent.combat { box-shadow: none; outline: 1.5px dashed var(--gold); outline-offset: 0; }
 .W { background: #f4ecd2; } .U { background: #8fc3ea; } .B { background: #b9aab0; } .R { background: #f0937a; } .G { background: #8fcf98; } .C { background: #c9c3bd; }
 .pipbtn { color: #111; min-width: 44px; }
 

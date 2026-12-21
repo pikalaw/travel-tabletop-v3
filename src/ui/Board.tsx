@@ -116,7 +116,7 @@ function LandsStrip({ s, p, marks, h, dragging }: { s: GameState; p: PlayerId; m
       </div>
       <span class="avail" {...(dragging ? { 'data-target': 'choose-lands', 'data-testid': 'choose-lands' } : {})}>
         {dragging ? 'Choose lands' : open.length ? 'open' : ''}{open.map((c, i) => <span key={i} class={`pip ${COLOR_CLASS(c)}`} />)}
-        {floating.map((c, i) => <span key={`f${i}`} class={`pip float ${COLOR_CLASS(c)}`} />)}
+        {floating.map((f, i) => <span key={`f${i}`} class={`pip unspent ${f.combat ? 'combat' : ''} ${COLOR_CLASS(f.color)}`} title={f.combat ? 'until end of combat' : 'until the end of this step'} data-testid={f.combat ? 'combat-mana' : 'floating-mana'} />)}
       </span>
     </div>
   );

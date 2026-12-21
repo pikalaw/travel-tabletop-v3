@@ -107,8 +107,11 @@ export function tapMark(s: GameState, id: ObjectId): TapMark {
 /** One chip per land name: "Mountain ×3", a pip per land, dimmed when tapped. */
 export interface LandChip { name: string; ids: ObjectId[]; pips: { color: Color | 'C'; tapped: boolean }[] }
 
-/** The lands strip: lands that aren't creatures, grouped by name, and the mana still open. */
-export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open: (Color | 'C')[]; floating: (Color | 'C')[] } {
+/** Mana not yet spent: `combat` when it lasts until end of combat (firebending), else it empties after the step. */
+export interface Floating { color: Color | 'C'; combat: boolean }
+
+/** The lands strip: lands that aren't creatures, grouped by name, the mana still open, and mana not yet spent. */
+export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open: (Color | 'C')[]; floating: Floating[] } {
   const chips = new Map<string, LandChip>();
   const open: (Color | 'C')[] = [];
   for (const id of s.zones.battlefield) {
@@ -122,8 +125,8 @@ export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open
     chips.set(name, chip);
     if (!o.tapped && tapForMana(s, id)?.makes.length) open.push(color);
   }
-  const floating: (Color | 'C')[] = [];
-  for (const pool of [s.players[p].pool, s.players[p].combatPool]) for (const c of [...COLORS, 'C'] as const) for (let i = 0; i < pool[c]; i++) floating.push(c);
+  const floating: Floating[] = [];
+  for (const [pool, combat] of [[s.players[p].pool, false], [s.players[p].combatPool, true]] as const) for (const c of [...COLORS, 'C'] as const) for (let i = 0; i < pool[c]; i++) floating.push({ color: c, combat });
   return { chips: [...chips.values()], open, floating };
 }
 
