@@ -36,7 +36,7 @@ v3 lives in its own GitHub repository, so v2 stays as it is. It keeps v2's stack
 
 - Cards outside the Avatar pool, and rules only other sets need (for example sagas, planeswalkers or day/night, unless an Avatar card uses them).
 - Two devices, an online opponent or spectators.
-- A scripted computer opponent. From v3.5 the one computer opponent is Claude, through the Anthropic API (see Playing Claude).
+- A scripted computer opponent. From v3.5 the computer opponents are bots played by a model, Claude through the Anthropic API and Gemini through Google's (see Playing Claude).
 - Moving cards freely as in v2. There is no manual mode; undo is the escape hatch.
 - Commander, in any form, and games of three or more players.
 - Deck building beyond importing a list and checking it is legal.

@@ -51,7 +51,7 @@ export async function call(body: { model: string }, o: ClientOptions): Promise<R
         body: JSON.stringify(body),
       });
     } catch (e) {
-      last = new BrainError('network', `Claude can't be reached: ${(e as Error).message}`);
+      last = new BrainError('network', `can't be reached: ${(e as Error).message}`);
       continue;
     }
     if (res.ok) {

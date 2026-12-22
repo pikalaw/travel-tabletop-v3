@@ -1,5 +1,8 @@
 /** Claude's seat in the app (v3.5 M4 task 3): one call at a time, and the timing mask on every window. */
 import { claudeBrain } from '../../src/host/ai/claude/brain';
+import { call as claudeCall } from '../../src/host/ai/claude/client';
+import { geminiBrain } from '../../src/host/ai/gemini/brain';
+import { call as geminiCall } from '../../src/host/ai/gemini/client';
 import { describe, expect, it } from 'vitest';
 import { type Body } from './brains';
 import { current, newGame } from '../../src/host/controller';
@@ -49,6 +52,19 @@ describe("Claude's driver", () => {
     release();
     await Promise.all([a, b]);
     expect(order).toEqual(['start', 'end', 'start', 'end']);
+  });
+
+  it("names the seat's own provider when its call fails: Gemini's, not Claude's", async () => {
+    // Gemini's real client, its connection failing as a browser's fetch does, with no waiting between tries.
+    const offline = (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch;
+    for (const [brain, who] of [
+      [geminiBrain({ call: (model, body) => geminiCall(model, body, { key: 'k', fetch: offline, sleep: async () => undefined }) }), 'Gemini'],
+      [claudeBrain({ call: (body) => claudeCall(body, { key: 'k', fetch: offline, sleep: async () => undefined }) }), 'Claude'],
+    ] as const) {
+      const d = driver({ brain, personaOf: () => persona('teacher'), now: () => 0, sleep: async () => undefined });
+      await expect(d.answer(vsClaude(), 'p1'), who).rejects.toMatchObject({ kind: 'network' });
+      expect(d.seats.p1!.systemLines!.map((l) => l.text), who).toEqual([`${who}'s call failed: can't be reached: Failed to fetch`]);
+    }
   });
 
   it('goes on with saved seats, adds up their cost, and tells Claude when an undo overtook its answer', async () => {

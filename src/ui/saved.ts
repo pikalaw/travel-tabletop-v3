@@ -9,6 +9,7 @@ import type { GameEvent, GameResult, PlayerId } from '../engine/types';
 import { newGame, restore, type Game, type LoggedChoice } from '../host/controller';
 import { alone, startSession, type Session } from '../host/session';
 import { isBot, seatsOf, type SavedSeat } from '../host/seats';
+import { playedBy } from '../host/ai/brain';
 import type { Seat } from '../host/ai/seat';
 import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
 import { spent } from '../host/ai/driver';
@@ -249,7 +250,7 @@ export function refusals(): object[] {
   return listGames().flatMap((g) => {
     const side = loadClaude(g.id);
     return Object.values(side?.seats ?? {}).flatMap((seat) => seat.records.filter((r) => r.refusals?.length).map((r) => ({
-      game: g.title, gameId: g.id, turn: r.turn, step: r.step, kind: r.kind, how: r.how, question: r.question, answer: r.answer, refusals: r.refusals, choice: r.choice,
+      game: g.title, gameId: g.id, ...(seat.brain ? playedBy(seat.brain) : { provider: 'claude' }), turn: r.turn, step: r.step, kind: r.kind, how: r.how, question: r.question, answer: r.answer, refusals: r.refusals, choice: r.choice,
     })));
   });
 }

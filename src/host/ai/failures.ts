@@ -3,13 +3,14 @@
  * scratchpad, "Failures outside the game"): never a silent default. Each says what to do; the screen
  * offers a retry.
  */
-import { BrainError, type ProviderId } from './brain';
+import { BrainError, PROVIDER_NAMES, type ProviderId } from './brain';
 import { call } from './claude/client';
 import { checkKey as checkGeminiKey } from './gemini/client';
 import { GEMINI_MODEL } from './gemini/brain';
 
-/** Each provider's name on screen, and where its account's funds are added. */
-export const PROVIDER_NAMES: Record<ProviderId, string> = { claude: 'Claude', gemini: 'Gemini' };
+export { PROVIDER_NAMES };
+
+/** Where each provider's account's funds are added. */
 const CONSOLES: Record<ProviderId, string> = { claude: 'the Claude Console', gemini: 'Google AI Studio' };
 
 export function failureText(e: unknown, provider: ProviderId = 'claude'): string {

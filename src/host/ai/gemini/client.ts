@@ -39,7 +39,7 @@ export async function call(model: string, body: ReturnType<typeof request>, o: C
     try {
       res = await doFetch(`${API}/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': o.key }, body: JSON.stringify(body) });
     } catch (e) {
-      last = new BrainError('network', `Gemini can't be reached: ${(e as Error).message}`);
+      last = new BrainError('network', `can't be reached: ${(e as Error).message}`);
       continue;
     }
     if (res.ok) {
@@ -73,6 +73,6 @@ export async function checkKey(key: string, model: string, o: Pick<ClientOptions
     const message = errorMessage(await res.text().catch(() => '')) ?? `HTTP ${res.status}`;
     return new BrainError(res.status === 400 || res.status === 401 || res.status === 403 ? 'auth' : 'server', message, res.status);
   } catch (e) {
-    return new BrainError('network', `Gemini can't be reached: ${(e as Error).message}`);
+    return new BrainError('network', `can't be reached: ${(e as Error).message}`);
   }
 }

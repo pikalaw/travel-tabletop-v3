@@ -3,7 +3,7 @@
  * Gemini. Entered once, kept on this device, shown masked, with Replace and Remove, and the note to
  * use a dedicated, capped key (D2). The
  * per-game dollar limit (D25): past it, Claude's turn pauses and asks. Personas of your own (D29),
- * the price table's date, and the export of Claude's refused answers.
+ * the price table's date, and the export of the bots' refused answers.
  */
 import { useState } from 'preact/hooks';
 import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from '../host/ai/brain';
@@ -135,9 +135,9 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input. Gemini's, from the prices of {GEMINI_PRICES_AS_OF}: ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).input} in, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).output} out, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).cached} cached.</p>
       </section>
       <section>
-        <h3>Claude's refused answers</h3>
-        <p class="dim">Each time the app refused an answer of Claude's, in the games saved here: to share for improving how Claude is asked.</p>
-        <button class="btn" onClick={() => void shareFile('claude-refused-answers.json', JSON.stringify(refusals(), null, 1))} data-testid="export-refusals">Export ({refusals().length})</button>
+        <h3>Bots' refused answers</h3>
+        <p class="dim">Each time the app refused an answer of a bot's, in the games saved here, with which bot, model and prompt gave it: to share for improving how the bots are asked.</p>
+        <button class="btn" onClick={() => void shareFile('refused-answers.json', JSON.stringify(refusals(), null, 1))} data-testid="export-refusals">Export ({refusals().length})</button>
       </section>
     </main>
   );

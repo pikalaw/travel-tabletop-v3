@@ -8,7 +8,7 @@
 import type { GameState, PlayerId } from '../../engine/types';
 import { current, type Move } from '../controller';
 import type { Session } from '../session';
-import type { Brain } from './brain';
+import { PROVIDER_NAMES, type Brain } from './brain';
 import type { DeckNames } from './decks';
 import { packetName, type PickNote } from './packets';
 import type { Persona } from './personas';
@@ -53,6 +53,8 @@ export function driver(o: {
   const now = o.now ?? (() => performance.now());
   const random = o.random ?? Math.random;
   const seats: Driver['seats'] = o.seats ?? {};
+  // The service, not the persona, in the log's notes about calls.
+  const who = PROVIDER_NAMES[o.brain.provider];
   let queue: Promise<unknown> = Promise.resolve();
   const namesOf = (p: PlayerId): DeckNames | undefined => (o.decks
     ? { mine: o.decks.packets[p].map(packetName), theirs: o.decks.packets[p === 'p1' ? 'p2' : 'p1'].map(packetName), pick: o.decks.pick }
@@ -75,7 +77,7 @@ export function driver(o: {
       const last = seat.records.at(-1);
       // Claude keeps no conversation: the log at its next call shows the position as it now stands.
       if (last) last.undone = true;
-      note(seat, s, `Claude's answer discarded: ${by} took back a move while it decided`);
+      note(seat, s, `${who}'s answer discarded: ${by} took back a move while it decided`);
     },
     answer(x, p) {
       return enqueue(async () => {
@@ -85,7 +87,7 @@ export function driver(o: {
         const wait = MASK_MS[Math.floor(random() * MASK_MS.length)]!;
         const made = seat.records.length;
         markBefore(seat);
-        const move = await decide(seat, s, o.brain).catch((e: unknown) => { note(seat, s, `Claude's call failed: ${e instanceof Error ? e.message : String(e)}`); throw e; });
+        const move = await decide(seat, s, o.brain).catch((e: unknown) => { note(seat, s, `${who}'s call failed: ${e instanceof Error ? e.message : String(e)}`); throw e; });
         // A line Claude says with its move joins the chat (M6).
         const rec = seat.records.length > made ? seat.records.at(-1) : undefined;
         if (rec?.say) (seat.chat ??= []).push({ from: p, text: rec.say, at: s.events.length, turn: s.turn });

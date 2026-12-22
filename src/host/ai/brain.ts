@@ -15,6 +15,9 @@ import type { Seen } from './seen';
 
 export type ProviderId = 'claude' | 'gemini';
 
+/** Each provider's name, wherever the service rather than the persona is meant (cost, failures, Settings). */
+export const PROVIDER_NAMES: Record<ProviderId, string> = { claude: 'Claude', gemini: 'Gemini' };
+
 /**
  * A provider's state for one seat in one game: its prompt version and whatever it keeps between calls
  * (Claude's system text, log cuts and the exchange on the decision in hand). Saved with the game,

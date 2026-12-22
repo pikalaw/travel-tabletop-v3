@@ -51,7 +51,7 @@ export function Personas({ onBack }: { onBack: () => void }) {
     <main class="settings personas">
       <header class="setup-head"><button class="btn" onClick={onBack} data-testid="personas-back">Back</button><h2>Personas</h2></header>
       <section>
-        <p class="dim">A persona is who Claude is in a game: how it plays and talks, that in one line (repeated to Claude at every move, so it doesn't drift), and how it picks its packets. All play on the same model.</p>
+        <p class="dim">A persona is who the bot is in a game: how it plays and talks, that in one line (repeated to the bot at every move, so it doesn't drift), and how it picks its packets. Any persona can be played by Claude or Gemini, on that bot's model.</p>
         <h3>Built in</h3>
         {PERSONAS.map((p) => (
           <div class="persona" key={p.id} data-testid={`builtin-${p.id}`}>

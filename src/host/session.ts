@@ -171,7 +171,7 @@ export function choose(x: Session, choice: Choice, opts: { fromBar?: boolean; ah
 /** Claude's seat answers its own decision (principle 1): a choice, or a pass announcing passing ahead. */
 export function chooseFor(x: Session, p: PlayerId, m: Move): Session | Refusal {
   if (!isBot(seatsOf(x.seats), p)) return { refused: 'Only for a bot seat' };
-  if (acting(x) !== p) return { refused: "It isn't Claude's decision" };
+  if (acting(x) !== p) return { refused: "It isn't the bot's decision" };
   const g = play(x.game, m);
   if ('refused' in g) return g;
   return settle({ ...x, game: g }, x.game, null);
