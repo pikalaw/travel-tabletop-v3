@@ -391,6 +391,8 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup off
   await expect(page.getByTestId('gemini-model-gemini-3.8-flash')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('gemini-model-prices')).toContainText('Helium $1.5 in, $7.5 out');
   await page.getByTestId('gemini-model-gemini-helium').click();
+  await expect(page.getByTestId('claude-model-claude-sonnet-5-5')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('claude-model-prices')).toContainText('Opus 5.5 $4 in, $20 out');
   await page.getByTestId('settings-back').click();
   // With only Gemini's key, Player 2 is a person or Gemini.
   await page.getByTestId('new-game').click();

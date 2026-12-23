@@ -114,21 +114,34 @@ const lastReply = (c: Conversation): Block[] => c.messages.at(-1)!.content;
 
 const spendOf = (r: Reply) => ({ dollars: r.cost, ms: r.ms, usage: r.usage });
 
+/** The models Settings offers, each with the name it shows, the default first. Each has a price in `prices.ts`. */
+export const CLAUDE_MODELS: { id: string; name: string }[] = [
+  { id: MODEL, name: 'Sonnet 5.5' },
+  { id: 'claude-haiku-5-5', name: 'Haiku 5.5' },
+  { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+];
+
+/** Each model's own effort, used when a request sends none (Anthropic's effort page, December 2026). */
+const DEFAULT_EFFORT: Record<string, ThinkingLevel> = { 'claude-sonnet-5-5': 'high', 'claude-haiku-5-5': 'medium', 'claude-opus-5-5': 'medium' };
+
 /**
- * Claude as a brain. `prompt`: the version a new seat plays from; `pick`: the deck pick's texts.
+ * Claude as a brain. `prompt`: the version a new seat plays from; `pick`: the deck pick's texts; `model`:
+ * the model a new seat and the deck pick play on (Settings' choice; else the persona's).
  * Only versions from v13 are offered a seat: earlier ones knew both decks, which a seat may not.
  */
-export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; advisor?: AdvisorTexts; effort?: ThinkingLevel }): Brain {
+export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; advisor?: AdvisorTexts; effort?: ThinkingLevel; model?: string }): Brain {
   const prompt: Prompt = o.prompt ?? PROMPT;
-  // Effort, when not the model's default (high on Sonnet 5.5): a request at high sends none, as before
-  // effort was a setting, so its prompt cache and its bytes are unchanged.
-  const effort = o.effort && o.effort !== 'high' ? { output_config: { effort: o.effort } } : {};
-  const call = (d: ClaudeSeat, c: Conversation) => o.call({ ...request(d.model, d.system, c), ...effort });
+  // Effort, when not the model's own (high on Sonnet 5.5, medium on Haiku and Opus 5.5): Sonnet at high
+  // sends none, as before effort was a setting, so its prompt cache and its bytes are unchanged.
+  const effortFor = (model: string) => (o.effort && o.effort !== DEFAULT_EFFORT[model] ? { output_config: { effort: o.effort } } : {});
+  const call = (d: ClaudeSeat, c: Conversation) => o.call({ ...request(d.model, d.system, c), ...effortFor(d.model) });
+  // A new seat's model: Settings' choice, else the persona's. A saved seat's comes in its persona, at start.
+  const modelFor = (p: Persona) => o.model ?? (brainOf(p).provider === 'claude' ? brainOf(p).model : MODEL);
   return {
     provider: 'claude',
     version: prompt.VERSION ?? 'unrecorded',
     ...(o.effort ? { thinking: o.effort } : {}),
-    modelFor: (p: Persona) => (brainOf(p).provider === 'claude' ? brainOf(p).model : MODEL),
+    modelFor,
 
     start({ me, persona: given, seen, decks }: SeatStart): BrainState {
       // The advisor is a seat with Claude's advisor texts in the persona's place.
@@ -184,7 +197,7 @@ export function claudeBrain(o: { call: Call; prompt?: Prompt; pick?: PickTexts; 
     async pickDecks(persona, history: PastGame[], seed): Promise<PacketPick> {
       const texts = o.pick ?? prompt.PICK ?? PROMPT.PICK;
       const sys: Block[] = [{ type: 'text', text: `${persona.pick}\n\n${texts.system}`, cache_control: { type: 'ephemeral' } }];
-      const d: ClaudeSeat = { model: brainOf(persona).model, system: sys };
+      const d: ClaudeSeat = { model: modelFor(persona), system: sys };
       let conversation = withTurn({ messages: [] }, pickQuestion(history, texts));
       const pick: PacketPick = { packets: randomPick(seed), play: true, how: 'fallback', calls: 0, ms: 0, cost: 0 };
       for (let attempt = 0; attempt < 2; attempt++) {

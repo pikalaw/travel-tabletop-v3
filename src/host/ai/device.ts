@@ -3,11 +3,11 @@
  * (D2), or its stand-in, when the browser tests ask for it, so they play whole games without an API.
  */
 import type { Brain } from './brain';
-import { claudeBrain } from './claude/brain';
+import { claudeBrain, CLAUDE_MODELS } from './claude/brain';
 import { call } from './claude/client';
 import { DEFAULT_CACHE, withCache, type CacheTtl } from './claude/prompt';
 import { standIn } from './claude/standin';
-import { geminiBrain, GEMINI_MODEL, GEMINI_MODELS } from './gemini/brain';
+import { geminiBrain, GEMINI_MODELS } from './gemini/brain';
 import { call as geminiCall } from './gemini/client';
 import { geminiStandIn } from './gemini/standin';
 import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from './brain';
@@ -60,13 +60,17 @@ export function thinkingSetting(storage: Pick<Storage, 'getItem'>, provider: Pro
   return THINKING_LEVELS.includes(v as ThinkingLevel) ? (v as ThinkingLevel) : THINKING_DEFAULTS[provider];
 }
 
-/** Where the device keeps the Gemini model new seats play on. */
-export const GEMINI_MODEL_ITEM = 'tt3.gemini.model';
+/** Where the device keeps the model each provider's new seats play on. */
+export const MODEL_ITEMS: Record<ProviderId, string> = { claude: 'tt3.claude.model', gemini: 'tt3.gemini.model' };
 
-/** The Gemini model Settings holds, for the next game: one it offers, else the default. */
-export function geminiModelSetting(storage: Pick<Storage, 'getItem'>): string {
-  const v = (() => { try { return storage.getItem(GEMINI_MODEL_ITEM); } catch { return null; } })();
-  return GEMINI_MODELS.some((m) => m.id === v) ? v! : GEMINI_MODEL;
+/** The models Settings offers for each provider, the default first. */
+export const MODEL_CHOICES: Record<ProviderId, { id: string; name: string }[]> = { claude: CLAUDE_MODELS, gemini: GEMINI_MODELS };
+
+/** The model Settings holds for a provider, for the next game: one it offers, else the default (the first). */
+export function modelSetting(storage: Pick<Storage, 'getItem'>, provider: ProviderId): string {
+  const v = (() => { try { return storage.getItem(MODEL_ITEMS[provider]); } catch { return null; } })();
+  const choices = MODEL_CHOICES[provider];
+  return choices.some((m) => m.id === v) ? v! : choices[0]!.id;
 }
 
 /**
@@ -75,15 +79,15 @@ export function geminiModelSetting(storage: Pick<Storage, 'getItem'>): string {
  */
 export function deviceBrain(storage: Pick<Storage, 'getItem'>, provider: ProviderId = 'claude', thinking?: ThinkingLevel): Brain | null {
   const level = thinking ? (provider === 'gemini' ? { thinking } : { effort: thinking }) : {};
+  // Settings' model is for a seat starting now; a saved seat keeps the model in its persona.
+  const model = modelSetting(storage, provider);
   if (provider === 'gemini') {
-    // Settings' model is for a seat starting now; a saved seat keeps the model in its persona.
-    const model = geminiModelSetting(storage);
     if (storage.getItem(STANDIN_ITEM)) return geminiBrain({ call: geminiStandIn({ seed: 1, ms: 0 }), model, ...level });
     const key = storage.getItem(KEY_ITEMS.gemini);
     return key ? geminiBrain({ call: (m, body) => geminiCall(m, body, { key }), model, ...level }) : null;
   }
-  if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }), ...level });
+  if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }), model, ...level });
   const key = storage.getItem(KEY_ITEM);
   // The lifetime is read at each call, so a change in Settings takes effect at Claude's next call.
-  return key ? claudeBrain({ call: (body) => call(withCache(body, cacheTtl(storage)), { key }), ...level }) : null;
+  return key ? claudeBrain({ call: (body) => call(withCache(body, cacheTtl(storage)), { key }), model, ...level }) : null;
 }

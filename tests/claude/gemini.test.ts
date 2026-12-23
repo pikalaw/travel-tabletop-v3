@@ -16,9 +16,10 @@ import { persona } from '../../src/host/ai/personas';
 import { ask, safeDefault } from '../../src/host/ai/questions';
 import { decide, newSeat } from '../../src/host/ai/seat';
 import { POSITIONS } from '../../scripts/positions';
-import { claudeBrain } from '../../src/host/ai/claude/brain';
+import { claudeBrain, CLAUDE_MODELS } from '../../src/host/ai/claude/brain';
+import { cost as claudeCost } from '../../src/host/ai/claude/prices';
 import { standIn } from '../../src/host/ai/claude/standin';
-import { deviceBrain, geminiModelSetting, thinkingSetting } from '../../src/host/ai/device';
+import { deviceBrain, modelSetting, thinkingSetting } from '../../src/host/ai/device';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 
@@ -176,12 +177,12 @@ describe('thinking levels', () => {
   it("a model comes from Settings, 3.8 Flash by default; a new seat plays on it, a saved seat keeps its own", async () => {
     const store = new Map<string, string>([['tt3.gemini.key', 'k']]);
     const storage = { getItem: (k: string) => store.get(k) ?? null };
-    expect(geminiModelSetting(storage)).toBe(GEMINI_MODEL);
+    expect(modelSetting(storage, 'gemini')).toBe(GEMINI_MODEL);
     store.set('tt3.gemini.model', 'gemini-unknown');
-    expect(geminiModelSetting(storage)).toBe(GEMINI_MODEL);
+    expect(modelSetting(storage, 'gemini')).toBe(GEMINI_MODEL);
     for (const m of GEMINI_MODELS) {
       store.set('tt3.gemini.model', m.id);
-      expect(geminiModelSetting(storage), m.id).toBe(m.id);
+      expect(modelSetting(storage, 'gemini'), m.id).toBe(m.id);
       expect(deviceBrain(storage, 'gemini')!.modelFor(persona('teacher')), m.id).toBe(m.id);
       expect(cost(m.id, { promptTokenCount: 1e6 }), `${m.id} has a price`).toBeGreaterThan(0);
     }
@@ -195,5 +196,39 @@ describe('thinking levels', () => {
     // A saved seat's persona names its model: it keeps it whatever Settings holds now.
     const saved = { ...persona('teacher'), brain: { provider: 'gemini' as const, model: 'gemini-4-neon' } };
     expect(brain.modelFor(saved)).toBe('gemini-4-neon');
+  });
+
+  it("Claude's model comes from Settings, Sonnet 5.5 by default; a new seat and the deck pick play on it", async () => {
+    const store = new Map<string, string>([['tt3.claude.key', 'k']]);
+    const storage = { getItem: (k: string) => store.get(k) ?? null };
+    expect(modelSetting(storage, 'claude')).toBe('claude-sonnet-5-5');
+    for (const m of CLAUDE_MODELS) {
+      store.set('tt3.claude.model', m.id);
+      expect(modelSetting(storage, 'claude'), m.id).toBe(m.id);
+      expect(deviceBrain(storage, 'claude')!.modelFor(persona('teacher')), m.id).toBe(m.id);
+      expect(claudeCost(m.id, { input_tokens: 1e6, output_tokens: 0 }), `${m.id} has a price`).toBeGreaterThan(0);
+    }
+    const bodies: { model: string }[] = [];
+    const brain = claudeBrain({ call: (b) => { bodies.push(b as never); return standIn({ seed: 1, ms: 0 })(b); }, model: 'claude-haiku-5-5' });
+    await pickPackets(persona('teacher'), brain, 1);
+    const { p, s } = land();
+    await decide(newSeat(s, p.claude, { ...persona('teacher'), brain: { provider: 'claude', model: brain.modelFor(persona('teacher')) } }, brain), s, brain);
+    expect(bodies.length).toBeGreaterThan(1);
+    expect(bodies.every((b) => b.model === 'claude-haiku-5-5')).toBe(true);
+  });
+
+  it("Claude sends effort unless it is the model's own: none at high on Sonnet, none at medium on Haiku and Opus", async () => {
+    const { p, s } = land();
+    const cases = [
+      ['claude-sonnet-5-5', 'high', undefined], ['claude-sonnet-5-5', 'medium', 'medium'],
+      ['claude-haiku-5-5', 'medium', undefined], ['claude-haiku-5-5', 'high', 'high'], ['claude-haiku-5-5', 'low', 'low'],
+      ['claude-opus-5-5', 'medium', undefined], ['claude-opus-5-5', 'high', 'high'],
+    ] as const;
+    for (const [model, effort, sent] of cases) {
+      const bodies: Record<string, unknown>[] = [];
+      const brain = claudeBrain({ call: (b) => { bodies.push(b as never); return standIn({ seed: 1, ms: 0 })(b); }, effort, model });
+      await decide(newSeat(s, p.claude, { ...persona('teacher'), brain: { provider: 'claude', model } }, brain), s, brain);
+      for (const b of bodies) expect(b.output_config, `${model} at ${effort}`).toEqual(sent ? { effort: sent } : undefined);
+    }
   });
 });
