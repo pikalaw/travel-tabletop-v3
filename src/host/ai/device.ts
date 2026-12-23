@@ -7,7 +7,7 @@ import { claudeBrain } from './claude/brain';
 import { call } from './claude/client';
 import { DEFAULT_CACHE, withCache, type CacheTtl } from './claude/prompt';
 import { standIn } from './claude/standin';
-import { geminiBrain } from './gemini/brain';
+import { geminiBrain, GEMINI_MODEL, GEMINI_MODELS } from './gemini/brain';
 import { call as geminiCall } from './gemini/client';
 import { geminiStandIn } from './gemini/standin';
 import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from './brain';
@@ -60,6 +60,15 @@ export function thinkingSetting(storage: Pick<Storage, 'getItem'>, provider: Pro
   return THINKING_LEVELS.includes(v as ThinkingLevel) ? (v as ThinkingLevel) : THINKING_DEFAULTS[provider];
 }
 
+/** Where the device keeps the Gemini model new seats play on. */
+export const GEMINI_MODEL_ITEM = 'tt3.gemini.model';
+
+/** The Gemini model Settings holds, for the next game: one it offers, else the default. */
+export function geminiModelSetting(storage: Pick<Storage, 'getItem'>): string {
+  const v = (() => { try { return storage.getItem(GEMINI_MODEL_ITEM); } catch { return null; } })();
+  return GEMINI_MODELS.some((m) => m.id === v) ? v! : GEMINI_MODEL;
+}
+
 /**
  * The brain for a provider on this device, or null when there is no key for it yet. `thinking` is the
  * game's level, from its seat; a seat saved before levels has none, and plays at the model's default.
@@ -67,9 +76,11 @@ export function thinkingSetting(storage: Pick<Storage, 'getItem'>, provider: Pro
 export function deviceBrain(storage: Pick<Storage, 'getItem'>, provider: ProviderId = 'claude', thinking?: ThinkingLevel): Brain | null {
   const level = thinking ? (provider === 'gemini' ? { thinking } : { effort: thinking }) : {};
   if (provider === 'gemini') {
-    if (storage.getItem(STANDIN_ITEM)) return geminiBrain({ call: geminiStandIn({ seed: 1, ms: 0 }), ...level });
+    // Settings' model is for a seat starting now; a saved seat keeps the model in its persona.
+    const model = geminiModelSetting(storage);
+    if (storage.getItem(STANDIN_ITEM)) return geminiBrain({ call: geminiStandIn({ seed: 1, ms: 0 }), model, ...level });
     const key = storage.getItem(KEY_ITEMS.gemini);
-    return key ? geminiBrain({ call: (model, body) => geminiCall(model, body, { key }), ...level }) : null;
+    return key ? geminiBrain({ call: (m, body) => geminiCall(m, body, { key }), model, ...level }) : null;
   }
   if (storage.getItem(STANDIN_ITEM)) return claudeBrain({ call: standIn({ seed: 1, ms: 0 }), ...level });
   const key = storage.getItem(KEY_ITEM);

@@ -7,12 +7,12 @@
  */
 import { useState } from 'preact/hooks';
 import { THINKING_LEVELS, type ProviderId, type ThinkingLevel } from '../host/ai/brain';
-import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, KEY_ITEMS, LIMIT_ITEM, perGameLimit, THINKING_DEFAULTS, THINKING_ITEMS, thinkingSetting } from '../host/ai/device';
+import { CACHE_ITEM, cacheTtl, DEFAULT_LIMIT, GEMINI_MODEL_ITEM, geminiModelSetting, KEY_ITEMS, LIMIT_ITEM, perGameLimit, THINKING_DEFAULTS, THINKING_ITEMS, thinkingSetting } from '../host/ai/device';
 import type { CacheTtl } from '../host/ai/claude/prompt';
 import { checkKey, PROVIDER_NAMES } from '../host/ai/failures';
 import { MODEL } from '../host/ai/personas';
 import { PRICES, PRICES_AS_OF } from '../host/ai/claude/prices';
-import { GEMINI_MODEL } from '../host/ai/gemini/brain';
+import { GEMINI_MODEL, GEMINI_MODELS } from '../host/ai/gemini/brain';
 import { PRICES_AS_OF as GEMINI_PRICES_AS_OF, priceOn } from '../host/ai/gemini/prices';
 import { Personas } from './Personas';
 import { refusals, shareFile } from './saved';
@@ -65,8 +65,29 @@ function KeySection({ provider }: { provider: ProviderId }) {
         </div>
       )}
       {status && <p class={status.ok ? 'ok' : 'warn'} data-testid={`${id}-status`}>{status.text}</p>}
+      {provider === 'gemini' && <GeminiModelChoice />}
       <ThinkingChoice provider={provider} />
     </section>
+  );
+}
+
+/** The model Gemini's seats play on, for the next game: a game keeps the model it started with. */
+function GeminiModelChoice() {
+  const [model, setModel] = useState(() => geminiModelSetting(localStorage));
+  const change = (m: string) => { setModel(m); try { localStorage.setItem(GEMINI_MODEL_ITEM, m); } catch { /* kept for this visit only */ } };
+  const price = (id: string) => { const p = priceOn(id, GEMINI_PRICES_AS_OF); return `$${p.input} in, $${p.output} out`; };
+  return (
+    <>
+      <h4>Model</h4>
+      <p class="dim small" data-testid="gemini-model-prices">Per million tokens: {GEMINI_MODELS.map((m) => `${m.name} ${price(m.id)}`).join('; ')}. Only 3.8 Flash, the default, has been measured on the test positions. A change applies from the next game.</p>
+      <div class="segmented" role="radiogroup" aria-label="Gemini's model">
+        {GEMINI_MODELS.map((m) => (
+          <button key={m.id} role="radio" aria-checked={model === m.id} class={`btn ${model === m.id ? 'on' : ''}`} onClick={() => change(m.id)} data-testid={`gemini-model-${m.id}`}>
+            {m.name}{m.id === GEMINI_MODEL ? ' (default)' : ''}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -132,7 +153,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
             <button key={t} role="radio" aria-checked={ttl === t} class={`btn ${ttl === t ? 'on' : ''}`} onClick={() => changeTtl(t)} data-testid={`cache-${t}`}>{label}</button>
           ))}
         </div>
-        <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input. Gemini's, from the prices of {GEMINI_PRICES_AS_OF}: ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).input} in, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).output} out, ${priceOn(GEMINI_MODEL, GEMINI_PRICES_AS_OF).cached} cached.</p>
+        <p class="dim small" data-testid="prices">Costs are worked out from the prices of {PRICES_AS_OF}: ${PRICES[MODEL]!.input} per million tokens in, ${PRICES[MODEL]!.output} out, ${PRICES[MODEL]!.cacheRead} for cached input. Gemini's, from the prices of {GEMINI_PRICES_AS_OF}, are under its model.</p>
       </section>
       <section>
         <h3>Bots' refused answers</h3>

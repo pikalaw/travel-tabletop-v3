@@ -5,10 +5,10 @@
  * the implicit cache's price; Gemini 4 models have no explicit cache, and none is used here.
  *
  * From third-party copies of Google's pricing page (December 2026: morphllm.com, benchlm.ai,
- * vantacalc.com, maximem.ai), which agree; Google's own page couldn't be read from here. Check against
+ * vantacalc.com, maximem.ai; for Helium, Hydrogen and Neon also layer3labs.io, aiprices.app), which agree; Google's own page couldn't be read from here. Check against
  * the bill.
  */
-export const PRICES_AS_OF = '2026-12-17';
+export const PRICES_AS_OF = '2026-12-22';
 
 export interface Price { from: string; input: number; output: number; cached: number }
 
@@ -17,6 +17,9 @@ export const PRICES: Record<string, Price[]> = {
     { from: '2026-01-01', input: 0.75, output: 3.75, cached: 0.075 },
     { from: '2027-01-01', input: 1.5, output: 7.5, cached: 0.15 },
   ],
+  'gemini-helium': [{ from: '2026-12-18', input: 1.5, output: 7.5, cached: 0.075 }],
+  'gemini-4-hydrogen': [{ from: '2026-11-12', input: 1.5, output: 7.5, cached: 0.075 }],
+  'gemini-4-neon': [{ from: '2026-11-18', input: 3, output: 15, cached: 0.15 }],
   'gemini-4-argon': [{ from: '2026-12-01', input: 4, output: 20, cached: 0.2 }],
 };
 

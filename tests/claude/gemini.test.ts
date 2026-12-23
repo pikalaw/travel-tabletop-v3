@@ -5,7 +5,7 @@ import type { GameState, PlayerId } from '../../src/engine/types';
 import { current } from '../../src/host/controller';
 import { askAdvisor, newAdvisorSave } from '../../src/host/ai/advisor';
 import { BrainError } from '../../src/host/ai/brain';
-import { geminiBrain, GEMINI_MODEL, type GeminiCall } from '../../src/host/ai/gemini/brain';
+import { geminiBrain, GEMINI_MODEL, GEMINI_MODELS, type GeminiCall } from '../../src/host/ai/gemini/brain';
 import { call, checkKey } from '../../src/host/ai/gemini/client';
 import { cost, priceOn } from '../../src/host/ai/gemini/prices';
 import type { Part, request } from '../../src/host/ai/gemini/prompt';
@@ -18,7 +18,7 @@ import { decide, newSeat } from '../../src/host/ai/seat';
 import { POSITIONS } from '../../scripts/positions';
 import { claudeBrain } from '../../src/host/ai/claude/brain';
 import { standIn } from '../../src/host/ai/claude/standin';
-import { deviceBrain, thinkingSetting } from '../../src/host/ai/device';
+import { deviceBrain, geminiModelSetting, thinkingSetting } from '../../src/host/ai/device';
 import { randomAnswer } from '../random-player';
 import { randomGameStates } from './games';
 
@@ -171,5 +171,29 @@ describe('thinking levels', () => {
     expect(thinkingSetting(storage, 'claude')).toBe('medium');
     expect(deviceBrain(storage, 'gemini', 'medium')!.thinking).toBe('medium');
     expect(deviceBrain(storage, 'claude')!.thinking).toBeUndefined(); // a seat saved before levels
+  });
+
+  it("a model comes from Settings, 3.8 Flash by default; a new seat plays on it, a saved seat keeps its own", async () => {
+    const store = new Map<string, string>([['tt3.gemini.key', 'k']]);
+    const storage = { getItem: (k: string) => store.get(k) ?? null };
+    expect(geminiModelSetting(storage)).toBe(GEMINI_MODEL);
+    store.set('tt3.gemini.model', 'gemini-unknown');
+    expect(geminiModelSetting(storage)).toBe(GEMINI_MODEL);
+    for (const m of GEMINI_MODELS) {
+      store.set('tt3.gemini.model', m.id);
+      expect(geminiModelSetting(storage), m.id).toBe(m.id);
+      expect(deviceBrain(storage, 'gemini')!.modelFor(persona('teacher')), m.id).toBe(m.id);
+      expect(cost(m.id, { promptTokenCount: 1e6 }), `${m.id} has a price`).toBeGreaterThan(0);
+    }
+    const { p, s } = land();
+    const bodies: { model: string }[] = [];
+    const call: GeminiCall = (model, body) => { bodies.push({ model }); return geminiStandIn({ seed: 1, ms: 0 })(model, body); };
+    const brain = geminiBrain({ call, model: 'gemini-helium' });
+    await decide(newSeat(s, p.claude, persona('teacher'), brain), s, brain);
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.every((b) => b.model === 'gemini-helium')).toBe(true);
+    // A saved seat's persona names its model: it keeps it whatever Settings holds now.
+    const saved = { ...persona('teacher'), brain: { provider: 'gemini' as const, model: 'gemini-4-neon' } };
+    expect(brain.modelFor(saved)).toBe('gemini-4-neon');
   });
 });
