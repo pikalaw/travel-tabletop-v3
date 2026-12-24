@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 11: Insurgent, Hei Bai (1), Airbending, Swordmaster, Warriors, Freedom Fighters and Gliding (2) packets. */
 import { describe, expect } from 'vitest';
-import { libraryTopSeen, whyNot } from '../../src/engine/engine';
+import { gainedAbilities, libraryTopSeen, whyNot } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -120,7 +120,10 @@ describe('Jumpstart, batch 11', () => {
 
   cardTest('Trusty Boomerang', () => {
     let { s, ids } = board({ p1: ['Trusty Boomerang', 'Capital Guard', 'Plains', 'Plains'], p2: ['Komodo Rhino'] });
+    expect(gainedAbilities(s, ids.p1[1]!)).toEqual([]);
     s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[0]!, ability: 0, targets: [[ids.p1[1]!]] })));
+    // The card view lists it as gained from the Boomerang.
+    expect(gainedAbilities(s, ids.p1[1]!)).toEqual([{ text: expect.stringContaining('Tap target creature'), grantor: ids.p1[0] }]);
     // The equipped creature has the ability, as the card says.
     s = settle(passBoth(act(s, { kind: 'activate', object: ids.p1[1]!, ability: 0, targets: [[ids.p2[0]!]] })));
     expect(s.objects[ids.p2[0]!]!.tapped).toBe(true);

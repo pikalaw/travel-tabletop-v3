@@ -259,6 +259,8 @@ From v3.5 a seat is a person or Claude (`src/host/seats.ts`: `SeatKind`, saved i
 
 **Cards off the battlefield** (`src/engine/links.ts`, through the engine API as `cardLinks`). How a card in a graveyard or exile is still part of the game, from facts the engine already keeps: a permission to cast or play it from there (with its cost, its reason in `Permission.why`, and when it holds), the permanent it was exiled with (`exiledWith`), and a delayed trigger that returns it. The pile sheets and Claude's board text both read it, so a future card (an O-Ring, adventure, foretell, suspend) needs only to set one of those facts in its script.
 
+**Gained abilities** (`characteristics.ts`, through the engine API). Each of an object's abilities carries where it came from: `grantor`, the permanent whose effect granted it (Trusty Boomerang), or `borrowed`, the card whose abilities it has (Koh's `grantsOf`). `gainedAbilities` lists those that aren't printed, for the card view; `abilityTexts` gives a card's own activated and triggered abilities, for a choice marked `showsAbilities` (a `Choose` effect's flag, passed on in the `pick` question); `emptyChoiceNote` notes an activated ability whose choice from cards exiled with its permanent has none to choose. All three only read the state; the UI shows what they return.
+
 **Testing.** No test calls the API: the stand-in plays Claude's seat in unit and browser tests (`tt3.claude.standin` in the browser). `scripts/measure-claude.ts` plays real games and test positions against the API with a git-ignored key and a budget stop, writing results to `docs/claude-measurements.md`, `docs/claude-positions.md` and `docs/claude-runs/`; its test positions are in `scripts/positions.ts`.
 
 ## AI seats and providers

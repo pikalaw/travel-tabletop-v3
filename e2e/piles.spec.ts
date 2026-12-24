@@ -3,7 +3,7 @@
  * Claude, turn 12, with his Zhao airbended in exile, which he didn't know he could recast.
  */
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { hold } from './play';
 
 const saved = JSON.parse(readFileSync(new URL('./airbended-game.json', import.meta.url), 'utf8')) as { spec: { id: string } };
@@ -129,4 +129,31 @@ test("while a question is open, the full view shows Cast greyed with the reason;
   await hold(page, page.getByTestId('pile-Zhao, Ruthless Admiral'));
   await expect(page.getByTestId('action-cast')).not.toContainText('Answer first');
   await expect(page.getByTestId('action-cast')).toContainText('Not enough mana');
+});
+
+/** Opens a fixture game cut from a real one, Lawrence (p1) to act, his hand looked at. */
+async function openFixture(page: Page, name: string) {
+  const game = JSON.parse(readFileSync(new URL(`./${name}-game.json`, import.meta.url), 'utf8')) as object;
+  await page.goto('./');
+  await page.evaluate(([id, g]) => { localStorage.clear(); localStorage.setItem(`tt3.game.${id}`, JSON.stringify({ build: 'test', ...(g as object) })); }, [name, game] as const);
+  await page.goto(`./#game=${name}`);
+  await page.getByTestId('look').click();
+}
+
+test("Koh's card view says whose abilities it has and lists them; with nothing exiled with it, its Pay 1 life says it would choose nothing", async ({ page }) => {
+  // Turn 12: Koh exiled the Fire Navy Trebuchet and chose it.
+  await openFixture(page, 'koh-borrowed');
+  await hold(page, page.locator('[data-testid$="-Koh, the Face Stealer"]').first());
+  const view = page.getByTestId('card-view');
+  await expect(view.getByTestId('gained')).toContainText('Has the abilities of Fire Navy Trebuchet');
+  await expect(view.getByTestId('gained')).toContainText('Whenever you attack');
+  await expect(view.getByTestId('action-note')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/koh-borrowed.png' });
+  // Turn 16: Koh came back; this one has nothing exiled with it.
+  await openFixture(page, 'koh-empty');
+  await hold(page, page.locator('[data-testid$="-Koh, the Face Stealer"]').first());
+  await expect(view.getByTestId('gained')).toHaveCount(0);
+  await expect(view.getByTestId('action-note')).toContainText('Nothing is exiled with it yet');
+  await expect(view.getByTestId('action-activate').filter({ hasText: 'Pay 1 life' })).toBeEnabled();
+  await page.screenshot({ path: 'test-results/koh-empty.png' });
 });

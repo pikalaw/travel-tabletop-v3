@@ -1,6 +1,6 @@
 /** Jumpstart cards, batch 14: Shrines, Nightmares and Underwater packets. */
 import { describe, expect } from 'vitest';
-import { tapForMana } from '../../src/engine/engine';
+import { abilityTexts, emptyChoiceNote, gainedAbilities, tapForMana } from '../../src/engine/engine';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -59,8 +59,13 @@ describe('Jumpstart, batch 14', () => {
     t = settle(act(t, { kind: 'targets', targets: [[ids.p2[0]!]] }));
     const koh = named(t, 'Koh, the Face Stealer')[0]!;
     expect(named(t, 'Fire Nation Cadets', 'p2.exile')).toHaveLength(1);
+    expect(emptyChoiceNote(t, koh, 0)).toBeNull(); // the Cadets are exiled with Koh
     t = settle(activate(t, koh)); // the one card exiled with Koh is chosen
     expect(lifeOf(t, 'p1')).toBe(19);
+    // The card view says which card's abilities Koh has, and lists them.
+    const cadets = t.objects[named(t, 'Fire Nation Cadets', 'p2.exile')[0]!]!.card;
+    expect(gainedAbilities(t, koh)).toEqual(abilityTexts(t, cadets).map((text) => ({ text, borrowed: cadets })));
+    expect(gainedAbilities(t, koh).length).toBeGreaterThan(0);
     // Koh has the Cadets' "{2}: +1/+0" now.
     t = settle(activate(t, koh, 1));
     expect(chars(t, koh).power).toBe(7);
@@ -69,6 +74,18 @@ describe('Jumpstart, batch 14', () => {
     let u = passUntil(cast(d.s, d.ids.hand1[0]!, { cost: 0, targets: [[d.ids.p2[0]!]] }), decisionIs('may'));
     u = settle(act(u, { kind: 'yes' }));
     expect(u.objects[named(u, 'Capital Guard', 'p2.exile')[0]!]!.exiledWith).toBe(d.ids.p1[0]);
+    // With nothing exiled with it, Koh's "Pay 1 life" is noted as choosing nothing (still allowed).
+    expect(emptyChoiceNote(d.s, d.ids.p1[0]!, 0)).toMatch(/Nothing is exiled with it/);
+    // With two cards exiled with Koh, the choice shows what each would give.
+    const two = board({ p1: ['Koh, the Face Stealer', 'Mountain', 'Mountain'], p2: ['Capital Guard', 'Fire Nation Cadets'], hand1: ['Firebending Lesson', 'Firebending Lesson'] });
+    let w = two.s;
+    for (const [i, victim] of [[0, two.ids.p2[0]!], [1, two.ids.p2[1]!]] as const) {
+      w = passUntil(cast(w, two.ids.hand1[i]!, { cost: 0, targets: [[victim]] }), decisionIs('may'));
+      w = settle(act(w, { kind: 'yes' }));
+    }
+    w = passUntil(activate(w, two.ids.p1[0]!), decisionIs('pick'));
+    expect(w.decision).toMatchObject({ kind: 'pick', showsAbilities: true });
+    expect((w.decision as { from: ObjectId[] }).from).toHaveLength(2);
   });
 
   cardTest('Ruinous Waterbending', () => {

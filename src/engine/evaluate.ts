@@ -28,8 +28,11 @@ export interface Characteristics {
   parts: PtPart[];
 }
 
-/** An ability an object has, with a key naming which one it is, and who granted it if anyone did. */
-export interface Keyed<T> { key: string; ability: T; grantor?: ObjectId }
+/**
+ * An ability an object has, with a key naming which one it is, who granted it if anyone did, and the
+ * card it was borrowed from ("has all activated and triggered abilities of" that card) if it was.
+ */
+export interface Keyed<T> { key: string; ability: T; grantor?: ObjectId; borrowed?: string }
 
 /** One step of a power and toughness breakdown: "printed 2/4", "+1/+1 counter", "+1/+1 from Iroh until end of turn". */
 export interface PtPart { label: string; power: number; toughness: number; set?: boolean }

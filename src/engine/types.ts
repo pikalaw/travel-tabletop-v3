@@ -277,7 +277,7 @@ export type Decision =
    * the answer with and without cards ("Sacrifice", "Don't"). Discards, searches, optional costs
    * and looks at the library all ask this, so a mechanic that chooses cards needs no new prompt.
    */
-  | { kind: 'pick'; player: PlayerId; from: ObjectId[]; options: ObjectId[]; min: number; max: number; orNone?: boolean; text: string; done?: string; none?: string; maxPower?: number }
+  | { kind: 'pick'; player: PlayerId; from: ObjectId[]; options: ObjectId[]; min: number; max: number; orNone?: boolean; text: string; done?: string; none?: string; maxPower?: number; showsAbilities?: boolean }
   /** The general choice among worded options ("Put it onto the battlefield", "Leave it on top"), with any cards it's about, shown to the chooser. */
   /** With `max`: pick up to that many options (modes); options sharing an `exclusive` key exclude each other. */
   | { kind: 'choose'; player: PlayerId; text: string; options: string[]; cards?: ObjectId[]; max?: number; exclusive?: (string | null)[] }

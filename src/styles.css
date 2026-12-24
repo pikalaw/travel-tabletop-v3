@@ -267,6 +267,7 @@ button { font: inherit; color: inherit; }
 .actions .btn { white-space: normal; text-align: left; }
 .actions .btn.off { background: #18231d; color: var(--ink-2); }
 .why { display: block; font-weight: 400; font-size: 11px; color: var(--ink-3); }
+.btn.primary .why.note { color: inherit; opacity: 0.75; font-size: 12px; }
 .rulings p { font-size: 12px; }
 .close { width: 100%; margin-top: 8px; }
 

@@ -5,7 +5,7 @@
  */
 import { Fragment, type ComponentChildren } from 'preact';
 import { useState, type Dispatch, type StateUpdater } from 'preact/hooks';
-import { activatedOf, blockCandidates, characteristics, coverage, insteadCost, manaSources, spellCost, spellPayment, triggerTargetOptions, type ManaSource } from '../engine/engine';
+import { abilityTexts, activatedOf, blockCandidates, characteristics, coverage, insteadCost, manaSources, spellCost, spellPayment, triggerTargetOptions, type ManaSource } from '../engine/engine';
 import type { Choice, Color, Decision, GameState, ManaSymbol, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
@@ -31,6 +31,22 @@ export interface Answering {
   onPick: (t: Target) => void;
   /** A brief note on the board, for a tap on a listed card that can't be picked. */
   say: (text: string) => void;
+}
+
+/** What each card would give, for a choice of whose abilities to gain (Koh): its activated and triggered abilities, word for word. */
+function AbilitiesOf({ s, ids }: { s: GameState; ids: ObjectId[] }) {
+  return (
+    <div class="abilities-of" data-testid="abilities-of">
+      {ids.map((id) => {
+        const texts = abilityTexts(s, s.objects[id]!.card);
+        return (
+          <p key={id} class="small" data-testid={`abilities-of-${nameOf(s, id)}`}>
+            <b>{nameOf(s, id)}</b>: {texts.length ? texts.map((t, i) => <Fragment key={i}>{i > 0 && ' · '}<ManaText text={t} /></Fragment>) : <span class="dim">no activated or triggered abilities, so nothing to gain</span>}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 /** The cards a question lists in its prompt (PRD, "Cards in a prompt"), or none. */
@@ -229,6 +245,7 @@ export function DecisionPrompt({ s, d, a, send }: { s: GameState; d: Decision; a
               <CardList s={s} ids={ids} selectable={new Set(d.options)} selected={new Set(a.chosen)} onPick={(id) => a.toggleChosen(id, d.max)} onWhy={why} />
             </Fragment>
           ))}
+          {d.showsAbilities && <AbilitiesOf s={s} ids={d.from} />}
           <div class="row">
             {d.orNone && <button class="btn" onClick={() => send({ kind: 'pick', cards: [] })} data-testid="no">{d.none ?? 'None'}</button>}
             <button class="btn primary" disabled={!fits || (d.orNone && n === 0)} onClick={() => send({ kind: 'pick', cards: a.chosen })} data-testid="done">{n || d.orNone ? d.done ?? 'Done' : d.none ?? 'None'}</button>

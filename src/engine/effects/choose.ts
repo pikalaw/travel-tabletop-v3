@@ -6,9 +6,10 @@ import type { Handler } from './kit';
 /**
  * "Sacrifice a land", "untap up to three lands": the controller chooses objects matching the
  * filter (exactly `n`, or up to `n`), then `then` runs with them as 'chosen'. With no real choice
- * (as many as needed, or none), nothing is asked.
+ * (as many as needed, or none), nothing is asked. `showsAbilities`: the prompt shows each card's
+ * activated and triggered abilities (Koh's choice is of the abilities it gains).
  */
-export interface Choose { choose: Filter; n: Amount; upTo?: boolean; text: string; then: Effect[]; by?: PlayerRef }
+export interface Choose { choose: Filter; n: Amount; upTo?: boolean; text: string; then: Effect[]; by?: PlayerRef; showsAbilities?: boolean }
 
 export const choose: Handler<Choose> = (e, r) => {
   const { s, v } = r;
@@ -22,7 +23,7 @@ export const choose: Handler<Choose> = (e, r) => {
   if (!e.upTo && options.length === n) chosen = options;
   else {
     const picked = r.answer('pick');
-    if (!picked) return r.ask({ kind: 'pick', player: chooser, from: options, options, min: e.upTo ? 0 : n, max: n, text: e.text });
+    if (!picked) return r.ask({ kind: 'pick', player: chooser, from: options, options, min: e.upTo ? 0 : n, max: n, text: e.text, ...(e.showsAbilities ? { showsAbilities: true } : {}) });
     chosen = picked.cards;
   }
   s.resolving!.chosen = chosen;

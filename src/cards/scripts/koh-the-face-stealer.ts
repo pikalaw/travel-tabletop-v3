@@ -10,7 +10,7 @@ export default card({
   ],
   activated: [{
     cost: { payLife: 1 },
-    effects: [{ choose: { types: ['Creature'], zone: 'exile', exiledWithSource: true }, n: 1, text: 'Choose a creature card exiled with Koh', then: [{ borrowAbilities: 'chosen' }] }],
+    effects: [{ choose: { types: ['Creature'], zone: 'exile', exiledWithSource: true }, n: 1, text: 'Choose a creature card exiled with Koh', showsAbilities: true, then: [{ borrowAbilities: 'chosen' }] }],
     text: 'Pay 1 life: Choose a creature card exiled with Koh. Koh has all activated and triggered abilities of the last chosen card.',
   }],
 });

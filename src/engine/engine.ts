@@ -8,7 +8,7 @@ import type { ActivatedAbility, TargetSpec } from './abilities';
 import { characteristics, isType, summoningSick, view } from './characteristics';
 import { attackers, canAttack, canBlock, checkAttack, checkBlocks, blockersOf, checkSplit, dealCombatDamage, declareAttackers, declareBlockers, endCombat, hasFirstStrikeStep, splitsToAsk } from './combat';
 import { runEffects } from './effects';
-import { holds, matches, type Context } from './evaluate';
+import { holds, matches, select, type Context } from './evaluate';
 import { parseCost } from './mana';
 import { castCost, costChoiceMissing, costChoiceProblem, costChoices, firstCreatureFlash, payCostChoices, usedFirstReductions } from './costs';
 import { costToPay, pay, riderCounters, spellPayment, waterbendOf, whyNotPayment } from './payment';
@@ -235,6 +235,19 @@ export function whyNot(s: GameState, p: PlayerId, a: Action): string | null {
 }
 
 /** One target slot: what it may target now, how many (`'x'` until X is chosen), and its words. */
+/**
+ * A note for an ability that would choose from cards exiled with its permanent when none are (Koh's
+ * "Pay 1 life: Choose a creature card exiled with Koh"): it may still be activated, for nothing.
+ */
+export function emptyChoiceNote(s: GameState, id: ObjectId, index: number): string | null {
+  const o = s.objects[id];
+  const a = o ? activatedOf(s, id)[index] : undefined;
+  if (!o || !a) return null;
+  const ctx = { controller: o.controller, source: id };
+  const empty = a.effects.some((e) => 'choose' in e && e.choose.exiledWithSource && select(s, view(s), e.choose, ctx).length === 0);
+  return empty ? 'Nothing is exiled with it yet: you would pay for nothing' : null;
+}
+
 export interface TargetSlot { spec: TargetSpec; legal: Target[]; count: number | 'x'; upTo: boolean; text: string }
 
 function slot(s: GameState, spec: TargetSpec, ctx: Context): TargetSlot {
@@ -834,7 +847,7 @@ export { cardLinks, type CardLink } from './links';
 export { activatedOf, spellOf } from './state';
 export { knownBottom, knownTop } from './known';
 export { lethal, proposedSplit, whyCantAttack, whyCantBlock } from './combat';
-export { characteristics, summoningSick } from './characteristics';
+export { abilityTexts, characteristics, gainedAbilities, summoningSick } from './characteristics';
 export { nextInt, seedRng } from './rng';
 export type { Restriction, TargetSpec } from './abilities';
 export { coverage, paysExactly, type ManaSource } from './mana';

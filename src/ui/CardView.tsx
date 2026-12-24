@@ -3,8 +3,9 @@
  * what the player holding the device can do with it now: Cast or Play, each ability, greyed with
  * the reason when it isn't legal. Rulings below.
  */
+import { Fragment, type ComponentChild } from 'preact';
 import { pool } from '../cards/pool';
-import { activatedOf, cardLinks, characteristics, manaSources, spellPayment, whyNot, type ManaSource } from '../engine/engine';
+import { activatedOf, cardLinks, characteristics, emptyChoiceNote, gainedAbilities, manaSources, spellPayment, whyNot, type ManaSource } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, linkLines, nameOf, ptBreakdown, restrictionWords } from './model';
 import { Dot, ManaText } from './Mana';
@@ -50,6 +51,38 @@ export interface Choose { label: string; on: boolean; pick: () => Picked }
 
 export type CardAction = { kind: 'cast' } | { kind: 'castChoosing' } | { kind: 'play' } | { kind: 'activate'; ability: number };
 
+/**
+ * The abilities a permanent has that aren't printed on it (PRD, "The card view"): those borrowed from a
+ * card ("Has the abilities of Fire Navy Trebuchet", Koh), then those another permanent grants (Trusty Boomerang).
+ */
+function Gained({ s, id, link }: { s: GameState; id: ObjectId; link: (to: ObjectId) => ComponentChild }) {
+  const gained = gainedAbilities(s, id);
+  if (!gained.length) return null;
+  const borrowed = [...new Set(gained.flatMap((g) => (g.borrowed ? [g.borrowed] : [])))];
+  const grantors = [...new Set(gained.flatMap((g) => (g.grantor ? [g.grantor] : [])))];
+  // The borrowed card, linked where it lies exiled with this permanent; else named.
+  const cardLink = (card: string) => {
+    const exiled = Object.values(s.objects).find((x) => x.zone.endsWith('.exile') && x.card === card && x.exiledWith === id)?.id;
+    return exiled ? link(exiled) : <b>{s.setup.cards[card]!.name}</b>;
+  };
+  return (
+    <div class="gained" data-testid="gained">
+      {borrowed.map((card) => (
+        <Fragment key={card}>
+          <p class="dim linked">Has the abilities of {cardLink(card)}</p>
+          {gained.filter((g) => g.borrowed === card).map((g, i) => <p key={i} class="oracle gained-text"><ManaText text={g.text} /></p>)}
+        </Fragment>
+      ))}
+      {grantors.map((from) => (
+        <Fragment key={from}>
+          <p class="dim linked">Gained from {s.objects[from] ? link(from) : 'a permanent that has left'}</p>
+          {gained.filter((g) => g.grantor === from).map((g, i) => <p key={i} class="oracle gained-text"><ManaText text={g.text} /></p>)}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 export function CardView({ s, id, actor, waiting, siblings, choose, onAction, onNavigate, onClose }: {
   s: GameState; id: ObjectId;
   /** The player who may act from this view now (holding the device with priority), or null. */
@@ -77,7 +110,7 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
   const c = characteristics(s, o);
   const onStack = o.zone === 'stack';
   const ability = o.ability;
-  const actions: { label: string; why: string | null; act: CardAction }[] = [];
+  const actions: { label: string; why: string | null; act: CardAction; note?: string | null }[] = [];
   const who = actor ?? waiting?.player ?? null;
   // Until the holder may act, everything they could do here is greyed with the reason (PRD, "The pile sheets").
   const greyed = (why: string | null) => (actor ? why : waiting!.why);
@@ -94,7 +127,8 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
     activatedOf(s, id).forEach((a, i) => {
       if (a.mana) return; // mana is paid automatically
       if (a.zone ? !o.zone.endsWith(`.${a.zone}`) : o.zone !== 'battlefield') return; // where it works from
-      actions.push({ label: a.text, why: greyed(whyNot(s, who, { kind: 'activate', object: id, ability: i })), act: { kind: 'activate', ability: i } });
+      // Allowed, but worth knowing: Koh's "Pay 1 life: Choose…" with nothing exiled with it chooses nothing.
+      actions.push({ label: a.text, why: greyed(whyNot(s, who, { kind: 'activate', object: id, ability: i })), act: { kind: 'activate', ability: i }, note: emptyChoiceNote(s, id, i) });
     });
   }
   const rulings = card ? pool.rulings[card.oracleId] ?? [] : [];
@@ -145,6 +179,7 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
           {c.keywords.length > 0 && <p class="dim">{c.keywords.join(', ')}</p>}
           {c.restrictions.length > 0 && <p class="dim">{[...new Set(c.restrictions.map(restrictionWords))].join(', ')}</p>}
           {!ability && <p class="oracle"><ManaText text={printed.text} /></p>}
+          {!ability && <Gained s={s} id={id} link={link} />}
           {o.zone !== 'battlefield' && linkLines(s, id).map((line) => <p key={line} class="pile-link" data-testid="pile-link"><ManaText text={line} /></p>)}
           {attached.length > 0 && <p class="dim linked">Attached: {attached.map(link)}</p>}
           {hostId !== id && <p class="dim linked">{c.subtypes.includes('Aura') ? 'Enchanting' : 'Attached to'}: {link(hostId)}</p>}
@@ -158,6 +193,7 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
             {actions.map((a, i) => (
               <button key={i} class={`btn ${a.why ? 'off' : a.act.kind === 'castChoosing' ? '' : 'primary'}`} disabled={!!a.why} onClick={() => onAction(a.act)} data-testid={`action-${a.act.kind}`}>
                 <ManaText text={a.label} />{a.why && <span class="why"><ManaText text={a.why} /></span>}
+                {!a.why && a.note && <span class="why note" data-testid="action-note">{a.note}</span>}
               </button>
             )).flatMap((b, i) => (actions[i]!.act.kind === 'cast' && taps ? [b, taps] : [b]))}
           </div>

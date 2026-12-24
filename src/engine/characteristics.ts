@@ -9,7 +9,7 @@
  * timestamps (Honest Work on a creature whose static ability grants others abilities).
  */
 import type { Continuous } from './abilities';
-import { amount, holds, objects, type Characteristics, type Context, type View } from './evaluate';
+import { amount, holds, objects, type Characteristics, type Context, type Keyed, type View } from './evaluate';
 import type { Color, GameObject, GameState, ManaSymbol, ObjectId } from './types';
 
 /** 202.2: a card's colours are those of the mana symbols in its cost. */
@@ -19,6 +19,24 @@ export type { Characteristics } from './evaluate';
 
 /** A continuous effect in force: `id` names it (for the keys of abilities it grants), `ctx.source` is the permanent it comes from. */
 interface Applied { id: string; effect: Continuous; affected: (view: View) => GameObject[]; timestamp: number; ctx: Context; active: (view: View) => boolean; label: string }
+
+/** The text of a card's own activated and triggered abilities, as its script words them (what Koh would gain from it). */
+export function abilityTexts(s: GameState, card: string): string[] {
+  const own = scriptAbilities(s, card, '');
+  return [...own.activated, ...own.triggered].map((a) => a.ability.text);
+}
+
+/**
+ * The activated and triggered abilities a permanent has that aren't its own (PRD, "The card view"):
+ * each with its text and where it came from, the permanent that granted it or the card it was borrowed from.
+ */
+export function gainedAbilities(s: GameState, id: ObjectId): { text: string; grantor?: ObjectId; borrowed?: string }[] {
+  const o = s.objects[id];
+  if (!o || o.zone !== 'battlefield') return [];
+  const c = characteristics(s, o);
+  return [...c.activated, ...c.triggered].filter((a) => a.grantor || a.borrowed)
+    .map((a) => ({ text: a.ability.text, ...(a.grantor ? { grantor: a.grantor } : {}), ...(a.borrowed ? { borrowed: a.borrowed } : {}) }));
+}
 
 /** A card's own triggered and activated abilities, keyed by `prefix` and their place in its script. */
 function scriptAbilities(s: GameState, card: string, prefix: string, grantor?: ObjectId): Pick<Characteristics, 'triggered' | 'activated'> {
@@ -144,7 +162,12 @@ function compute(s: GameState): Map<ObjectId, Characteristics> {
     const g = { grantor: a.ctx.source };
     e.grants?.triggered?.forEach((ability, i) => c.triggered.push({ key: `${a.id}t${i}`, ability, ...g }));
     e.grants?.activated?.forEach((ability, i) => c.activated.push({ key: `${a.id}a${i}`, ability, ...g }));
-    if (e.grantsOf) { const own = scriptAbilities(s, e.grantsOf, `${a.id}:`); c.triggered.push(...own.triggered); c.activated.push(...own.activated); }
+    const borrowed = e.grantsOf;
+    if (borrowed) {
+      const own = scriptAbilities(s, borrowed, `${a.id}:`);
+      const tag = <T,>(k: Keyed<T>) => ({ ...k, borrowed });
+      c.triggered.push(...own.triggered.map(tag)); c.activated.push(...own.activated.map(tag));
+    }
   });
   // 122.1b: a keyword counter gives the permanent that keyword (Mai's double strike counter).
   for (const [id, c] of map) {
