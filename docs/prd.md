@@ -136,7 +136,7 @@ The one choice left is an attacker blocked by two or more creatures. Since the 2
 **State-based actions,** checked whenever a player would get priority:
 
 - A player loses at 0 life, or on drawing from an empty library.
-- A creature with 0 toughness, or with lethal damage, dies.
+- A creature with 0 toughness dies. One with lethal damage, or any damage from a deathtouch source, is destroyed, so it dies unless it's indestructible.
 - The legend rule applies.
 - +1/+1 and −1/−1 counters on the same permanent cancel in pairs.
 - An Aura with an illegal object is put into the graveyard.

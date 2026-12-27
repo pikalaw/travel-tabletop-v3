@@ -20,11 +20,14 @@ export function stateBasedActions(s: GameState): boolean {
     return true;
   }
 
-  // 704.5f, 704.5g, 704.5h: creatures with 0 toughness, lethal damage, or deathtouch damage.
+  // 704.5f, 704.5g, 704.5h: creatures with 0 toughness, lethal damage, or deathtouch damage. Lethal and
+  // deathtouch damage destroy, so an indestructible creature survives them (702.12b), but not 0 toughness.
   // The line says why when the damage lines don't: "(0 toughness)", "(deathtouch from Pirate Peddlers)".
   const why = (o: GameObject): string | null => {
-    const t = characteristics(s, o).toughness;
+    const c = characteristics(s, o);
+    const t = c.toughness;
     if (t <= 0) return ' (0 toughness)';
+    if (c.keywords.includes('indestructible')) return null;
     if (o.damage > 0 && o.damage >= t) return '';
     if (o.damage > 0 && o.deathtouchedBy !== null) return ` (deathtouch from ${o.deathtouchedBy})`;
     return null;

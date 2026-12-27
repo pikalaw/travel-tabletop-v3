@@ -1,6 +1,7 @@
 /** Jumpstart cards, batch 11: Insurgent, Hei Bai (1), Airbending, Swordmaster, Warriors, Freedom Fighters and Gliding (2) packets. */
 import { describe, expect } from 'vitest';
 import { gainedAbilities, libraryTopSeen, whyNot } from '../../src/engine/engine';
+import { stateBasedActions } from '../../src/engine/sba';
 import type { GameState, ObjectId } from '../../src/engine/types';
 import { act, decisionIs, lifeOf, passUntil, refused } from '../engine-support';
 import { board, cardTest, chars, lands, named, passBoth, settle } from './harness';
@@ -158,6 +159,22 @@ describe('Jumpstart, batch 11', () => {
     expect(refused(s, { kind: 'cast', object: ids.hand1[0]!, modes: [1], targets: [[ids.p2[0]!]] })).toMatch(/target/);
     const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, modes: [1], targets: [[ids.p2[1]!]] })));
     expect(named(t, 'Earth Rumble Wrestlers')).toHaveLength(0);
+  });
+
+  cardTest('Valorous Stance: indestructible survives lethal and deathtouch damage (702.12b), not 0 toughness', () => {
+    const { s, ids } = board({ p1: [...lands(2, 'Plains'), 'Earth Rumble Wrestlers'], hand1: ['Valorous Stance'] });
+    const wrestlers = ids.p1[2]!;
+    const t = settle(passBoth(act(s, { kind: 'cast', object: ids.hand1[0]!, modes: [0], targets: [[wrestlers]] })));
+    expect(chars(t, wrestlers).keywords).toContain('indestructible');
+    const cases: [string, (o: GameState['objects'][ObjectId]) => void, number][] = [
+      ['lethal damage', (o) => { o!.damage = 10; }, 1],
+      ['deathtouch damage', (o) => { o!.damage = 1; o!.deathtouchedBy = 'Walltop Sentries'; }, 1],
+      ['0 toughness', (o) => { o!.counters['-1/-1'] = 4; }, 0],
+    ];
+    for (const [why, mark, alive] of cases) {
+      const u = structuredClone(t); mark(u.objects[wrestlers]); stateBasedActions(u);
+      expect(named(u, 'Earth Rumble Wrestlers'), why).toHaveLength(alive);
+    }
   });
 
   cardTest('Hook Swords', () => {
