@@ -19,7 +19,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Nightmares + Siege Engines + Bounty Hunter (1)](#other-losers) | 😆 Loser | Not recorded | Played |
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
-| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Up next | None | On paper |
+| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (lost its first game, after a 6-land keep) | 0–1, turn 21 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
 Quiet Expert (Claude Haiku 5.5, prompt v13) with Lessons (1) + Learning (2) + Shrines; Lawrence went
@@ -71,7 +71,7 @@ flying. The fastest army in the [army growth](./army-growth.md) simulation.
 
 ## Kyoshi + Toph + Earthbending (1)
 
-⏳ **Up next.** Green, with a few green-white cards. 25 lands, 20 creatures, none with flying.
+⏳ **Testing.** Green, with a few green-white cards. 25 lands, 20 creatures, none with flying.
 
 **Plan.** Ramp to Avatar Kyoshi, Earthbender (8 mana, 6/6). Each combat she makes a land a creature
 with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands trample.
@@ -88,6 +88,19 @@ with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands 
 - **Weak to flyers**: three creatures with reach.
 - **Tectonic Split fights Kyoshi Warrior Exemplars**: it sacrifices half the lands, and they need eight.
 
+**Seen in play** (one game, lost on turn 21)
+
+- **Avatar Kyoshi never showed**, as feared: not among the 18 cards drawn.
+- **Flooded from the opening hand.** The kept hand was six lands and Kyoshi Warrior Exemplars (a 7-card
+  hand has six or more lands about 1.7% of the time with 25 lands); 10 of the 18 cards seen were lands.
+  The draws after the keep were normal, 4 lands in 11, so a mulligan would have helped most.
+- **The removal worked**: Allies at Last killed Walltop Sentries, and Cracked Earth Technique killed
+  Platypus-Bear.
+- **Kyoshi Warrior Exemplars and land creatures did the damage**: 8 and 5 of 15.
+- **Lost to bigger ground creatures, not flyers.** Uncle Iroh dealt 11, Aang, A Lot to Learn 10 and
+  Saber-Tooth Moose-Lion 7; Glider Kids only 3. Whirlwind Technique and Boomerang Basics sent back
+  the Exemplars and a land creature.
+
 ## Other losers
 
 - **Nightmares + Siege Engines + Bounty Hunter (1)**, black: Lawrence's sacrifice deck. In real games
@@ -102,6 +115,7 @@ with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands 
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 21 | 15: Kyoshi Warrior Exemplars 8, Forest 5, Raucous Audience 2 | `1ru4g9gob9` |
 | 2026-12-28 | Aang + Warriors + Insurgent (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 33 | 24: Kyoshi Warrior Guard 8, Aang 8, Toucan-Puffin 4, Kyoshi Warriors 3, Ally 1 | `qb0kv744y9` |
 | 2026-12-28 | Warriors + Alliance (1) + Insurgent (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 17 | 18: Toucan-Puffin 8, The Duke 6, Ally 3, Momo 1 | `t25x1h1ngy` |
 
