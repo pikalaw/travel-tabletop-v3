@@ -1,0 +1,15 @@
+deck | creatures at the start of the builder's turn 4, 6, 8, 10 | turn 8's standard error | games, failed (200 each)
+js-aang,js-warriors,js-insurgent-1 | 1.82 3.68 5.70 7.39 | ±0.15 | 200, 0
+js-aang,js-warriors,js-earth-kingdom-2 | 1.50 3.57 5.80 7.50 | ±0.17 | 200, 0
+js-aang,js-earth-kingdom-2,js-earth-rumble-1 | 1.50 3.65 5.78 7.47 | ±0.16 | 200, 0
+js-aang,js-warriors,js-earthbending-1 | 1.46 3.46 5.63 7.42 | ±0.14 | 200, 0
+js-aang,js-warriors,js-musicians | 1.38 3.26 5.52 7.29 | ±0.15 | 200, 4 (seed 1038: Error: no answer accepted at turn 13, main1: Not enough mana)
+js-alliance-2,js-insurgent-1,js-warriors | 1.67 3.73 5.41 6.53 | ±0.13 | 200, 0
+js-earth-kingdom-2,js-earth-rumble-1,js-earthbending-1 | 1.60 3.67 5.30 6.43 | ±0.11 | 200, 0
+js-earth-kingdom-2,js-earthbending-1,js-earthbending-2 | 1.48 3.58 5.21 6.36 | ±0.11 | 200, 0
+js-earth-rumble-1,js-earthbending-1,js-earth-kingdom-1 | 1.61 3.47 5.15 6.40 | ±0.12 | 200, 0
+js-musicians,js-earth-kingdom-2,js-earthbending-1 | 1.34 3.35 5.40 6.80 | ±0.13 | 200, 1 (seed 1079: Error: no answer accepted at turn 5, main1: Not enough mana)
+js-musicians,js-rebelling-1,js-firebending-2 | 1.44 3.33 5.21 6.83 | ±0.13 | 200, 7 (seed 1055: Error: no answer accepted at turn 13, main1: Not enough mana)
+js-warriors,js-hei-bai-1,bb-allies | 1.44 3.13 4.71 5.84 | ±0.11 | 200, 0
+js-nightmares,js-siege-engines,js-bounty-hunter-1 | 1.45 2.69 3.89 4.81 | ±0.09 | 200, 0
+js-lessons-1,js-learning-2,js-shrines | 0.87 2.00 3.10 4.09 | ±0.10 | 200, 0

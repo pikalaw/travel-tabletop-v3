@@ -51,6 +51,9 @@ shows and when the phone changes hands. Every behaviour there follows from them,
   to main; the workflow tags the first passing build of it (`v3.5.0`), so tags come only from it.
   A push without a bump deploys but isn't a release. Bump only when Lawrence agrees: suggest a
   release when a meaningful batch has landed ("the fixes from your last game are in; tag 3.5.1?").
+- Analyses of play (decks, matchups, game files) go in `analysis/`: one file per question, named for its
+  topic, its numbers from `scripts/<topic>.ts` and its raw output in `analysis/data/<topic>/`; add it to
+  the index in `analysis/README.md` (the layout is described there).
 - The PRD and technical design live in Claude Docs; `docs/*.md` are copies. Edit the doc, export it
   as markdown, run `python3 scripts/pad-tables.py <export> <out>`, and bring over only the changed
   sections (the export loses pictures and embeds, and escapes some characters).

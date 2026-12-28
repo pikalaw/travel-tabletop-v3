@@ -155,6 +155,14 @@ sent back as they came), and from here are tuned on their own.
 
 [v2](https://github.com/pikalaw/travel-tabletop) is the rules-free playmat.
 
+## Analysis
+
+Questions about playing the game, answered with measurements rather than guesses, in
+[analysis/](analysis/README.md):
+
+- [Army growth](analysis/army-growth.md): which decks put the most creatures on the battlefield,
+  fastest, from simulated games.
+
 ## Run it
 
 ```sh
