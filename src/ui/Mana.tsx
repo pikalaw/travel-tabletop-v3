@@ -7,7 +7,8 @@
 import type { ComponentChildren } from 'preact';
 import type { ManaSymbol } from '../engine/types';
 
-const NAMES: Record<string, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colourless' };
+/** Each kind of mana's name: "white", "colourless". */
+export const NAMES: Record<string, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colourless' };
 const COLOURS: Record<string, string> = { W: '#f4ecd2', U: '#8fc3ea', B: '#b9aab0', R: '#f0937a', G: '#8fcf98', C: '#c9c3bd' };
 
 /** One dot of one or two kinds of mana (W U B R G C), filled or hollow. */

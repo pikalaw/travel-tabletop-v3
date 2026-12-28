@@ -15,6 +15,8 @@ function thriving(name: string, own: string, other: string) {
   s = act(s, { kind: 'color', color: other as 'W' });
   const land = named(s, name)[0]!;
   expect(s.objects[land]).toMatchObject({ tapped: true, chosenColor: other });
+  const word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' }[other];
+  expect(s.events.at(-1)?.text, `${name}: the log names the colour`).toBe(`Lawrence chooses ${word} for ${name}`);
   s = structuredClone(s); s.objects[land]!.tapped = false;
   expect([...manaSources(s, 'p1').find((m) => m.id === land)!.makes].sort()).toEqual([own, other].sort());
 }

@@ -8,7 +8,7 @@ import { pool } from '../cards/pool';
 import { activatedOf, cardLinks, characteristics, emptyChoiceNote, gainedAbilities, manaSources, spellPayment, whyNot, type ManaSource } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
 import { imageOf, linkLines, nameOf, ptBreakdown, restrictionWords } from './model';
-import { Dot, ManaText } from './Mana';
+import { Dot, ManaText, NAMES } from './Mana';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useSwipe } from './swipe';
 
@@ -131,6 +131,10 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
       actions.push({ label: a.text, why: greyed(whyNot(s, who, { kind: 'activate', object: id, ability: i })), act: { kind: 'activate', ability: i }, note: emptyChoiceNote(s, id, i) });
     });
   }
+  // A Thriving land's colour, chosen as it entered: the mana it taps for, its own colour and the chosen one.
+  const made = o.zone === 'battlefield' && o.chosenColor
+    ? [...new Set([...activatedOf(s, id).filter((a) => a.mana).flatMap((a) => a.effects.flatMap((e) => ('addMana' in e && e.orChosenColor ? e.addMana : []))), o.chosenColor])]
+    : null;
   const rulings = card ? pool.rulings[card.oracleId] ?? [] : [];
   const abilityText = ability?.def.text;
   const attached = s.zones.battlefield.filter((a) => s.objects[a]!.attachedTo === id);
@@ -168,6 +172,11 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
           <h2>{ability ? `${ability.sourceName}'s ability` : c.name}</h2>
           {abilityText && <p class="ability-text">{abilityText}</p>}
           {!ability && <p class="dim">{[...c.supertypes, ...c.types].join(' ')}{c.subtypes.length ? ` — ${c.subtypes.join(' ')}` : ''}</p>}
+          {made && (
+            <p class="dim" data-testid="chosen-colour">
+              <Dot kinds={made} /> Taps for {made.map((k) => NAMES[k]).join(' or ')} ({NAMES[o.chosenColor!]} chosen as it entered)
+            </p>
+          )}
           {c.types.includes('Creature') && (
             <p data-testid="pt-breakdown">
               <b>{o.zone === 'battlefield' ? ptBreakdown(s, id) : `${c.power}/${c.toughness}`}</b>

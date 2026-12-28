@@ -17,7 +17,7 @@ import { stateBasedActions } from './sba';
 import { activatedAbilities, activatedOf, activationKey, battlefield, controlledBy, createObject, draw, event, move, obj, shuffleLibrary, spellOf, zoneOf } from './state';
 import { checkTargets, hasTargets, isLegalTarget, legalTargets, onlyChoice, targetText } from './targets';
 import { fire } from './triggers';
-import type { Choice, Decision, GameObject, GameSetup, GameState, ObjectId, PendingTrigger, PlayerId, Refusal, Step, Target, ZoneId } from './types';
+import type { Choice, Color, Decision, GameObject, GameSetup, GameState, ObjectId, PendingTrigger, PlayerId, Refusal, Step, Target, ZoneId } from './types';
 import { COLORS, PLAYERS, STEPS, eventFacts, other } from './types';
 import { addCounters, discardCard, leaveBattlefield, putOntoBattlefield, sacrifice, tap, untap } from './zones';
 import { onStack, spellAbility } from './stack';
@@ -29,6 +29,8 @@ const HAND_SIZE = 7;
 const STARTING_LIFE = 20;
 const PERMANENT_TYPES = ['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle'];
 
+/** A colour as the log says it: "chooses green". */
+const COLOR_WORDS: Record<Color, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 const playerName = (s: GameState, p: PlayerId) => s.setup.players[p].name;
 const nameOf = (s: GameState, id: ObjectId) => characteristics(s, obj(s, id)).name;
 const ctxFor = (p: PlayerId, source: ObjectId): Context => ({ controller: p, source });
@@ -413,7 +415,7 @@ function apply(s: GameState, d: Decision, c: Choice): string | null {
       if (c.kind !== 'color') return wrong(d, c);
       if (!d.options.includes(c.color)) return 'Choose one of the offered colours';
       obj(s, d.object).chosenColor = c.color;
-      event(s, `${playerName(s, p)} chooses ${c.color} for ${nameOf(s, d.object)}`);
+      event(s, `${playerName(s, p)} chooses ${COLOR_WORDS[c.color]} for ${nameOf(s, d.object)}`);
       return null;
     }
     case 'arrange': {

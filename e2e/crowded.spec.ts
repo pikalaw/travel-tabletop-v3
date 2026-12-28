@@ -1,6 +1,7 @@
 /** A crowded battlefield (PRD, "Board layout" and "Heaps"): cards keep their size, rows scroll, identical cards heap. */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { hold } from './play';
 
 const saved = JSON.parse(readFileSync(new URL('./crowded-game.json', import.meta.url), 'utf8')) as { crowded: string };
 
@@ -49,4 +50,15 @@ test('a tap on a heap acts on one of its cards, which leaves the heap', async ({
   await expect(field.locator(`[data-testid="${name}"].picked`)).toHaveCount(1); // the one attacking, on its own
   await expect(field.locator(`[data-testid="${name}"]`)).toHaveCount(drawn + 1);
   await page.screenshot({ path: 'test-results/heap-attack.png' });
+});
+
+test("a Thriving land's full view says the colour chosen as it entered and what it taps for", async ({ page }) => {
+  await openCrowded(page);
+  const thriving = page.locator('.lands .chip', { hasText: /^Thriving/ }).first();
+  await hold(page, thriving);
+  const line = page.getByTestId('card-view').getByTestId('chosen-colour');
+  // Thriving Moor (black), blue chosen in this game.
+  await expect(line).toContainText('Taps for black or blue (blue chosen as it entered)');
+  await expect(line.getByRole('img', { name: 'black or blue' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/thriving-chosen.png' });
 });
