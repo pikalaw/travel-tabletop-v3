@@ -162,6 +162,7 @@ Questions about playing the game, answered with measurements rather than guesses
 
 - [Army growth](analysis/army-growth.md): which decks put the most creatures on the battlefield,
   fastest, from simulated games.
+- [Deck log](analysis/deck-log.md): the decks played, their pros and cons, and who won.
 
 ## Run it
 

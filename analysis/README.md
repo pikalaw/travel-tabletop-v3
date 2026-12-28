@@ -6,6 +6,7 @@ go, what a game file shows. The app's own design and its measurements live in [d
 | Analysis | Question | Answer in one line | Date |
 |---|---|---|---|
 | [Army growth](./army-growth.md) | Which decks put the most creatures on the battlefield, fastest? | Aang + Warriors + Insurgent (1): about 5.7 creatures by turn 8 and 7.4 by turn 10, unopposed | 2026-12-28 |
+| [Deck log](./deck-log.md) | Which decks are worth playing, going by real games? | Warriors + Alliance (1) + Insurgent (2): won on turn 17, one game | 2026-12-28 |
 
 ## How an analysis is laid out
 
