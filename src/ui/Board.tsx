@@ -10,6 +10,7 @@ import type { GameState, ObjectId, PlayerId, Target } from '../engine/types';
 import { other } from '../engine/types';
 import { stillPassing, type PassAhead } from '../host/controller';
 import { pressIsLong } from './longpress';
+import { Pip } from './Mana';
 import { battlefieldRow, blockPairs, castableNow, heaps, imageOf, landsStrip, stackItems, stats, targetRings, turnLine, type Heap, type Permanent, type Pulse } from './model';
 
 /** What the board highlights, and where taps go. */
@@ -108,14 +109,14 @@ function LandsStrip({ s, p, marks, h, dragging }: { s: GameState; p: PlayerId; m
           const paying = c.ids.some((id) => marks.paying.has(id));
           return (
             <button key={c.name} class={`chip ${pick ? 'pickable' : ''} ${paying ? 'paying' : ''}`} data-target={pick} data-card={pick ?? c.ids[0]} onClick={() => h.onCard(pick ?? c.ids[0]!)}>
-              {c.pips.map((x, i) => <span key={i} class={`pip ${COLOR_CLASS(x.color)} ${x.tapped ? 'off' : ''}`} />)}
+              {c.pips.map((x, i) => <Pip key={i} kinds={x.kinds} off={x.tapped} />)}
               <span>{c.name}{c.ids.length > 1 ? ` ×${c.ids.length}` : ''}</span>
             </button>
           );
         })}
       </div>
       <span class="avail" {...(dragging ? { 'data-target': 'choose-lands', 'data-testid': 'choose-lands' } : {})}>
-        {dragging ? 'Choose lands' : open.length ? 'open' : ''}{open.map((c, i) => <span key={i} class={`pip ${COLOR_CLASS(c)}`} />)}
+        {dragging ? 'Choose lands' : open.length ? 'open' : ''}{open.map((kinds, i) => <Pip key={i} kinds={kinds} />)}
         {floating.map((f, i) => <span key={`f${i}`} class={`pip unspent ${f.combat ? 'combat' : ''} ${COLOR_CLASS(f.color)}`} title={f.combat ? 'until end of combat' : 'until the end of this step'} data-testid={f.combat ? 'combat-mana' : 'floating-mana'} />)}
       </span>
     </div>

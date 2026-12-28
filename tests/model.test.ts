@@ -22,7 +22,16 @@ describe('the view model', () => {
     const { s } = board({ p1: lands(2, 'Mountain') });
     const t: GameState = { ...s, players: { ...s.players, p1: { ...s.players.p1, pool: { ...s.players.p1.pool, W: 1 }, combatPool: { ...s.players.p1.combatPool, R: 2 } } } };
     expect(landsStrip(t, 'p1').floating).toEqual([{ color: 'W', combat: false }, { color: 'R', combat: true }, { color: 'R', combat: true }]);
-    expect(landsStrip(t, 'p1').open).toEqual(['R', 'R']);
+    expect(landsStrip(t, 'p1').open).toEqual([['R'], ['R']]);
+  });
+
+  it("draws a Thriving land's pip in its two colours once chosen, and a land that makes more kinds colourless", () => {
+    let { s, ids } = board({ p1: ['White Lotus Hideout'], hand1: ['Thriving Moor'] });
+    s = act(s, { kind: 'play', object: ids.hand1[0]! });
+    s = act(s, { kind: 'color', color: 'U' });
+    const chips = landsStrip(s, 'p1').chips;
+    expect(chips.find((c) => c.name === 'Thriving Moor')?.pips, 'Thriving Moor, blue chosen').toEqual([{ kinds: ['B', 'U'], tapped: true }]);
+    expect(chips.find((c) => c.name === 'White Lotus Hideout')?.pips, 'White Lotus Hideout').toEqual([{ kinds: ['C'], tapped: false }]);
   });
 
   it('names a stack item\'s targets and rings them in the caster\'s colour', () => {
@@ -96,8 +105,8 @@ describe('tapMark', () => {
     const { s, ids } = board({ p1: ['Komodo Rhino', 'Forest', 'Mountain', 'Forest'] });
     const tapped = (t: GameState, id: string): GameState => ({ ...t, objects: { ...t.objects, [id]: { ...t.objects[id]!, tapped: true } } });
     const t = tapped(tapped(s, ids.p1[1]!), ids.p1[0]!);
-    expect(tapMark(t, ids.p1[1]!)).toEqual({ kind: 'pip', color: 'G', tapped: true });
-    expect(tapMark(t, ids.p1[2]!)).toEqual({ kind: 'pip', color: 'R', tapped: false });
+    expect(tapMark(t, ids.p1[1]!)).toEqual({ kind: 'pip', kinds: ['G'], tapped: true });
+    expect(tapMark(t, ids.p1[2]!)).toEqual({ kind: 'pip', kinds: ['R'], tapped: false });
     expect(tapMark(t, ids.p1[0]!)).toEqual({ kind: 'tapped' });
     expect(tapMark(s, ids.p1[0]!)).toBeNull();
   });

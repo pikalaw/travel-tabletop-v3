@@ -11,7 +11,7 @@ import { other } from '../engine/types';
 import { toChoice, type Intent, type Need } from '../host/steps';
 import { damageNeeds, formatCost, nameOf, permanentWords, playerName, sourceRow, tapMark } from './model';
 import { CardList } from './Sheets';
-import { Dot, Generic, ManaText, Symbol, TapSymbol } from './Mana';
+import { Dot, Generic, ManaText, Pip, Symbol, TapSymbol } from './Mana';
 
 const COLOUR_NAMES: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 
@@ -113,7 +113,7 @@ function ChoiceButtons({ s, chooser, options, picked, onPick, testid, children }
   const mark = (t: Target) => {
     const m = t === 'p1' || t === 'p2' ? null : tapMark(s, t);
     if (!m) return null;
-    return m.kind === 'pip' ? <span class={`pip ${m.color} ${m.tapped ? 'off' : ''}`} role="img" aria-label={m.tapped ? 'tapped' : 'untapped'} /> : <TapSymbol />;
+    return m.kind === 'pip' ? <Pip kinds={m.kinds} off={m.tapped} label={m.tapped ? 'tapped' : 'untapped'} /> : <TapSymbol />;
   };
   return (
     <div class="chips-row">

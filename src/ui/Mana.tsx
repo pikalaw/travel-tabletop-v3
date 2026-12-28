@@ -26,6 +26,13 @@ export function Dot({ kinds, filled = true, ring = false, label, onClick, testid
     : <span class={cls} style={{ background }} role="img" aria-label={aria} data-testid={testid}>{body}</span>;
 }
 
+/** A land's pip on the lands strip and in a choice: its colour, or its two colours split (a Thriving land). */
+export function Pip({ kinds, off = false, label }: { kinds: readonly string[]; off?: boolean; label?: string }) {
+  const [a, b] = [kinds[0] ?? 'C', kinds[1]];
+  const style = b ? { background: `linear-gradient(135deg, ${COLOURS[a]} 50%, ${COLOURS[b]} 50%)` } : undefined;
+  return <span class={`pip ${a} ${off ? 'off' : ''}`} style={style} {...(label ? { role: 'img', 'aria-label': label } : {})} />;
+}
+
 /** Generic mana: a grey circle with its number. */
 export function Generic({ n, filled = true }: { n: number | string; filled?: boolean }) {
   return <span class={`mdot generic ${filled ? 'on' : 'off'}`} role="img" aria-label={`${n} generic`}>{n}</span>;

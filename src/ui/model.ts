@@ -84,10 +84,14 @@ export function linkLines(s: GameState, id: ObjectId): string[] {
 const isCreature = (s: GameState, o: GameObject) => characteristics(s, o).types.includes('Creature');
 const isLand = (s: GameState, o: GameObject) => characteristics(s, o).types.includes('Land');
 
-/** A land's pip: the colour it taps for, or colourless when it makes more than one kind (or none). */
-function landPip(s: GameState, id: ObjectId): Color | 'C' {
-  const makes = tapForMana(s, id)?.makes ?? [];
-  return makes.length === 1 ? makes[0]! : 'C';
+/**
+ * A land's pip: the colour it taps for; its two colours, split, when it makes exactly two (a Thriving
+ * land once its colour is chosen); colourless when it makes more kinds than that, or none.
+ */
+function landPip(s: GameState, id: ObjectId): (Color | 'C')[] {
+  const makes = [...new Set(tapForMana(s, id)?.makes ?? [])];
+  if (makes.length === 1) return makes;
+  return makes.length === 2 && !makes.includes('C') ? makes : ['C'];
 }
 
 /**
@@ -95,35 +99,35 @@ function landPip(s: GameState, id: ObjectId): Color | 'C' {
  * targets it"): a land that isn't a creature by its pip, as on the lands strip, dimmed when tapped;
  * anything else by the tap symbol, only when tapped.
  */
-export type TapMark = { kind: 'pip'; color: Color | 'C'; tapped: boolean } | { kind: 'tapped' } | null;
+export type TapMark = { kind: 'pip'; kinds: (Color | 'C')[]; tapped: boolean } | { kind: 'tapped' } | null;
 
 export function tapMark(s: GameState, id: ObjectId): TapMark {
   const o = s.objects[id];
   if (!o || !s.zones.battlefield.includes(id)) return null;
-  if (isLand(s, o) && !isCreature(s, o)) return { kind: 'pip', color: landPip(s, id), tapped: o.tapped };
+  if (isLand(s, o) && !isCreature(s, o)) return { kind: 'pip', kinds: landPip(s, id), tapped: o.tapped };
   return o.tapped ? { kind: 'tapped' } : null;
 }
 
 /** One chip per land name: "Mountain ×3", a pip per land, dimmed when tapped. */
-export interface LandChip { name: string; ids: ObjectId[]; pips: { color: Color | 'C'; tapped: boolean }[] }
+export interface LandChip { name: string; ids: ObjectId[]; pips: { kinds: (Color | 'C')[]; tapped: boolean }[] }
 
 /** Mana not yet spent: `combat` when it lasts until end of combat (firebending), else it empties after the step. */
 export interface Floating { color: Color | 'C'; combat: boolean }
 
 /** The lands strip: lands that aren't creatures, grouped by name, the mana still open, and mana not yet spent. */
-export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open: (Color | 'C')[]; floating: Floating[] } {
+export function landsStrip(s: GameState, p: PlayerId): { chips: LandChip[]; open: (Color | 'C')[][]; floating: Floating[] } {
   const chips = new Map<string, LandChip>();
-  const open: (Color | 'C')[] = [];
+  const open: (Color | 'C')[][] = [];
   for (const id of s.zones.battlefield) {
     const o = s.objects[id]!;
     if (o.controller !== p || !isLand(s, o) || isCreature(s, o)) continue;
     const name = characteristics(s, o).name;
-    const color = landPip(s, id);
+    const kinds = landPip(s, id);
     const chip = chips.get(name) ?? { name, ids: [], pips: [] };
     chip.ids.push(id);
-    chip.pips.push({ color, tapped: o.tapped });
+    chip.pips.push({ kinds, tapped: o.tapped });
     chips.set(name, chip);
-    if (!o.tapped && tapForMana(s, id)?.makes.length) open.push(color);
+    if (!o.tapped && tapForMana(s, id)?.makes.length) open.push(kinds);
   }
   const floating: Floating[] = [];
   for (const [pool, combat] of [[s.players[p].pool, false], [s.players[p].combatPool, true]] as const) for (const c of [...COLORS, 'C'] as const) for (let i = 0; i < pool[c]; i++) floating.push({ color: c, combat });

@@ -62,3 +62,11 @@ test("a Thriving land's full view says the colour chosen as it entered and what 
   await expect(line.getByRole('img', { name: 'black or blue' })).toBeVisible();
   await page.screenshot({ path: 'test-results/thriving-chosen.png' });
 });
+
+test("a Thriving land's pip on the lands strip is split between its two colours", async ({ page }) => {
+  await openCrowded(page);
+  // Thriving Moor (black), blue chosen in this game.
+  const pip = page.locator('.lands .chip', { hasText: /^Thriving Moor/ }).first().locator('.pip').first();
+  await expect(pip).toHaveAttribute('style', /linear-gradient/);
+  await page.locator('.lands', { has: page.locator('.chip', { hasText: /^Thriving Moor/ }) }).screenshot({ path: 'test-results/thriving-pip.png' });
+});
