@@ -210,6 +210,9 @@ button { font: inherit; color: inherit; }
 
 .prompt { flex: none; padding: 8px 10px; background: #13211a; border-top: 1px solid rgba(201, 166, 90, .5); display: flex; flex-direction: column; gap: 6px; max-height: 45dvh; overflow-y: auto; }
 .prompt p { margin: 0; }
+/* A prompt's buttons stay in view when its cards make it scroll; a vertical swipe on a card row scrolls the prompt. */
+.prompt > .row:last-child { position: sticky; bottom: -8px; margin-bottom: -8px; padding: 6px 0 8px; background: #13211a; z-index: 1; }
+.prompt .field { overscroll-behavior-y: auto; }
 .prompt .opt { text-align: left; white-space: normal; }
 .chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .chipbtn { padding: 5px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }

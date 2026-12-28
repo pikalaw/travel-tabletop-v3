@@ -157,3 +157,27 @@ test("Koh's card view says whose abilities it has and lists them; with nothing e
   await expect(view.getByTestId('action-activate').filter({ hasText: 'Pay 1 life' })).toBeEnabled();
   await page.screenshot({ path: 'test-results/koh-empty.png' });
 });
+
+test("a prompt too tall for its panel keeps its buttons in view (Tale of Momo's two card rows on a phone)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await page.goto('./');
+  await page.evaluate((game) => {
+    localStorage.clear();
+    localStorage.setItem('tt3.game.library-pick', JSON.stringify({ build: 'test', ...game }));
+  }, search);
+  await page.goto('./#game=library-pick');
+  await page.getByTestId('look').click();
+  const prompt = page.locator('.prompt').filter({ has: page.getByTestId('card-list') });
+  // The cards make the prompt scroll at this height.
+  expect(await prompt.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // Unscrolled, the Done button shows inside the prompt (not clipped below it) and is what a tap there hits.
+  const shown = await prompt.evaluate((el) => {
+    const done = el.querySelector('[data-testid=done]')!.getBoundingClientRect(), box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(done.left + done.width / 2, done.top + done.height / 2);
+    return done.bottom <= box.bottom + 1 && done.top >= box.top && hit?.closest('[data-testid=done]') !== null;
+  });
+  expect(shown).toBe(true);
+  await page.getByTestId('card-list').locator('.card.pickable').first().click();
+  await page.getByTestId('done').click();
+  await expect(page.getByTestId('card-list')).toHaveCount(0);
+});
