@@ -19,7 +19,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Nightmares + Siege Engines + Bounty Hunter (1)](#other-losers) | 😆 Loser | Not recorded | Played |
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
-| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (lost after a 6-land keep, then won twice; resilient) | 2–1 | Played |
+| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (resilient, but outdrawn in a long game) | 2–2 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
 Quiet Expert (Claude Haiku 5.5, prompt v13) with Lessons (1) + Learning (2) + Shrines; Lawrence went
@@ -108,7 +108,7 @@ them, Earthbending (BB) keeps the deck's plan best: eight earthbend effects, Roc
 Rumble to fight with land creatures, and Badgermole to give them trample. It loses Cracked Earth
 Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend). Untested in a game.
 
-**Seen in play** (three games: lost on turn 21, won on turns 17 and 22)
+**Seen in play** (four games: lost on turns 21 and 20, won on turns 17 and 22)
 
 - **Avatar Kyoshi never showed**, as feared: not among the 18 cards drawn.
 - **Flooded from the opening hand.** The kept hand was six lands and Kyoshi Warrior Exemplars (a 7-card
@@ -126,7 +126,11 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
   after Toph, Earthbending Master and Elephant-Mandrill were answered. Cracked Earth Technique and
   Rebellious Captives rebuilt the board, and The Quiet Expert resigned at 12 life on turn 22, facing
   four attackers with no creature of its own.
-- **Cracked Earth Technique was cast in every game**, the Kyoshi packet's most-used card.
+- **Cracked Earth Technique was cast in the first three games**, the Kyoshi packet's most-used card.
+- **Outdrawn in the fourth game.** The Quiet Expert drew about 10 extra cards (Gran-Gran 3, The Spirit
+  Oasis 4, Whirlwind Technique 2, Katara 1) and saw 29 cards to Lawrence's 16. Lawrence attacked only
+  once, dealing 2; Whirlwind Technique bounced Hippo-Cows and the Exemplars, and two Saber-Tooth
+  Moose-Lions (7/7, reach) arrived on turns 18 and 20. Lawrence resigned at 5 life to 23.
 - **Lost the first game to bigger ground creatures, not flyers.** Uncle Iroh dealt 11, Aang, A Lot to Learn 10 and
   Saber-Tooth Moose-Lion 7; Glider Kids only 3. Whirlwind Technique and Boomerang Basics sent back
   the Exemplars and a land creature.
@@ -145,6 +149,7 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 20 | 2: Rebellious Captives 2 | `1y6r9eyu02` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 22 | 18: Forest 9, Elephant-Mandrill 5, Rebellious Captives 4 | `7tt4wum8gu` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 17 | 16: Forest 14, Raucous Audience 2 | `1w3hxtz11q` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 21 | 15: Kyoshi Warrior Exemplars 8, Forest 5, Raucous Audience 2 | `1ru4g9gob9` |
