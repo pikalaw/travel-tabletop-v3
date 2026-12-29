@@ -20,7 +20,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
 | [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (resilient, but outdrawn in a long game) | 2–2 | Played |
-| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | ⏳ Testing (dominant; won on turns 22 and 13) | 2–0 | Played |
+| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | ⏳ Testing (dominant against Lessons; lost twice to a fast Allies deck with flyers) | 2–2 | Played |
 | [Toph + Earthbending (1) + Earth Kingdom (2)](#toph--earthbending-1--earth-kingdom-2) | 🗑️ Scratched (Lawrence's call) | 0–1, turn 25 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
@@ -141,7 +141,8 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
 
 ⏳ **Testing.** Green: the Kyoshi deck with Earthbending (2) in place of Earthbending (1).
 
-**Seen in play** (two games, won on turns 22 and 13)
+**Seen in play** (four games: won on turns 22 and 13 against Lessons (1) + Learning (2) + Shrines;
+lost on turns 13 and 16 against Aang Tutorial (BB) + Allies (BB) + Attacking (BB))
 
 - **Dominant**: The Quiet Expert (down to six cards after a mulligan) never got ahead on board after
   turn 12, and resigned at 7 life to
@@ -155,6 +156,21 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
   (one plus Solid Ground's one), and Earthbending Lesson five more: 13 counters in all. It dealt all
   14 damage, and fought Aang, A Lot to Learn and Uncle Iroh to death with two Rocky Rebukes.
 - **Solid Ground and Tale of Katara and Toph together** make each attack grow a land creature by two.
+- **Lost on turn 13 to a fast white deck** (Aang Tutorial + Allies + Attacking, The Quiet Expert on
+  Gemini Helium), on the draw. Stuck on three lands for two turns with a hand of four-drops (Toph,
+  Earth Kingdom General, Kyoshi Warrior Exemplars, Earth Kingdom Soldier), while Avatar Enthusiasts
+  grew to 5/5 from Ally triggers and Glider Kids flew over. Cycle of Renewal, which would have made a
+  fourth land, stayed in hand all game. Its only reach, Saber-Tooth Moose-Lion, was cycled for a land.
+  Path to Redemption took the last blocker. Lawrence dealt no damage.
+- **Lost again to the same deck, resigning on turn 16**, on the play. Flooded: 8 of the first 15
+  cards were lands, and Explore and Tectonic Split only made mana. Elephant-Mandrill (reach) attacked
+  into open mana and traded with a flashed-in Fire Nation Ambushers; Appa came down the next turn and
+  gave Suki flying on every attack, so Earth Kingdom Soldier could never block her. Heartless Act
+  killed Saber-Tooth Moose-Lion, the other reach, the turn it came down.
+- **The matchup against that deck looks bad** (two games, and the card counts): it has six flyers
+  and Appa, against this deck's four cards that can block a flyer; it's faster (16 cards of mana
+  value 2 or less, against 11); and its removal (Heartless Act, Path to Redemption, Airbending
+  Lesson) took the blockers that mattered.
 
 ## Toph + Earthbending (1) + Earth Kingdom (2)
 
@@ -188,6 +204,8 @@ Shrines deck)
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Aang Tutorial (BB) + Allies (BB) + Attacking (BB) | Resigned, turn 16 | 4: Earth Kingdom Soldier 4 | `93vmak87o7` |
+| 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Aang Tutorial (BB) + Allies (BB) + Attacking (BB) | Lost, turn 13 | 0 | `lt9tz2sjg4` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 13 | 14: Forest 14 | `aigbcvd3r0` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 22 | 17: Forest 14, Earth Kingdom Soldier 3 | `pk9c354rt8` |
 | 2026-12-29 | Toph + Earthbending (1) + Earth Kingdom (2) | Lessons (1) + Learning (2) + Shrines (Sokka) | Lost, turn 25 | 0 | `3j8esbto9e` |
