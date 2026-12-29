@@ -20,6 +20,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
 | [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (resilient, but outdrawn in a long game) | 2–2 | Played |
+| [Toph + Earthbending (1) + Earth Kingdom (2)](#toph--earthbending-1--earth-kingdom-2) | 🗑️ Scratched (Lawrence's call) | 0–1, turn 25 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
 Quiet Expert (Claude Haiku 5.5, prompt v13) with Lessons (1) + Learning (2) + Shrines; Lawrence went
@@ -135,6 +136,24 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
   Saber-Tooth Moose-Lion 7; Glider Kids only 3. Whirlwind Technique and Boomerang Basics sent back
   the Exemplars and a land creature.
 
+## Toph + Earthbending (1) + Earth Kingdom (2)
+
+🗑️ **Scratched**, Lawrence's call, after one game. Green. Earth Kingdom (2) in place of Kyoshi, picked
+because the [simulation](./data/deck-log/kyoshi-swaps.txt) said it builds faster.
+
+**Seen in play** (one game, against Sokka: Claude Haiku 5.5, the same Lessons (1) + Learning (2) +
+Shrines deck)
+
+- **It did build faster in the middle game**: 5 to 8 creatures from turn 12 to turn 18, against
+  Sokka's 3 to 5.
+- **It never attacked**: no attack in Lawrence's 12 turns, so it dealt no damage, while Sokka gained
+  14 life (to 34).
+- **Then Sokka out-built it**: Crescent Island Temple made three Monks, Cracked Earth Technique made
+  two land creatures, and Sokka saw 41 cards to Lawrence's 20. From turn 22 Sokka had 9 to 10
+  creatures to Lawrence's 3 to 7, attacked on turns 23 and 25, and Lawrence resigned.
+- **The simulation's limit, shown**: it measures how fast a deck builds against an opponent that
+  does nothing; it can't show a game decided by attacking, removal and card draw.
+
 ## Other losers
 
 - **Nightmares + Siege Engines + Bounty Hunter (1)**, black: Lawrence's sacrifice deck. In real games
@@ -149,6 +168,7 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-29 | Toph + Earthbending (1) + Earth Kingdom (2) | Lessons (1) + Learning (2) + Shrines (Sokka) | Lost, turn 25 | 0 | `3j8esbto9e` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 20 | 2: Rebellious Captives 2 | `1y6r9eyu02` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 22 | 18: Forest 9, Elephant-Mandrill 5, Rebellious Captives 4 | `7tt4wum8gu` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 17 | 16: Forest 14, Raucous Audience 2 | `1w3hxtz11q` |
