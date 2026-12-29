@@ -58,8 +58,8 @@ export interface Speech {
 }
 
 const COLOR_CLASS = (c: string) => (c === 'C' ? 'C' : c);
-/** A player counter's short label on the stats bar: "Exp 3". */
-const COUNTER_LABELS: Record<string, string> = { experience: 'Exp' };
+/** A player counter's symbol on the stats bar, like life's heart: "★ 3" for experience. */
+const COUNTER_SYMBOLS: Record<string, string> = { experience: '★' };
 
 function Rings({ list }: { list: { n: number; controller: PlayerId }[] | undefined }) {
   if (!list?.length) return null;
@@ -89,8 +89,8 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
         Hand <b>{st.hand}</b>{mine && handHidden ? ' · hidden' : ''}
       </button>
       {st.counters.map((c) => (
-        <span key={c.kind} class="handchip counters" data-tip={`${c.kind[0]!.toUpperCase()}${c.kind.slice(1)} counters on this player.`} data-testid={`counters-${p}-${c.kind}`}>
-          {COUNTER_LABELS[c.kind] ?? c.kind} <b>{c.n}</b>
+        <span key={c.kind} class="playercounter" data-tip={`${c.kind[0]!.toUpperCase()}${c.kind.slice(1)} counters on this player.`} data-testid={`counters-${p}-${c.kind}`}>
+          {COUNTER_SYMBOLS[c.kind] ?? c.kind} {c.n}
         </span>
       ))}
       <Rings list={rings.get(p)} />

@@ -114,6 +114,8 @@ button { font: inherit; color: inherit; }
 .stats.pickable { box-shadow: 0 0 0 2px var(--gold) inset; border-radius: 6px; cursor: pointer; }
 .stats.picked { background: rgba(201, 166, 90, .25); }
 .life { font-weight: 800; font-size: 15px; }
+/* A player's counters, beside life: "★ 3" for experience. */
+.playercounter { font-weight: 800; font-size: 15px; color: var(--gold); }
 .handchip { font-size: 12px; color: var(--ink-2); background: none; border: 0; padding: 2px 6px; }
 .handchip b { color: var(--ink); }
 .handchip.mine { border: 1px solid var(--line); background: rgba(0, 0, 0, .35); border-radius: 8px; }

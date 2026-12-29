@@ -185,7 +185,12 @@ test("a prompt too tall for its panel keeps its buttons in view (Tale of Momo's 
 test("a player's experience counters show on their stats bar, and in the full view of a card that counts them", async ({ page }) => {
   // Turn 10 of a real game: Lawrence has 1 experience counter, from Toph, Earthbending Master's landfall.
   await openFixture(page, 'experience');
-  await expect(page.getByTestId('counters-p1-experience')).toHaveText('Exp 1');
+  await expect(page.getByTestId('counters-p1-experience')).toHaveText('★ 1');
+  // It sits in the bar, after the name and clear of it (its class once collided with card counter badges).
+  const name = await page.locator('.stats .name.p1').first().boundingBox();
+  const chip = await page.getByTestId('counters-p1-experience').boundingBox();
+  expect(chip!.x, 'the chip starts after the name ends').toBeGreaterThanOrEqual(name!.x + name!.width);
+  expect(Math.abs(chip!.y + chip!.height / 2 - (name!.y + name!.height / 2)), 'on the same line').toBeLessThan(8);
   await expect(page.getByTestId('counters-p2-experience')).toHaveCount(0);
   await hold(page, page.locator('[data-testid$="-Toph, Earthbending Master"]').first());
   await expect(page.getByTestId('card-view').getByTestId('player-counters')).toHaveText('Lawrence has 1 experience counter');
