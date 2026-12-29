@@ -1,0 +1,7 @@
+deck | creatures at the start of the builder's turn 4, 6, 8, 10 | turn 8's standard error | games, failed (200 each)
+js-kyoshi,js-toph,js-earthbending-1 | 1.16 3.03 4.64 6.04 | ±0.10 | 200, 0
+bb-earthbending,js-toph,js-earthbending-1 | 1.35 3.35 5.08 6.45 | ±0.10 | 200, 0
+js-earthbending-2,js-toph,js-earthbending-1 | 1.24 3.27 4.93 6.18 | ±0.11 | 200, 0
+js-earth-rumble-1,js-toph,js-earthbending-1 | 1.38 3.42 5.09 6.43 | ±0.10 | 200, 0
+js-earth-kingdom-2,js-toph,js-earthbending-1 | 1.32 3.42 5.07 6.42 | ±0.10 | 200, 0
+js-earth-kingdom-1,js-toph,js-earthbending-1 | 1.31 3.31 4.96 6.28 | ±0.10 | 200, 0

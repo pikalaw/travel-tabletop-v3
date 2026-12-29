@@ -19,7 +19,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Nightmares + Siege Engines + Bounty Hunter (1)](#other-losers) | 😆 Loser | Not recorded | Played |
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
-| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (lost after a 6-land keep, then won easily) | 1–1 | Played |
+| [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (lost after a 6-land keep, then won twice; resilient) | 2–1 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
 Quiet Expert (Claude Haiku 5.5, prompt v13) with Lessons (1) + Learning (2) + Shrines; Lawrence went
@@ -88,7 +88,27 @@ with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands 
 - **Weak to flyers**: three creatures with reach.
 - **Tectonic Split fights Kyoshi Warrior Exemplars**: it sacrifices half the lands, and they need eight.
 
-**Seen in play** (two games: lost on turn 21, won on turn 17)
+**Without the Kyoshi packet.** Dropping Avatar Kyoshi means dropping her whole packet: Cracked Earth
+Technique, Allies at Last, Suki, Kyoshi Warrior, Elephant-Mandrill, Raucous Audience, Cycle of
+Renewal, Kyoshi Battle Fan, Tectonic Split, and a copy each of Kyoshi Warrior Exemplars, Earth Kingdom
+Soldier and Rocky Rebuke. In the [army growth](./army-growth.md) simulation, 200 games each
+([data](./data/deck-log/kyoshi-swaps.txt)), every green packet tried in its place builds faster:
+
+| In place of Kyoshi | Turn 4 | Turn 6 | Turn 8 | Turn 10 |
+|---|---|---|---|---|
+| Kyoshi (as played) | 1.16 | 3.03 | 4.64 | 6.04 |
+| Earthbending (BB) | 1.35 | 3.35 | 5.08 | 6.45 |
+| Earth Rumble (1) | 1.38 | 3.42 | 5.09 | 6.43 |
+| Earth Kingdom (2) | 1.32 | 3.42 | 5.07 | 6.42 |
+| Earth Kingdom (1) | 1.31 | 3.31 | 4.96 | 6.28 |
+| Earthbending (2) | 1.24 | 3.27 | 4.93 | 6.18 |
+
+The turn-8 standard error is about ±0.10, so the top three beat Kyoshi by about four of those. Of
+them, Earthbending (BB) keeps the deck's plan best: eight earthbend effects, Rocky Rebuke and Earth
+Rumble to fight with land creatures, and Badgermole to give them trample. It loses Cracked Earth
+Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend). Untested in a game.
+
+**Seen in play** (three games: lost on turn 21, won on turns 17 and 22)
 
 - **Avatar Kyoshi never showed**, as feared: not among the 18 cards drawn.
 - **Flooded from the opening hand.** The kept hand was six lands and Kyoshi Warrior Exemplars (a 7-card
@@ -101,8 +121,12 @@ with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands 
   Lawrence took only 2 all game (21 life to The Quiet Expert's 9 when it resigned).
 - **Fight spells made the land creatures removal too**: Rocky Rebuke, cast from an earthbent Forest,
   killed Walltop Sentries; another, from Suki, killed Uncle Iroh; Allies at Last finished the game.
-- **Avatar Kyoshi didn't show in the second game either**: two games, 34 cards, no Kyoshi. The deck
-  won without her.
+- **Avatar Kyoshi hasn't shown in three games.** The deck won two of them without her.
+- **It rebuilds.** In the third game Lawrence was down to 3 life on turn 14 and stayed at 2 from turn 18,
+  after Toph, Earthbending Master and Elephant-Mandrill were answered. Cracked Earth Technique and
+  Rebellious Captives rebuilt the board, and The Quiet Expert resigned at 12 life on turn 22, facing
+  four attackers with no creature of its own.
+- **Cracked Earth Technique was cast in every game**, the Kyoshi packet's most-used card.
 - **Lost the first game to bigger ground creatures, not flyers.** Uncle Iroh dealt 11, Aang, A Lot to Learn 10 and
   Saber-Tooth Moose-Lion 7; Glider Kids only 3. Whirlwind Technique and Boomerang Basics sent back
   the Exemplars and a land creature.
@@ -121,6 +145,7 @@ with eight +1/+1 counters, untapped and with haste. Badgermole gives such lands 
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 22 | 18: Forest 9, Elephant-Mandrill 5, Rebellious Captives 4 | `7tt4wum8gu` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 17 | 16: Forest 14, Raucous Audience 2 | `1w3hxtz11q` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 21 | 15: Kyoshi Warrior Exemplars 8, Forest 5, Raucous Audience 2 | `1ru4g9gob9` |
 | 2026-12-28 | Aang + Warriors + Insurgent (1) | Lessons (1) + Learning (2) + Shrines | Won, turn 33 | 24: Kyoshi Warrior Guard 8, Aang 8, Toucan-Puffin 4, Kyoshi Warriors 3, Ally 1 | `qb0kv744y9` |
