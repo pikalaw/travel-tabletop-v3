@@ -442,5 +442,23 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup off
   await expect(page.getByTestId('seat-gemini')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-testid^="persona-"][aria-checked="true"]')).toHaveCount(1);
   await expect(page.getByTestId('persona-bumi')).toHaveAttribute('aria-checked', 'false');
+  // A change is remembered as it's made, without starting a game; packets picked for Player 2 stay
+  // picked while the bot chooses its own.
+  await page.getByTestId('persona-bumi').click();
+  await page.getByTestId('packets-you').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p2-${id}`).click();
+  await page.getByTestId('packets-random').click();
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('tab-p2').click();
+  await expect(page.getByTestId('persona-bumi')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('packets-random')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('packets-you').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await expect(page.getByTestId(`packet-p2-${id}`)).toHaveClass(/\bon\b/);
+  await page.getByTestId('seat-person').click();
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('tab-p2').click();
+  await expect(page.getByTestId('seat-person')).toHaveAttribute('aria-checked', 'true');
   expect(errors).toEqual([]);
 });

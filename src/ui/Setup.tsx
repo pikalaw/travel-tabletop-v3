@@ -203,6 +203,9 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [title, setTitle] = useState('');
   const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; pick?: PickNote } | null>(null);
   const [opponent, setOpponent] = useState<Opponent>(() => lastOpponent(last.opponent));
+  // The bot's packets when it chooses them (or they're random), kept apart from the ones you picked for
+  // Player 2, which stay picked and remembered.
+  const [botPackets, setBotPackets] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -213,13 +216,19 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const seatNames: Record<PlayerId, string> = opponent.bot ? { ...names, p2: personaById(opponent.persona, localStorage).name } : names;
   const ready = packets.p1.length === 3 && (botChooses || packets.p2.length === 3);
 
+  // Every pick is remembered as it's made, for the next setup. Offline, Player 2 is a person only for
+  // now: the bot remembered stays remembered.
+  useEffect(() => {
+    const seat = opponent.bot || navigator.onLine ? opponent : { ...opponent, bot: !!lastSetup().opponent?.bot };
+    rememberSetup({ names, packets, colors, opponent: seat });
+  }, [names, packets, colors, opponent]);
+
   const flipCoin = () => {
     // ?seed=N fixes the game's randomness, to replay a reported game or for browser tests.
     const fixed = Number(new URLSearchParams(location.search).get('seed'));
     const seed = Number.isInteger(fixed) && fixed > 0 ? fixed : crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
     const [n] = nextInt(seedRng(seed), 2);
     const winner: PlayerId = n === 0 ? 'p1' : 'p2';
-    rememberSetup({ names, packets: { ...packets, ...(botChooses ? { p2: [] } : {}) }, colors, opponent });
     if (!opponent.bot) { setFlip({ seed, winner }); return; }
     void againstClaude(seed, winner);
   };
@@ -237,11 +246,11 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
       if (opponent.packets === 'claude') {
         setBusy(`${ai} is choosing its packets…`);
         const { packets: picked, ...pick } = await pickPackets(personaById(opponent.persona, localStorage), brain, seed, pastGamesAgainstClaude());
-        setPackets((x) => ({ ...x, p2: picked }));
+        setBotPackets(picked);
         note = { by: 'claude', ...pick };
       } else {
         if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key, opponent.provider); if (bad) { setProblem(bad); setBusy(null); return; } }
-        if (opponent.packets === 'random') setPackets((x) => ({ ...x, p2: randomPick(seed) }));
+        if (opponent.packets === 'random') setBotPackets(randomPick(seed));
         note = { by: opponent.packets === 'random' ? 'random' : 'person' };
       }
     } catch (e) {
@@ -253,7 +262,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
 
   if (flip) {
     const seats = opponent.bot ? { seats: { p2: botSeat(opponent) }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets: botChooses ? { ...packets, p2: botPackets } : packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
     if (opponent.bot && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
       const first: PlayerId = flip.pick?.by === 'claude' && !flip.pick.play ? 'p1' : 'p2';
