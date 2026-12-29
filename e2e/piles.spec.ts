@@ -181,3 +181,13 @@ test("a prompt too tall for its panel keeps its buttons in view (Tale of Momo's 
   await page.getByTestId('done').click();
   await expect(page.getByTestId('card-list')).toHaveCount(0);
 });
+
+test("a player's experience counters show on their stats bar, and in the full view of a card that counts them", async ({ page }) => {
+  // Turn 10 of a real game: Lawrence has 1 experience counter, from Toph, Earthbending Master's landfall.
+  await openFixture(page, 'experience');
+  await expect(page.getByTestId('counters-p1-experience')).toHaveText('Exp 1');
+  await expect(page.getByTestId('counters-p2-experience')).toHaveCount(0);
+  await hold(page, page.locator('[data-testid$="-Toph, Earthbending Master"]').first());
+  await expect(page.getByTestId('card-view').getByTestId('player-counters')).toHaveText('Lawrence has 1 experience counter');
+  await page.screenshot({ path: 'test-results/experience.png' });
+});

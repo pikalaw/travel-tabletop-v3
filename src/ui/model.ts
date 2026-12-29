@@ -43,6 +43,8 @@ export interface Stats {
   /** Lesson cards in the graveyard, which several cards count. */
   lessons: number;
   exile: number;
+  /** Counters on the player, by kind, those it has one or more of (experience): public. */
+  counters: { kind: string; n: number }[];
 }
 
 export function stats(s: GameState, p: PlayerId): Stats {
@@ -53,7 +55,23 @@ export function stats(s: GameState, p: PlayerId): Stats {
     hand: s.zones[`${p}.hand`].length, library: s.zones[`${p}.library`].length,
     graveyard: grave.length, lessons: grave.filter((id) => characteristics(s, s.objects[id]!).subtypes.includes('Lesson')).length,
     exile: exile.length,
+    counters: Object.entries(s.players[p].counters).filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, n })),
   };
+}
+
+/**
+ * For a card whose text counts a player's counters ("the number of experience counters you have"):
+ * how many its controller has of each kind it names, for its full view (PRD, "The card view").
+ */
+export function playerCountersFor(s: GameState, id: ObjectId): { player: PlayerId; kind: string; n: number }[] {
+  const o = s.objects[id];
+  if (!o) return [];
+  const text = s.setup.cards[o.card]?.text ?? '';
+  const p = o.controller;
+  return [...text.matchAll(/(\w+) counters? you have|you get an? (\w+) counter/gi)]
+    .map((m) => (m[1] ?? m[2])!.toLowerCase())
+    .filter((kind, i, all) => all.indexOf(kind) === i)
+    .map((kind) => ({ player: p, kind, n: s.players[p].counters[kind] ?? 0 }));
 }
 
 /** What the player `by` may cast or play from this pile right now: the icon says "· cast" (PRD, "The pile icons"). */

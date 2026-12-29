@@ -7,7 +7,7 @@ import { Fragment, type ComponentChild } from 'preact';
 import { pool } from '../cards/pool';
 import { activatedOf, cardLinks, characteristics, emptyChoiceNote, gainedAbilities, manaSources, spellPayment, whyNot, type ManaSource } from '../engine/engine';
 import type { GameState, ObjectId, PlayerId } from '../engine/types';
-import { imageOf, linkLines, nameOf, ptBreakdown, restrictionWords } from './model';
+import { imageOf, linkLines, nameOf, playerCountersFor, playerName, ptBreakdown, restrictionWords } from './model';
 import { Dot, ManaText, NAMES } from './Mana';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useSwipe } from './swipe';
@@ -172,6 +172,11 @@ export function CardView({ s, id, actor, waiting, siblings, choose, onAction, on
           <h2>{ability ? `${ability.sourceName}'s ability` : c.name}</h2>
           {abilityText && <p class="ability-text">{abilityText}</p>}
           {!ability && <p class="dim">{[...c.supertypes, ...c.types].join(' ')}{c.subtypes.length ? ` — ${c.subtypes.join(' ')}` : ''}</p>}
+          {o.zone === 'battlefield' && playerCountersFor(s, id).map((c) => (
+            <p key={c.kind} class="dim" data-testid="player-counters">
+              {playerName(s, c.player)} has {c.n} {c.kind} counter{c.n === 1 ? '' : 's'}
+            </p>
+          ))}
           {made && (
             <p class="dim" data-testid="chosen-colour">
               <Dot kinds={made} /> Taps for {made.map((k) => NAMES[k]).join(' or ')} ({NAMES[o.chosenColor!]} chosen as it entered)

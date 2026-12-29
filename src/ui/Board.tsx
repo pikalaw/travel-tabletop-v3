@@ -58,6 +58,8 @@ export interface Speech {
 }
 
 const COLOR_CLASS = (c: string) => (c === 'C' ? 'C' : c);
+/** A player counter's short label on the stats bar: "Exp 3". */
+const COUNTER_LABELS: Record<string, string> = { experience: 'Exp' };
 
 function Rings({ list }: { list: { n: number; controller: PlayerId }[] | undefined }) {
   if (!list?.length) return null;
@@ -86,6 +88,11 @@ function StatsBar({ s, p, mine, handHidden, marks, rings, h, ahead, speech }: {
       <button class={`handchip ${mine ? 'mine' : ''}`} data-tip={mine ? 'Hide or show your hand.' : h.onTheirHand ? 'Open this hand as it was then.' : 'Cards in hand. Only its owner sees them.'} onClick={(e) => { if (mine) { e.stopPropagation(); h.onHandChip(); } else if (h.onTheirHand) { e.stopPropagation(); h.onTheirHand(p); } }} data-testid={`hand-${p}`}>
         Hand <b>{st.hand}</b>{mine && handHidden ? ' · hidden' : ''}
       </button>
+      {st.counters.map((c) => (
+        <span key={c.kind} class="handchip counters" data-tip={`${c.kind[0]!.toUpperCase()}${c.kind.slice(1)} counters on this player.`} data-testid={`counters-${p}-${c.kind}`}>
+          {COUNTER_LABELS[c.kind] ?? c.kind} <b>{c.n}</b>
+        </span>
+      ))}
       <Rings list={rings.get(p)} />
       {stillPassing(s, ahead) && <span class="passing" data-testid={`passing-${p}`}>passes {ahead!.until === 'combat' ? 'this combat' : 'this turn'}</span>}
       <span class="icons">

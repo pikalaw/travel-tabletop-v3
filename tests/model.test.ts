@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { act } from './engine-support';
 import { board, lands, passBoth, settle } from './cards/harness';
-import { battlefieldRow, beats, blockPairs, damageNeeds, heaps, landsStrip, permanentWords, ptBreakdown, siblings, stackItems, tapMark, targetRings } from '../src/ui/model';
+import { battlefieldRow, beats, blockPairs, damageNeeds, heaps, landsStrip, permanentWords, playerCountersFor, ptBreakdown, siblings, stackItems, stats, tapMark, targetRings } from '../src/ui/model';
 import type { GameState } from '../src/engine/types';
 
 describe('the view model', () => {
@@ -97,6 +97,19 @@ describe('the view model', () => {
     const guard = battlefieldRow(after, 'p2').find((p) => p.id === ids.p2[1])!;
     expect(guard.attached.map((a) => [a.id, a.controller])).toEqual([[aura, 'p1']]);
     expect(siblings(after, aura, null)).toEqual([ids.p2[0], aura, ids.p2[1]]);
+  });
+});
+
+describe('player counters', () => {
+  it('the stats bar lists the counters a player has, and a card that counts them says how many its controller has', () => {
+    const { s, ids } = board({ p1: ['Toph, Earthbending Master'], p2: ['Forest'] });
+    expect(stats(s, 'p1').counters, 'none yet').toEqual([]);
+    expect(playerCountersFor(s, ids.p1[0]!)).toEqual([{ player: 'p1', kind: 'experience', n: 0 }]);
+    s.players.p1.counters.experience = 3;
+    expect(stats(s, 'p1').counters).toEqual([{ kind: 'experience', n: 3 }]);
+    expect(stats(s, 'p2').counters, "the opponent's").toEqual([]);
+    expect(playerCountersFor(s, ids.p1[0]!)).toEqual([{ player: 'p1', kind: 'experience', n: 3 }]);
+    expect(playerCountersFor(s, ids.p2[0]!), 'a card that names none').toEqual([]);
   });
 });
 
