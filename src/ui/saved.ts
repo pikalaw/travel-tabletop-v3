@@ -151,13 +151,19 @@ export function pastGamesAgainstClaude(): PastGame[] {
   });
 }
 
-/** The last names, packets and colours picked, to pre-fill the next setup. */
-export function lastSetup(): Partial<Pick<GameSpec, 'names' | 'packets' | 'colors'>> {
-  try { return JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<GameSpec>; } catch { return {}; }
+/** Player 2's seat as last set up: a person, or a bot with its persona and how its packets were chosen. */
+export interface LastOpponent { bot: boolean; provider: string; persona: string; packets: string }
+
+type LastSetup = Pick<GameSpec, 'names' | 'packets' | 'colors'> & { opponent: LastOpponent };
+
+/** The last names, packets, colours and Player 2's seat, to pre-fill the next setup. */
+export function lastSetup(): Partial<LastSetup> {
+  try { return JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<LastSetup>; } catch { return {}; }
 }
 
-export function rememberSetup(spec: Pick<GameSpec, 'names' | 'packets' | 'colors'>): void {
-  try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names: spec.names, packets: spec.packets, colors: spec.colors })); } catch { /* not remembered */ }
+export function rememberSetup(setup: LastSetup): void {
+  const { names, packets, colors, opponent } = setup;
+  try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names, packets, colors, opponent })); } catch { /* not remembered */ }
 }
 
 /** A fresh game id, short enough for the address bar. */

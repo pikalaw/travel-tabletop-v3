@@ -427,5 +427,20 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup off
   expect(saved.spec.packets.p2).toHaveLength(3);
   expect(saved.moves).toBeGreaterThan(0);
   expect(saved.provider).toBe('gemini');
+  // The next setup starts with the same Player 2: Gemini, Bumi, Gemini picking.
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('tab-p2').click();
+  await expect(page.getByTestId('seat-gemini')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('persona-bumi')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('packets-claude')).toHaveAttribute('aria-checked', 'true');
+  // A remembered persona that's since gone is the first one.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('tt3.setup')!); s.opponent.persona = 'gone'; localStorage.setItem('tt3.setup', JSON.stringify(s)); });
+  await page.goto('./');
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('tab-p2').click();
+  await expect(page.getByTestId('seat-gemini')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-testid^="persona-"][aria-checked="true"]')).toHaveCount(1);
+  await expect(page.getByTestId('persona-bumi')).toHaveAttribute('aria-checked', 'false');
   expect(errors).toEqual([]);
 });

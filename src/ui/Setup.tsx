@@ -21,7 +21,7 @@ import type { BotSeat } from '../host/seats';
 import { pickPackets, randomPick, type PickNote } from '../host/ai/packets';
 import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
 import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM, thinkingSetting } from '../host/ai/device';
-import { lastSetup, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
+import { lastSetup, type LastOpponent, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
 
 const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
 
@@ -44,6 +44,20 @@ function botSeat(o: Opponent): BotSeat {
   const brain = deviceBrain(localStorage, o.provider, thinking);
   const persona = personaById(o.persona, localStorage);
   return { kind: o.provider, persona: o.persona, ...(brain ? { model: brain.modelFor(persona), prompt: brain.version } : {}), thinking };
+}
+
+const PACKET_WAYS: PacketWay[] = ['claude', 'random', 'you'];
+
+/**
+ * Player 2's seat as last set up, each part kept only while it still works here: a persona since
+ * deleted is the first, a bot whose key was removed is the first bot with a key, and offline it's a person.
+ */
+function lastOpponent(saved?: LastOpponent): Opponent {
+  const providers = (() => { try { return providersWithKey(localStorage); } catch { return []; } })();
+  const provider = providers.find((p) => p === saved?.provider) ?? providers[0] ?? 'claude';
+  const persona = allPersonas(localStorage).some((p) => p.id === saved?.persona) ? saved!.persona : PERSONAS[0]!.id;
+  const packets = PACKET_WAYS.find((w) => w === saved?.packets) ?? 'claude';
+  return { bot: !!saved?.bot && navigator.onLine, provider, persona, packets };
 }
 
 /** Player 2: a person, or a bot (Claude or Gemini) with its persona and how its packets are chosen. */
@@ -188,7 +202,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [who, setWho] = useState<PlayerId>('p1');
   const [title, setTitle] = useState('');
   const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; pick?: PickNote } | null>(null);
-  const [opponent, setOpponent] = useState<Opponent>(() => ({ bot: false, persona: PERSONAS[0]!.id, packets: 'claude', provider: (() => { try { return providersWithKey(localStorage)[0] ?? 'claude'; } catch { return 'claude'; } })() }));
+  const [opponent, setOpponent] = useState<Opponent>(() => lastOpponent(last.opponent));
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -205,7 +219,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     const seed = Number.isInteger(fixed) && fixed > 0 ? fixed : crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
     const [n] = nextInt(seedRng(seed), 2);
     const winner: PlayerId = n === 0 ? 'p1' : 'p2';
-    rememberSetup({ names, packets: { ...packets, ...(botChooses ? { p2: [] } : {}) }, colors });
+    rememberSetup({ names, packets: { ...packets, ...(botChooses ? { p2: [] } : {}) }, colors, opponent });
     if (!opponent.bot) { setFlip({ seed, winner }); return; }
     void againstClaude(seed, winner);
   };
