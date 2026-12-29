@@ -20,7 +20,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
 | [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (resilient, but outdrawn in a long game) | 2–2 | Played |
-| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | ⏳ Testing (dominant first game) | 1–0, turn 22 | Played |
+| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | ⏳ Testing (dominant; won on turns 22 and 13) | 2–0 | Played |
 | [Toph + Earthbending (1) + Earth Kingdom (2)](#toph--earthbending-1--earth-kingdom-2) | 🗑️ Scratched (Lawrence's call) | 0–1, turn 25 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
@@ -141,7 +141,7 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
 
 ⏳ **Testing.** Green: the Kyoshi deck with Earthbending (2) in place of Earthbending (1).
 
-**Seen in play** (one game, won on turn 22)
+**Seen in play** (two games, won on turns 22 and 13)
 
 - **Dominant**: The Quiet Expert (down to six cards after a mulligan) never got ahead on board after
   turn 12, and resigned at 7 life to
@@ -150,6 +150,11 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
   Earth Technique on turn 8; Earth Kingdom Soldier dealt 3.
 - **Rocky Rebuke from a big Forest killed a Saber-Tooth Moose-Lion** (7/7) on the last turn.
 - **Avatar Kyoshi still didn't show**, and wasn't needed.
+- **One Forest won the second game alone, on turn 13.** Solid Ground earthbent it with four counters
+  (three plus one) on turn 7; Tale of Katara and Toph then gave it two more each time it attacked
+  (one plus Solid Ground's one), and Earthbending Lesson five more: 13 counters in all. It dealt all
+  14 damage, and fought Aang, A Lot to Learn and Uncle Iroh to death with two Rocky Rebukes.
+- **Solid Ground and Tale of Katara and Toph together** make each attack grow a land creature by two.
 
 ## Toph + Earthbending (1) + Earth Kingdom (2)
 
@@ -183,6 +188,7 @@ Shrines deck)
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 13 | 14: Forest 14 | `aigbcvd3r0` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 22 | 17: Forest 14, Earth Kingdom Soldier 3 | `pk9c354rt8` |
 | 2026-12-29 | Toph + Earthbending (1) + Earth Kingdom (2) | Lessons (1) + Learning (2) + Shrines (Sokka) | Lost, turn 25 | 0 | `3j8esbto9e` |
 | 2026-12-28 | Kyoshi + Toph + Earthbending (1) | Lessons (1) + Learning (2) + Shrines | Lost, turn 20 | 2: Rebellious Captives 2 | `1y6r9eyu02` |
