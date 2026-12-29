@@ -448,6 +448,8 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup off
   await page.getByTestId('packets-you').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p2-${id}`).click();
   await page.getByTestId('packets-random').click();
+  // The pick is saved just after the screen updates: wait for it before leaving (CI is slow enough to beat it).
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tt3.setup')!).opponent.packets)).toBe('random');
   await page.goto('./');
   await page.getByTestId('new-game').click();
   await page.getByTestId('tab-p2').click();
@@ -456,6 +458,7 @@ test('Gemini plays a persona: Settings keeps its key beside Claude\'s; setup off
   await page.getByTestId('packets-you').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await expect(page.getByTestId(`packet-p2-${id}`)).toHaveClass(/\bon\b/);
   await page.getByTestId('seat-person').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tt3.setup')!).opponent.bot)).toBe(false);
   await page.goto('./');
   await page.getByTestId('new-game').click();
   await page.getByTestId('tab-p2').click();
