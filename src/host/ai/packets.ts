@@ -119,14 +119,20 @@ export function checkPick(input: { options?: number[]; option?: number }): strin
   return null; // without "option", it plays first: its packets are what matters
 }
 
-/** Three random packets, the same for a seed: the fallback, and "Random" in setup. */
-export function randomPick(seed: number): string[] {
+/** Three random packets for each of these players, the same for a seed: each player's draw is their own, so two may share a packet. */
+export function randomDecks(seed: number, players: PlayerId[]): Partial<Record<PlayerId, string[]>> {
   let rng = seedRng(seed);
-  const left = [...PICKABLE];
-  const out: string[] = [];
-  for (let i = 0; i < 3; i++) { const [k, next] = nextInt(rng, left.length); rng = next; out.push(left.splice(k, 1)[0]!.id); }
-  return out;
+  const draw = () => {
+    const left = [...PICKABLE];
+    const out: string[] = [];
+    for (let i = 0; i < 3; i++) { const [k, next] = nextInt(rng, left.length); rng = next; out.push(left.splice(k, 1)[0]!.id); }
+    return out;
+  };
+  return Object.fromEntries(players.map((p) => [p, draw()]));
 }
+
+/** One player's three random packets for a seed: a bot's when its own pick fails. */
+export const randomPick = (seed: number): string[] => randomDecks(seed, ['p2']).p2!;
 
 /** The persona's packets and its play-or-draw choice: its provider asks. */
 export const pickPackets = (persona: Persona, brain: Brain, seed: number, history: PastGame[] = []): Promise<PacketPick> => brain.pickDecks(persona, history, seed);

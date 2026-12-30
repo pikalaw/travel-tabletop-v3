@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, rematchOf, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isBot, people, seatsOf } from '../src/host/seats';
 import { printing } from '../src/cards/pool';
@@ -32,6 +32,24 @@ function finished(x: Session): Session {
 
 describe('saved games', () => {
   beforeEach(() => store.clear());
+
+  it('rematches with the same decks, and a fresh draw for a player whose packets were random', () => {
+    const last = spec('a');
+    expect(rematchOf(last, 8)).toMatchObject({ names: last.names, seed: 8, packets: last.packets });
+    expect(rematchOf(last, 8).id).not.toBe('a');
+    const mine = rematchOf({ ...last, random: ['p1'] }, 8);
+    expect(mine.packets.p2).toEqual(last.packets.p2);
+    expect(mine.packets.p1).not.toEqual(last.packets.p1);
+    // The next rematch draws again, and both players' draws are their own.
+    expect(rematchOf({ ...mine, first: 'p1' }, 9).packets.p1).not.toEqual(mine.packets.p1);
+    const both = rematchOf({ ...last, random: ['p1', 'p2'] }, 8).packets;
+    for (const p of [both.p1, both.p2]) expect(new Set(p).size).toBe(3);
+    expect(both.p1).not.toEqual(both.p2);
+    // A game saved before `random` was kept, against a bot on random packets.
+    const earlierBot = rematchOf({ ...last, pick: { by: 'random' } }, 8).packets;
+    expect(earlierBot.p1).toEqual(last.packets.p1);
+    expect(earlierBot.p2).not.toEqual(last.packets.p2);
+  });
 
   it("opens a game saved by 3.17.2, whose pool had other products' printings of some cards, and replays it the same", () => {
     store.setItem(`tt3.game.${earlier.saved.spec.id}`, JSON.stringify(earlier.saved));

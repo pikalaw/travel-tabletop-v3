@@ -348,3 +348,40 @@ test('setup sums up a picked deck: creatures by cost, flyers, reach, removal, an
   await expect(facts).toContainText('Hybrid, castable with your blue mana: Sokka, Lateral Strategist, Cat-Owl.');
   await facts.screenshot({ path: 'test-results/deck-summary.png' });
 });
+
+test('a player on random packets sees the draw at the coin flip, keeps their own ticks, and gets a fresh draw in a rematch', async ({ page }) => {
+  await page.goto('./?seed=7');
+  await page.getByTestId('new-game').click();
+  for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
+  await page.getByTestId('random-p1').click();
+  await expect(page.getByTestId('packet-p1-bb-firebending')).toHaveCount(0);
+  await expect(page.getByTestId('tab-p1')).toContainText('random');
+  await expect(page.getByTestId('start')).toBeDisabled();
+  await page.getByTestId('tab-p2').click();
+  for (const id of ['bb-waterbending', 'bb-allies', 'bb-spells']) await page.getByTestId(`packet-p2-${id}`).click();
+  // Remembered without starting a game, with the ticks made before it.
+  await expect.poll(() => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('tt3.setup')!); return [s.random, s.packets.p2.length]; })).toEqual([{ p1: true, p2: false }, 3]);
+  await page.goto('./?seed=7');
+  await page.getByTestId('new-game').click();
+  await expect(page.getByTestId('random-p1')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('pick-p1').click();
+  await expect(page.getByTestId('packet-p1-bb-firebending')).toHaveClass(/\bon\b/);
+  await page.getByTestId('random-p1').click();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('random-packets-p2')).toHaveCount(0);
+  const draw = await page.getByTestId('random-packets-p1').textContent();
+  expect(draw!.split(', ')).toHaveLength(3);
+  await page.screenshot({ path: 'test-results/random-packets.png' });
+  await page.getByTestId('play-first').click();
+  await page.getByTestId('look').click(); await page.getByTestId('keep').click();
+  await page.getByTestId('look').click(); await page.getByTestId('keep').click();
+  await page.getByTestId('look').click();
+  await page.getByTestId('menu').click();
+  await page.getByTestId('resign').click();
+  await page.getByTestId('confirm-resign').click();
+  await page.getByRole('button', { name: 'Rematch' }).click();
+  await expect(page.getByTestId('random-packets-p1')).toBeVisible();
+  expect(await page.getByTestId('random-packets-p1').textContent()).not.toBe(draw);
+  await page.getByTestId('play-first').click();
+  await expect(page.getByTestId('look')).toBeVisible();
+});

@@ -13,7 +13,7 @@ import { playedBy } from '../host/ai/brain';
 import type { Seat } from '../host/ai/seat';
 import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
 import { spent } from '../host/ai/driver';
-import type { PastGame, PickNote } from '../host/ai/packets';
+import { randomDecks, type PastGame, type PickNote } from '../host/ai/packets';
 import { persona } from '../host/ai/personas';
 import { BUILD_ID } from '../version';
 
@@ -32,6 +32,8 @@ export interface GameSpec {
   seats?: Partial<Record<PlayerId, SavedSeat>>;
   /** Against Claude: who picked Claude's packets, and Claude's reasons when it did. */
   pick?: PickNote;
+  /** The players whose packets were drawn at random: a rematch draws them again. */
+  random?: PlayerId[];
 }
 
 /** What the home screen lists about a saved game. */
@@ -154,16 +156,27 @@ export function pastGamesAgainstClaude(): PastGame[] {
 /** Player 2's seat as last set up: a person, or a bot with its persona and how its packets were chosen. */
 export interface LastOpponent { bot: boolean; provider: string; persona: string; packets: string }
 
-type LastSetup = Pick<GameSpec, 'names' | 'packets' | 'colors'> & { opponent: LastOpponent };
+type LastSetup = Pick<GameSpec, 'names' | 'packets' | 'colors'> & { opponent: LastOpponent; random: Record<PlayerId, boolean> };
 
-/** The last names, packets, colours and Player 2's seat, to pre-fill the next setup. */
+/** The last names, packets, colours, Player 2's seat and which people chose random packets, to pre-fill the next setup. */
 export function lastSetup(): Partial<LastSetup> {
   try { return JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<LastSetup>; } catch { return {}; }
 }
 
 export function rememberSetup(setup: LastSetup): void {
-  const { names, packets, colors, opponent } = setup;
-  try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names, packets, colors, opponent })); } catch { /* not remembered */ }
+  const { names, packets, colors, opponent, random } = setup;
+  try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names, packets, colors, opponent, random })); } catch { /* not remembered */ }
+}
+
+/**
+ * A rematch: the same players and decks with a fresh seed, except that a player whose packets were
+ * random gets a fresh draw (PRD, "Rules and formats"). Who plays first is still to choose.
+ */
+export function rematchOf(spec: GameSpec, seed: number): Omit<GameSpec, 'first'> {
+  const { first: _first, ...rest } = spec;
+  // Games saved before `random` was kept say only that the bot's packets, always Player 2's, were random.
+  const random: PlayerId[] = spec.random ?? (spec.pick?.by === 'random' ? ['p2'] : []);
+  return { ...rest, id: newGameId(), seed, random, packets: { ...spec.packets, ...randomDecks(seed, random) } };
 }
 
 /** A fresh game id, short enough for the address bar. */

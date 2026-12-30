@@ -17,8 +17,8 @@ import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
 import { checkKey, failureText, PROVIDER_NAMES } from '../host/ai/failures';
 import type { ProviderId } from '../host/ai/brain';
-import type { BotSeat } from '../host/seats';
-import { pickPackets, randomPick, type PickNote } from '../host/ai/packets';
+import { isBot, seatsOf, type BotSeat } from '../host/seats';
+import { packetName, pickPackets, randomDecks, type PickNote } from '../host/ai/packets';
 import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
 import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM, thinkingSetting } from '../host/ai/device';
 import { lastSetup, type LastOpponent, newGameId, pastGamesAgainstClaude, rememberSetup, titleOf, type GameSpec } from './saved';
@@ -124,10 +124,19 @@ function DeckFacts({ packets, who }: { packets: string[]; who: PlayerId }) {
   );
 }
 
-function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColor }: {
+/** A person's packets when they were drawn at random, shown before anyone chooses to play or draw first. A bot's stay its own. */
+export function RandomPackets({ spec }: { spec: Pick<GameSpec, 'names' | 'packets' | 'seats' | 'random'> }) {
+  const people = (spec.random ?? []).filter((p) => !isBot(seatsOf(spec.seats), p));
+  return <>{people.map((p) => <p key={p} data-testid={`random-packets-${p}`}><span class={`who ${p}`}>{spec.names[p]}</span>'s packets: {spec.packets[p].map(packetName).join(', ')}</p>)}</>;
+}
+
+function Picker({ who, name, picked, colors, otherName, random, onRandom, onName, onToggle, onColor }: {
   who: PlayerId; name: string; picked: string[]; colors: Record<PlayerId, string>; otherName: string;
   /** Absent for a seat that is Claude's: it takes its persona's name. */
-  onName?: ((n: string) => void) | undefined; onToggle: (id: string) => void; onColor: (id: string) => void;
+  onName?: ((n: string) => void) | undefined;
+  /** Whether this person's packets are drawn at random; no `onRandom` for a bot's seat, which has its own choice (SeatChoice). */
+  random: boolean; onRandom?: ((random: boolean) => void) | undefined;
+  onToggle: (id: string) => void; onColor: (id: string) => void;
 }) {
   const theirs = colors[other(who)];
   const deckColors = [...new Set(picked.flatMap((id) => packetColors(pool.packets.find((p) => p.id === id)!)))];
@@ -152,6 +161,14 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
         ))}
       </div>
       {hardToTell(colors.p1, colors.p2) && <p class="color-note" data-testid="color-note">Red and green look alike to some colour-blind players.</p>}
+      {onRandom && (
+        <div class="choice-list" role="radiogroup" aria-label="Your packets">
+          {([[false, 'You pick'], [true, 'Random']] as const).map(([way, label]) => (
+            <button key={label} role="radio" aria-checked={random === way} class={`btn ${random === way ? 'on' : ''}`} onClick={() => onRandom(way)} data-testid={`${way ? 'random' : 'pick'}-${who}`}>{label}</button>
+          ))}
+        </div>
+      )}
+      {random ? <p class="dim small">Three packets at random, drawn when you tap Start.</p> : <>
       <p class="deck-line">Deck: {picked.length} of 3 packets · {picked.length * 20} cards <Pips colors={COLOR_ORDER.filter((c) => deckColors.includes(c))} /></p>
       {picked.length === 3 && <DeckFacts packets={picked} who={who} />}
       {/* The packet guide (PRD, "Choosing packets"): a page the app ships and keeps offline, built by scripts/packet-guide.ts. */}
@@ -177,6 +194,7 @@ function Picker({ who, name, picked, colors, otherName, onName, onToggle, onColo
           </ul>
         </div>
       ))}
+      </>}
     </section>
   );
 }
@@ -201,11 +219,11 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   const [colors, setColors] = useState<Record<PlayerId, string>>(() => colorsOf(last.colors));
   const [who, setWho] = useState<PlayerId>('p1');
   const [title, setTitle] = useState('');
-  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; pick?: PickNote } | null>(null);
+  const [flip, setFlip] = useState<{ seed: number; winner: PlayerId; packets: Record<PlayerId, string[]>; pick?: PickNote } | null>(null);
   const [opponent, setOpponent] = useState<Opponent>(() => lastOpponent(last.opponent));
-  // The bot's packets when it chooses them (or they're random), kept apart from the ones you picked for
-  // Player 2, which stay picked and remembered.
-  const [botPackets, setBotPackets] = useState<string[]>([]);
+  // Whether each person's packets are random. The packets drawn, or chosen by a bot, go to the flip
+  // alone: the ones you picked stay picked and remembered.
+  const [random, setRandom] = useState<Record<PlayerId, boolean>>({ p1: !!last.random?.p1, p2: !!last.random?.p2 });
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -214,14 +232,16 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
   // A seat that is Claude's takes its persona's name ("Bumi"); the name typed for that seat is kept
   // for a game between two people.
   const seatNames: Record<PlayerId, string> = opponent.bot ? { ...names, p2: personaById(opponent.persona, localStorage).name } : names;
-  const ready = packets.p1.length === 3 && (botChooses || packets.p2.length === 3);
+  const isRandom = (p: PlayerId) => (p === 'p2' && opponent.bot ? opponent.packets === 'random' : random[p]);
+  const randomPlayers = (['p1', 'p2'] as const).filter(isRandom);
+  const ready = (['p1', 'p2'] as const).every((p) => isRandom(p) || (p === 'p2' && botChooses) || packets[p].length === 3);
 
   // Every pick is remembered as it's made, for the next setup. Offline, Player 2 is a person only for
   // now: the bot remembered stays remembered.
   useEffect(() => {
     const seat = opponent.bot || navigator.onLine ? opponent : { ...opponent, bot: !!lastSetup().opponent?.bot };
-    rememberSetup({ names, packets, colors, opponent: seat });
-  }, [names, packets, colors, opponent]);
+    rememberSetup({ names, packets, colors, opponent: seat, random });
+  }, [names, packets, colors, opponent, random]);
 
   const flipCoin = () => {
     // ?seed=N fixes the game's randomness, to replay a reported game or for browser tests.
@@ -229,46 +249,48 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     const seed = Number.isInteger(fixed) && fixed > 0 ? fixed : crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
     const [n] = nextInt(seedRng(seed), 2);
     const winner: PlayerId = n === 0 ? 'p1' : 'p2';
-    if (!opponent.bot) { setFlip({ seed, winner }); return; }
-    void againstClaude(seed, winner);
+    const drawn = { ...packets, ...randomDecks(seed, randomPlayers) };
+    if (!opponent.bot) { setFlip({ seed, winner, packets: drawn }); return; }
+    void againstClaude(seed, winner, drawn);
   };
 
   /** Before a game against Claude: the key works (D24), and Claude's packets are chosen. */
-  const againstClaude = async (seed: number, winner: PlayerId) => {
+  const againstClaude = async (seed: number, winner: PlayerId, drawn: Record<PlayerId, string[]>) => {
     setProblem(null);
     const ai = PROVIDER_NAMES[opponent.provider];
     const brain = deviceBrain(localStorage, opponent.provider, thinkingSetting(localStorage, opponent.provider));
     const key = (() => { try { return localStorage.getItem(KEY_ITEMS[opponent.provider]); } catch { return null; } })();
     if (!brain) { setProblem(`${ai} needs your API key: add it in Settings, on the home screen.`); return; }
     const testing = (() => { try { return !!localStorage.getItem(STANDIN_ITEM); } catch { return false; } })();
-    let note: PickNote;
+    let note: PickNote, decks = drawn;
     try {
       if (opponent.packets === 'claude') {
         setBusy(`${ai} is choosing its packets…`);
         const { packets: picked, ...pick } = await pickPackets(personaById(opponent.persona, localStorage), brain, seed, pastGamesAgainstClaude());
-        setBotPackets(picked);
+        decks = { ...drawn, p2: picked };
         note = { by: 'claude', ...pick };
       } else {
         if (!testing && key) { setBusy('Checking the key…'); const bad = await checkKey(key, opponent.provider); if (bad) { setProblem(bad); setBusy(null); return; } }
-        if (opponent.packets === 'random') setBotPackets(randomPick(seed));
         note = { by: opponent.packets === 'random' ? 'random' : 'person' };
       }
     } catch (e) {
       setProblem(failureText(e, opponent.provider)); setBusy(null); return;
     }
     setBusy(null);
-    setFlip({ seed, winner, pick: note });
+    setFlip({ seed, winner, packets: decks, pick: note });
   };
 
   if (flip) {
     const seats = opponent.bot ? { seats: { p2: botSeat(opponent) }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets: botChooses ? { ...packets, p2: botPackets } : packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets: flip.packets, colors, first, seed: flip.seed, random: randomPlayers, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    const drawn = <RandomPackets spec={{ names: seatNames, packets: flip.packets, random: randomPlayers, ...seats }} />;
     if (opponent.bot && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
       const first: PlayerId = flip.pick?.by === 'claude' && !flip.pick.play ? 'p1' : 'p2';
       return (
         <main class="setup flip" style={colorVars(colors)}>
           <h2><span class="who p2">{seatNames.p2}</span> wins the coin flip</h2>
+          {drawn}
           <p class="dim">{seatNames.p2} chooses to {first === 'p2' ? 'play first' : 'draw first'}.</p>
           {flip.pick?.by === 'claude' && flip.pick.say && <p class="say-line" data-testid="claude-say">"{flip.pick.say}"</p>}
           <div class="choices"><button class="btn primary" onClick={() => start(first)} data-testid="start-game">Start</button></div>
@@ -278,6 +300,7 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
     return (
       <main class="setup flip" style={colorVars(colors)}>
         <h2><span class={`who ${flip.winner}`}>{seatNames[flip.winner]}</span> wins the coin flip</h2>
+        {drawn}
         <p class="dim">{seatNames[flip.winner]} chooses:</p>
         <div class="choices">
           <button class="btn primary" onClick={() => start(flip.winner)} data-testid="play-first">Play first</button>
@@ -295,14 +318,15 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
         <div class="tabs">
           {(['p1', 'p2'] as const).map((p) => (
             <button key={p} class={`tab ${who === p ? 'on' : ''} ${p}`} onClick={() => setWho(p)} data-testid={`tab-${p}`}>
-              <span class="who">{seatNames[p] || (p === 'p1' ? 'Player 1' : 'Player 2')}</span> · {packets[p].length}/3
+              <span class="who">{seatNames[p] || (p === 'p1' ? 'Player 1' : 'Player 2')}</span> · {isRandom(p) ? 'random' : `${packets[p].length}/3`}
             </button>
           ))}
         </div>
       </header>
       {who === 'p2' && <SeatChoice o={opponent} onChange={setOpponent} />}
       {(who === 'p1' || !botChooses) && <Picker who={who} name={seatNames[who]} picked={packets[who]} colors={colors} otherName={seatNames[other(who)] || (who === 'p1' ? 'Player 2' : 'Player 1')}
-        {...(who === 'p2' && opponent.bot ? {} : { onName: (n: string) => setNames((x) => ({ ...x, [who]: n })) })} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
+        random={isRandom(who)}
+        {...(who === 'p2' && opponent.bot ? {} : { onName: (n: string) => setNames((x) => ({ ...x, [who]: n })), onRandom: (r: boolean) => setRandom((x) => ({ ...x, [who]: r })) })} onToggle={(id) => toggle(who, id)} onColor={(id) => setColors((x) => ({ ...x, [who]: id }))} />}
       {viewing && <PacketView packet={viewing} onClose={() => setViewing(null)} />}
       {about && (
         <div class="sheet" data-testid="persona-about" onClick={() => setAbout(null)}>
