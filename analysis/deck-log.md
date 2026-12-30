@@ -20,7 +20,7 @@ paper" marks a deck judged from its cards, without a game.
 | [Warriors + Alliance (1) + Aang](#other-losers) | 😆 Loser | None | On paper |
 | [Warriors + Hei Bai (1) + Allies (BB)](#other-losers) | 😆 Loser | None | Simulation |
 | [Kyoshi + Toph + Earthbending (1)](#kyoshi--toph--earthbending-1) | ⏳ Testing (resilient, but outdrawn in a long game) | 2–2 | Played |
-| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | ⏳ Testing (dominant against Lessons; lost twice to a fast Allies deck with flyers) | 2–2 | Played |
+| [Kyoshi + Toph + Earthbending (2)](#kyoshi--toph--earthbending-2) | 📉 Losing (Lawrence's call: 2–0 against Lessons, 0–3 against an Allies deck with flyers and lifelink) | 2–3 | Played |
 | [Toph + Earthbending (1) + Earth Kingdom (2)](#toph--earthbending-1--earth-kingdom-2) | 🗑️ Scratched (Lawrence's call) | 0–1, turn 25 | Played |
 
 Turns count both players', so turn 17 is Lawrence's ninth. The opponent in both recorded games was The
@@ -139,10 +139,11 @@ Technique and Allies at Last, and adds a second Toph, the Blind Bandit (a legend
 
 ## Kyoshi + Toph + Earthbending (2)
 
-⏳ **Testing.** Green: the Kyoshi deck with Earthbending (2) in place of Earthbending (1).
+📉 **Losing** (Lawrence's call, after going 0–3 against Aang Tutorial + Allies + Attacking). Green:
+the Kyoshi deck with Earthbending (2) in place of Earthbending (1).
 
-**Seen in play** (four games: won on turns 22 and 13 against Lessons (1) + Learning (2) + Shrines;
-lost on turns 13 and 16 against Aang Tutorial (BB) + Allies (BB) + Attacking (BB))
+**Seen in play** (five games: won on turns 22 and 13 against Lessons (1) + Learning (2) + Shrines;
+lost on turns 13, 16 and 28 against Aang Tutorial (BB) + Allies (BB) + Attacking (BB))
 
 - **Dominant**: The Quiet Expert (down to six cards after a mulligan) never got ahead on board after
   turn 12, and resigned at 7 life to
@@ -171,6 +172,12 @@ lost on turns 13 and 16 against Aang Tutorial (BB) + Allies (BB) + Attacking (BB
   and Appa, against this deck's four cards that can block a flyer; it's faster (16 cards of mana
   value 2 or less, against 11); and its removal (Heartless Act, Path to Redemption, Airbending
   Lesson) took the blockers that mattered.
+- **A third loss to it, resigning on turn 28**, on the draw. This time the deck did its job on
+  offence: Toph and two earthbent Forests attacked on turns 17 and 19 and dealt 22 damage in all.
+  But lifelink (Aang, the Last Airbender, Katara, Cat-Gator, Aardvark Sloth) gained The Quiet Expert
+  28 life, so it never fell below 14. Appa's flying and Katara's lifelink kept hitting for 6 a turn
+  while Lawrence fell to 1; the board then stalled until Path to Redemption exiled Toph and a
+  seven-creature attack ended it.
 
 ## Toph + Earthbending (1) + Earth Kingdom (2)
 
@@ -204,6 +211,7 @@ Shrines deck)
 
 | Date | Deck | Opponent's deck | Result | Damage dealt | Game id |
 |---|---|---|---|---|---|
+| 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Aang Tutorial (BB) + Allies (BB) + Attacking (BB) | Resigned, turn 28 | 22: Toph 10, Forests 8, Rebellious Captives 3, Ally 1 | `1gjk8pt1st` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Aang Tutorial (BB) + Allies (BB) + Attacking (BB) | Resigned, turn 16 | 4: Earth Kingdom Soldier 4 | `93vmak87o7` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Aang Tutorial (BB) + Allies (BB) + Attacking (BB) | Lost, turn 13 | 0 | `lt9tz2sjg4` |
 | 2026-12-29 | Kyoshi + Toph + Earthbending (2) | Lessons (1) + Learning (2) + Shrines | Won, turn 13 | 14: Forest 14 | `aigbcvd3r0` |
