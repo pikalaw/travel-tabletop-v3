@@ -354,6 +354,8 @@ test('a player on random packets sees the draw at the coin flip, keeps their own
   await page.getByTestId('new-game').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
   await page.getByTestId('random-p1').click();
+  const colour = (await page.locator('[data-testid^="color-p1-"]').first().boundingBox())!, choice = (await page.getByTestId('random-p1').boundingBox())!;
+  expect(choice.y - (colour.y + colour.height), 'the choice stands clear of the colours').toBeGreaterThanOrEqual(12);
   await expect(page.getByTestId('packet-p1-bb-firebending')).toHaveCount(0);
   await expect(page.getByTestId('tab-p1')).toContainText('random');
   await expect(page.getByTestId('start')).toBeDisabled();
