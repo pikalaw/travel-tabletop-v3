@@ -76,6 +76,7 @@ button { font: inherit; color: inherit; }
 .btn.danger { background: #7a2020; border-color: #b33; color: #fff; }
 .flip { justify-content: center; align-items: center; text-align: center; gap: 10px; padding: 20px; }
 .choices { display: flex; gap: 10px; }
+.rematch-deck { margin: 4px 0; line-height: 1.5; }
 
 .pips { display: inline-flex; gap: 2px; }
 .pip { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }

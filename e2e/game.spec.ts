@@ -349,7 +349,7 @@ test('setup sums up a picked deck: creatures by cost, flyers, reach, removal, an
   await facts.screenshot({ path: 'test-results/deck-summary.png' });
 });
 
-test('a player on random packets sees the draw at the coin flip, keeps their own ticks, and keeps the draw in a rematch', async ({ page }) => {
+test('a player on random packets sees the draw at the coin flip, keeps their own ticks, and a rematch keeps the decks or switches them', async ({ page }) => {
   await page.goto('./?seed=7');
   await page.getByTestId('new-game').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
@@ -381,8 +381,31 @@ test('a player on random packets sees the draw at the coin flip, keeps their own
   await page.getByTestId('menu').click();
   await page.getByTestId('resign').click();
   await page.getByTestId('confirm-resign').click();
-  await page.getByRole('button', { name: 'Rematch' }).click();
-  await page.getByRole('button', { name: 'Play first' }).click();
+  // The rematch screen shows both decks; Back returns to the finished game.
+  await page.getByTestId('rematch').click();
+  await expect(page.getByTestId('same-decks')).toHaveAttribute('aria-checked', 'true');
+  const mine = (await page.getByTestId('rematch-deck-p1').textContent())!, theirs = (await page.getByTestId('rematch-deck-p2').textContent())!;
+  expect(theirs).toBe('Player 2Waterbending · Allies · Spells');
+  await page.getByTestId('rematch-back').click();
+  await expect(page.getByTestId('result')).toContainText('Player 2 wins');
+  // Switched, each player has the other's packets, on the screen and in the game.
+  await page.getByTestId('rematch').click();
+  await page.getByTestId('switch-decks').click();
+  await expect(page.getByTestId('rematch-deck-p1')).toHaveText(theirs.replace('Player 2', 'Player 1'));
+  await expect(page.getByTestId('rematch-deck-p2')).toHaveText(mine.replace('Player 1', 'Player 2'));
+  await page.screenshot({ path: 'test-results/rematch.png' });
+  await page.getByTestId('same-decks').click();
+  await page.getByTestId('play-first').click();
   await expect.poll(() => page.url()).not.toBe(address);
-  expect(await packets(), 'a rematch is the same decks').toEqual(first);
+  expect(await packets(), 'the same decks').toEqual(first);
+  // Back at the first game, whose loser is now a bot's seat: the bot plays first, with the decks switched.
+  await page.evaluate((id) => { const key = `tt3.game.${id}`, g = JSON.parse(localStorage.getItem(key)!); g.spec.seats = { p1: { kind: 'claude', persona: 'expert' } }; localStorage.setItem(key, JSON.stringify(g)); localStorage.setItem('tt3.claude.standin', '1'); }, address.split('=').pop()!);
+  await page.goto(address);
+  await page.reload();
+  await page.getByTestId('rematch').click();
+  await expect(page.getByTestId('play-first')).toHaveCount(0);
+  await page.getByTestId('switch-decks').click();
+  await page.getByTestId('start-game').click();
+  await expect.poll(() => page.url()).not.toBe(address);
+  expect(await packets(), 'switched decks').toEqual({ p1: first.p2, p2: first.p1 });
 });

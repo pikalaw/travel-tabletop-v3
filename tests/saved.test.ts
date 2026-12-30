@@ -1,7 +1,7 @@
 /** Saved games: at most five in progress, the last twenty finished kept, and an earlier build's single game moved into the list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from './engine-support';
-import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
+import { begin, canStartGame, deleteGames, GAMES_KEEP, listGames, load, loadClaude, ONGOING_MAX, pastGamesAgainstClaude, recordLog, refusals, rematchOf, save, saveClaude, titleOf, type GameSpec } from '../src/ui/saved';
 import type { Session } from '../src/host/session';
 import { isBot, people, seatsOf } from '../src/host/seats';
 import { printing } from '../src/cards/pool';
@@ -32,6 +32,18 @@ function finished(x: Session): Session {
 
 describe('saved games', () => {
   beforeEach(() => store.clear());
+
+  it('rematches with the same decks or switched ones, telling a bot whose deck was switched that its packets were picked for it', () => {
+    const last: GameSpec = { ...spec('a'), seats: { p2: { kind: 'claude', persona: 'expert' } }, pick: { by: 'random' } };
+    const same = rematchOf(last, false);
+    expect(same).toEqual({ ...last, id: same.id, seed: same.seed });
+    expect(same.id).not.toBe(last.id);
+    const switched = rematchOf(last, true);
+    expect(switched.packets).toEqual({ p1: last.packets.p2, p2: last.packets.p1 });
+    expect(switched).toMatchObject({ names: last.names, seats: last.seats, pick: { by: 'person' } });
+    expect(rematchOf(switched, true).packets).toEqual(last.packets);
+    expect(rematchOf(spec('b'), true).pick).toBeUndefined();
+  });
 
   it("opens a game saved by 3.17.2, whose pool had other products' printings of some cards, and replays it the same", () => {
     store.setItem(`tt3.game.${earlier.saved.spec.id}`, JSON.stringify(earlier.saved));

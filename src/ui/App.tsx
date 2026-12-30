@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { pool } from '../cards/pool';
 import type { PlayerId } from '../engine/types';
-import { other } from '../engine/types';
 import type { Session } from '../host/session';
-import { isBot, seatsOf } from '../host/seats';
 import { APP_VERSION, BUILD_ID } from '../version';
-import { colorsOf, colorVars } from './colors';
+import { colorsOf } from './colors';
 import { GameScreen } from './Game';
 import { Games } from './Games';
 import { HelpSheet } from './Help';
-import { begin, canStartGame, gameInUrl, listGames, load, newGameId, ONGOING_MAX, save, setGameInUrl, type GameSpec } from './saved';
+import { begin, canStartGame, gameInUrl, listGames, load, ONGOING_MAX, save, setGameInUrl, type GameSpec } from './saved';
+import { Rematch } from './Rematch';
 import { Settings } from './Settings';
 import { Setup } from './Setup';
 
@@ -17,7 +16,7 @@ type Screen =
   | { kind: 'home' }
   | { kind: 'setup' }
   | { kind: 'settings' }
-  | { kind: 'choose'; spec: Omit<GameSpec, 'first'>; chooser: PlayerId }
+  | { kind: 'rematch'; spec: GameSpec; session: Session; chooser: PlayerId }
   | { kind: 'game'; spec: GameSpec; session: Session };
 
 const cardCount = new Set(pool.packets.flatMap((p) => p.cards)).size;
@@ -56,18 +55,9 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
 
   if (screen.kind === 'settings') return <Settings onBack={() => setScreen({ kind: 'home' })} />;
   if (screen.kind === 'setup') return <Setup onBack={() => setScreen({ kind: 'home' })} onStart={(spec) => play(spec, begin(spec))} />;
-  if (screen.kind === 'choose') {
-    const start = (first: PlayerId) => { const spec = { ...screen.spec, first }; play(spec, begin(spec)); };
-    return (
-      <main class="setup flip" style={colorVars(colorsOf(screen.spec.colors))}>
-        <h2>Rematch</h2>
-        <p class="dim"><span class={`who ${screen.chooser}`}>{screen.spec.names[screen.chooser]}</span> lost the last game and chooses:</p>
-        <div class="choices">
-          <button class="btn primary" onClick={() => start(screen.chooser)}>Play first</button>
-          <button class="btn" onClick={() => start(other(screen.chooser))}>Draw first</button>
-        </div>
-      </main>
-    );
+  if (screen.kind === 'rematch') {
+    const { spec, session, chooser } = screen;
+    return <Rematch spec={spec} chooser={chooser} onStart={(next) => play(next, begin(next))} onBack={() => setScreen({ kind: 'game', spec, session })} />;
   }
   if (screen.kind === 'game') {
     return (
@@ -78,14 +68,7 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
         colors={colorsOf(screen.spec.colors)}
         onChange={(session) => { save(screen.spec, session); setScreen({ ...screen, session }); }}
         onExit={() => { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); }}
-        onRematch={(chooser) => {
-          if (!canStartGame()) { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); return; }
-          const { first: _first, seed: _seed, ...rest } = screen.spec;
-          const next = { ...rest, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 };
-          // A bot lost and chooses: it plays first.
-          if (isBot(seatsOf(next.seats), chooser)) { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
-          setScreen({ kind: 'choose', spec: next, chooser });
-        }}
+        onRematch={(chooser) => setScreen({ ...screen, kind: 'rematch', chooser })}
       />
     );
   }

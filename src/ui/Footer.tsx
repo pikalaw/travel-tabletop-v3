@@ -72,7 +72,7 @@ export function Footer(f: FooterProps) {
         {menu}
         {/* Icons, to leave room for the result; holding one says what it does. */}
         {f.onReplay && <button class="btn icon" onClick={f.onReplay} aria-label="Replay" data-tip="Replay: watch the game again, one step at a time." data-testid="replay-start">⏪</button>}
-        <button class="btn icon" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} aria-label="Rematch" data-tip="Rematch: play again with the same decks; the loser chooses to play or draw." data-testid="rematch">🔁</button>
+        <button class="btn icon" onClick={() => f.onRematch(r?.winner ? other(r.winner) : 'p1')} aria-label="Rematch" data-tip="Rematch: see both decks and play again, with the same decks or switched; the loser chooses to play or draw." data-testid="rematch">🔁</button>
         <button class="btn primary icon" onClick={f.onExit} aria-label="Home" data-tip="Home: back to the home screen." data-testid="home">🏠</button>
         </span>
       </div>

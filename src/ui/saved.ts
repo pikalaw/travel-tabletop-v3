@@ -166,6 +166,16 @@ export function rememberSetup(setup: LastSetup): void {
   try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names, packets, colors, opponent, random })); } catch { /* not remembered */ }
 }
 
+/**
+ * A rematch of a game, with a fresh id and seed: the same players and decks, or the decks switched.
+ * A bot playing the other deck is told its packets were picked for it, as they were.
+ */
+export function rematchOf(spec: GameSpec, switched: boolean): GameSpec {
+  const next = { ...spec, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 };
+  if (!switched) return next;
+  return { ...next, packets: { p1: spec.packets.p2, p2: spec.packets.p1 }, ...(spec.pick ? { pick: { by: 'person' } } : {}) };
+}
+
 /** A fresh game id, short enough for the address bar. */
 export const newGameId = () => crypto.getRandomValues(new Uint32Array(2)).reduce((a, n) => a + n.toString(36), '').slice(0, 10);
 
