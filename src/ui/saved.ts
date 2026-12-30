@@ -13,7 +13,7 @@ import { playedBy } from '../host/ai/brain';
 import type { Seat } from '../host/ai/seat';
 import { adviceCost, type AdvisorSave } from '../host/ai/advisor';
 import { spent } from '../host/ai/driver';
-import { randomDecks, type PastGame, type PickNote } from '../host/ai/packets';
+import type { PastGame, PickNote } from '../host/ai/packets';
 import { persona } from '../host/ai/personas';
 import { BUILD_ID } from '../version';
 
@@ -32,8 +32,6 @@ export interface GameSpec {
   seats?: Partial<Record<PlayerId, SavedSeat>>;
   /** Against Claude: who picked Claude's packets, and Claude's reasons when it did. */
   pick?: PickNote;
-  /** The players whose packets were drawn at random: a rematch draws them again. */
-  random?: PlayerId[];
 }
 
 /** What the home screen lists about a saved game. */
@@ -166,17 +164,6 @@ export function lastSetup(): Partial<LastSetup> {
 export function rememberSetup(setup: LastSetup): void {
   const { names, packets, colors, opponent, random } = setup;
   try { localStorage.setItem(SETUP_KEY, JSON.stringify({ names, packets, colors, opponent, random })); } catch { /* not remembered */ }
-}
-
-/**
- * A rematch: the same players and decks with a fresh seed, except that a player whose packets were
- * random gets a fresh draw (PRD, "Rules and formats"). Who plays first is still to choose.
- */
-export function rematchOf(spec: GameSpec, seed: number): Omit<GameSpec, 'first'> {
-  const { first: _first, ...rest } = spec;
-  // Games saved before `random` was kept say only that the bot's packets, always Player 2's, were random.
-  const random: PlayerId[] = spec.random ?? (spec.pick?.by === 'random' ? ['p2'] : []);
-  return { ...rest, id: newGameId(), seed, random, packets: { ...spec.packets, ...randomDecks(seed, random) } };
 }
 
 /** A fresh game id, short enough for the address bar. */

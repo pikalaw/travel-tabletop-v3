@@ -17,7 +17,7 @@ import { installLongPress } from './longpress';
 import { PacketView } from './PacketView';
 import { checkKey, failureText, PROVIDER_NAMES } from '../host/ai/failures';
 import type { ProviderId } from '../host/ai/brain';
-import { isBot, seatsOf, type BotSeat } from '../host/seats';
+import type { BotSeat } from '../host/seats';
 import { packetName, pickPackets, randomDecks, type PickNote } from '../host/ai/packets';
 import { allPersonas, PERSONAS, persona as personaById, type Persona } from '../host/ai/personas';
 import { deviceBrain, KEY_ITEMS, providersWithKey, STANDIN_ITEM, thinkingSetting } from '../host/ai/device';
@@ -122,12 +122,6 @@ function DeckFacts({ packets, who }: { packets: string[]; who: PlayerId }) {
       {d.hybrid.length > 0 && <p class="dim">Hybrid, castable with your {colors(d.colors)} mana: {d.hybrid.join(', ')}.</p>}
     </div>
   );
-}
-
-/** A person's packets when they were drawn at random, shown before anyone chooses to play or draw first. A bot's stay its own. */
-export function RandomPackets({ spec }: { spec: Pick<GameSpec, 'names' | 'packets' | 'seats' | 'random'> }) {
-  const people = (spec.random ?? []).filter((p) => !isBot(seatsOf(spec.seats), p));
-  return <>{people.map((p) => <p key={p} data-testid={`random-packets-${p}`}><span class={`who ${p}`}>{spec.names[p]}</span>'s packets: {spec.packets[p].map(packetName).join(', ')}</p>)}</>;
 }
 
 function Picker({ who, name, picked, colors, otherName, random, onRandom, onName, onToggle, onColor }: {
@@ -282,8 +276,10 @@ export function Setup({ onStart, onBack }: { onStart: (spec: GameSpec) => void; 
 
   if (flip) {
     const seats = opponent.bot ? { seats: { p2: botSeat(opponent) }, ...(flip.pick ? { pick: flip.pick } : {}) } : {};
-    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets: flip.packets, colors, first, seed: flip.seed, random: randomPlayers, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
-    const drawn = <RandomPackets spec={{ names: seatNames, packets: flip.packets, random: randomPlayers, ...seats }} />;
+    const start = (first: PlayerId) => onStart({ id: newGameId(), names: seatNames, packets: flip.packets, colors, first, seed: flip.seed, ...seats, ...(title.trim() ? { title: title.trim() } : {}) });
+    // A person's random packets, shown before anyone chooses to play or draw; a bot's stay its own.
+    const drawn = randomPlayers.filter((p) => p === 'p1' || !opponent.bot)
+      .map((p) => <p key={p} data-testid={`random-packets-${p}`}><span class={`who ${p}`}>{seatNames[p]}</span>'s packets: {flip.packets[p].map(packetName).join(', ')}</p>);
     if (opponent.bot && flip.winner === 'p2') {
       // Claude won the flip: it plays or draws as it said when it picked (playing first otherwise).
       const first: PlayerId = flip.pick?.by === 'claude' && !flip.pick.play ? 'p1' : 'p2';

@@ -349,7 +349,7 @@ test('setup sums up a picked deck: creatures by cost, flyers, reach, removal, an
   await facts.screenshot({ path: 'test-results/deck-summary.png' });
 });
 
-test('a player on random packets sees the draw at the coin flip, keeps their own ticks, and gets a fresh draw in a rematch', async ({ page }) => {
+test('a player on random packets sees the draw at the coin flip, keeps their own ticks, and keeps the draw in a rematch', async ({ page }) => {
   await page.goto('./?seed=7');
   await page.getByTestId('new-game').click();
   for (const id of ['bb-firebending', 'bb-attacking', 'bb-zuko-tutorial']) await page.getByTestId(`packet-p1-${id}`).click();
@@ -376,12 +376,13 @@ test('a player on random packets sees the draw at the coin flip, keeps their own
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click(); await page.getByTestId('keep').click();
   await page.getByTestId('look').click();
+  const packets = () => page.evaluate(() => JSON.parse(localStorage.getItem(`tt3.game.${location.hash.split('=')[1]}`)!).spec.packets);
+  const first = await packets(), address = page.url();
   await page.getByTestId('menu').click();
   await page.getByTestId('resign').click();
   await page.getByTestId('confirm-resign').click();
   await page.getByRole('button', { name: 'Rematch' }).click();
-  await expect(page.getByTestId('random-packets-p1')).toBeVisible();
-  expect(await page.getByTestId('random-packets-p1').textContent()).not.toBe(draw);
-  await page.getByTestId('play-first').click();
-  await expect(page.getByTestId('look')).toBeVisible();
+  await page.getByRole('button', { name: 'Play first' }).click();
+  await expect.poll(() => page.url()).not.toBe(address);
+  expect(await packets(), 'a rematch is the same decks').toEqual(first);
 });

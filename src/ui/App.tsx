@@ -9,9 +9,9 @@ import { colorsOf, colorVars } from './colors';
 import { GameScreen } from './Game';
 import { Games } from './Games';
 import { HelpSheet } from './Help';
-import { begin, canStartGame, gameInUrl, listGames, load, ONGOING_MAX, rematchOf, save, setGameInUrl, type GameSpec } from './saved';
+import { begin, canStartGame, gameInUrl, listGames, load, newGameId, ONGOING_MAX, save, setGameInUrl, type GameSpec } from './saved';
 import { Settings } from './Settings';
-import { RandomPackets, Setup } from './Setup';
+import { Setup } from './Setup';
 
 type Screen =
   | { kind: 'home' }
@@ -58,21 +58,13 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
   if (screen.kind === 'setup') return <Setup onBack={() => setScreen({ kind: 'home' })} onStart={(spec) => play(spec, begin(spec))} />;
   if (screen.kind === 'choose') {
     const start = (first: PlayerId) => { const spec = { ...screen.spec, first }; play(spec, begin(spec)); };
-    const name = <span class={`who ${screen.chooser}`}>{screen.spec.names[screen.chooser]}</span>;
-    // A bot that lost plays first: this screen then only shows the packets drawn for the rematch.
-    const bot = isBot(seatsOf(screen.spec.seats), screen.chooser);
     return (
       <main class="setup flip" style={colorVars(colorsOf(screen.spec.colors))}>
         <h2>Rematch</h2>
-        <RandomPackets spec={screen.spec} />
-        <p class="dim">{name} lost the last game and {bot ? 'plays first.' : 'chooses:'}</p>
+        <p class="dim"><span class={`who ${screen.chooser}`}>{screen.spec.names[screen.chooser]}</span> lost the last game and chooses:</p>
         <div class="choices">
-          {bot ? <button class="btn primary" onClick={() => start(screen.chooser)} data-testid="start-game">Start</button> : (
-            <>
-              <button class="btn primary" onClick={() => start(screen.chooser)} data-testid="play-first">Play first</button>
-              <button class="btn" onClick={() => start(other(screen.chooser))} data-testid="draw-first">Draw first</button>
-            </>
-          )}
+          <button class="btn primary" onClick={() => start(screen.chooser)}>Play first</button>
+          <button class="btn" onClick={() => start(other(screen.chooser))}>Draw first</button>
         </div>
       </main>
     );
@@ -88,10 +80,10 @@ export function App({ update, offlineReady }: { update: (() => void) | null; off
         onExit={() => { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); }}
         onRematch={(chooser) => {
           if (!canStartGame()) { setGameInUrl(null); setGames(listGames()); setScreen({ kind: 'home' }); return; }
-          const next = rematchOf(screen.spec, crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1);
-          // A bot lost and chooses: it plays first, at once unless a person has a fresh draw to see.
-          const seats = seatsOf(next.seats);
-          if (isBot(seats, chooser) && !next.random?.some((p) => !isBot(seats, p))) { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
+          const { first: _first, seed: _seed, ...rest } = screen.spec;
+          const next = { ...rest, id: newGameId(), seed: crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1 };
+          // A bot lost and chooses: it plays first.
+          if (isBot(seatsOf(next.seats), chooser)) { const spec = { ...next, first: chooser }; play(spec, begin(spec)); return; }
           setScreen({ kind: 'choose', spec: next, chooser });
         }}
       />
